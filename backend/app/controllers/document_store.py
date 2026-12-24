@@ -65,7 +65,11 @@ class DocumentStoreController(Controller):
         order_by: str | None = None,
         descending: bool = False,
         limit: int | None = None,
-    ) -> list[dict]: ...
+        offset: int = 0,
+    ) -> list[dict]:
+        """Equality/array filters, optional ordering, then skip `offset` and return at most `limit`.
+        Without `order_by` the order must still be stable between calls (Firestore: by document id)
+        because pagination relies on it."""
 
     # ----------------------------------------------- atomic booking operations
     # These three must be atomic (Firestore transaction). They are the reason this

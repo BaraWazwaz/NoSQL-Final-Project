@@ -5,7 +5,7 @@ import threading
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
-from ...models.enums import ListingType, MetricKind
+from ...models.enums import MetricKind
 from ..analytics import AnalyticsController, AnalyticsEvent, Bucket, LeadTimeStats, SeriesPoint, TopEntry
 
 

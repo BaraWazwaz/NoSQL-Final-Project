@@ -42,7 +42,8 @@ backend/
 │   ├── config.py          # settings from .env
 │   ├── container.py       # wires controllers + services
 │   ├── api/               # routers (thin: auth, parsing, status codes)
-│   ├── services/          # all business rules (bookings, reviews, catalogue, cross-database reads)
+│   ├── services/          # all business rules (bookings, reviews, cross-database reads)
+│   │   └── catalog/       # one class each: cities, sites, guesthouses, tours, embedded-document sync
 │   ├── models/            # entities, request bodies, enums
 │   ├── controllers/       # abstract database controllers + registry.py
 │   │   └── memory/        # reference in-memory implementations (the default)

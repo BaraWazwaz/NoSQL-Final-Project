@@ -9,14 +9,6 @@ class Role(StrEnum):
     ADMIN = "ADMIN"  # holds every DESK and ANALYTIC power
 
 
-class SiteCategory(StrEnum):
-    ARCHAEOLOGICAL = "ARCHAEOLOGICAL"
-    RELIGIOUS = "RELIGIOUS"
-    HISTORIC_TOWN = "HISTORIC_TOWN"
-    MUSEUM = "MUSEUM"
-    NATURAL = "NATURAL"
-
-
 class ListingType(StrEnum):
     """Things that can be booked, viewed and measured."""
     TOUR = "TOUR"
@@ -37,7 +29,11 @@ class ReviewTarget(StrEnum):
 
 
 class TourStatus(StrEnum):
+    """SCHEDULED -> RUNNING (at starts_at) -> COMPLETED (at ends_at); CANCELLED from SCHEDULED.
+    The API always reports the status for the current time; a background task also stores it."""
     SCHEDULED = "SCHEDULED"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
     CANCELLED = "CANCELLED"
 
 
@@ -58,9 +54,10 @@ class BookingStatus(StrEnum):
 
 
 class Sentiment(StrEnum):
-    POSITIVE = "POSITIVE"   # 4-5 stars
-    NEUTRAL = "NEUTRAL"     # 3 stars
-    NEGATIVE = "NEGATIVE"   # 1-2 stars
+    """Deduced from the text of a review by the search controller's embeddings; never chosen by the reviewer."""
+    POSITIVE = "POSITIVE"
+    NEUTRAL = "NEUTRAL"
+    NEGATIVE = "NEGATIVE"
 
 
 class MetricKind(StrEnum):
@@ -72,7 +69,10 @@ class MetricKind(StrEnum):
 
 
 class SearchKind(StrEnum):
+    """One vector collection per kind. Customers search one kind at a time; VISITOR is internal (recommendations)."""
     SITE = "SITE"
     TOUR = "TOUR"
     GUESTHOUSE = "GUESTHOUSE"
+    GUIDE = "GUIDE"
     REVIEW = "REVIEW"
+    VISITOR = "VISITOR"

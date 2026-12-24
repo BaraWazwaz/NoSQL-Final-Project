@@ -4,9 +4,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Response, status
 
-from ..models.entities import Booking, BookingIn, ReviewTarget
+from ..models.common import Page
+from ..models.entities import Booking, BookingIn
 from ..models.enums import BookingStatus
-from .deps import Actor, C
+from .deps import Actor, C, Paging
 
 router = APIRouter(tags=["bookings"])
 
@@ -25,10 +26,10 @@ def create_booking(body: BookingIn, response: Response, c: C, actor: Actor,
     return booking
 
 
-@router.get("/bookings", response_model=list[Booking],
+@router.get("/bookings", response_model=Page[Booking],
             summary="Visitors: their own. Guides: bookings of their tours. Desk/Admin: all.")
-def list_bookings(c: C, actor: Actor, listing_id: str | None = None, status: BookingStatus | None = None, limit: int = 100):
-    return c.bookings.list(actor, listing_id, status, limit)
+def list_bookings(c: C, actor: Actor, page: Paging, listing_id: str | None = None, status: BookingStatus | None = None):
+    return c.bookings.list(actor, listing_id, status, page.limit, page.offset)
 
 
 @router.get("/bookings/{id}", response_model=Booking)

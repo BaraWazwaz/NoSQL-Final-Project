@@ -10,7 +10,7 @@ from .services.accounts import AccountService
 from .services.analytics import AnalyticsService
 from .services.base import Ctx
 from .services.bookings import BookingService
-from .services.catalog import CatalogService
+from .services.catalog import CityService, EmbeddedRefs, GuestHouseService, SiteService, TourService
 from .services.discovery import DiscoveryService
 from .services.reviews import ReviewService
 from .services.sessions import SessionService
@@ -20,7 +20,10 @@ from .services.sessions import SessionService
 class Container:
     ctx: Ctx
     accounts: AccountService
-    catalog: CatalogService
+    cities: CityService
+    sites: SiteService
+    guesthouses: GuestHouseService
+    tours: TourService
     bookings: BookingService
     reviews: ReviewService
     analytics: AnalyticsService
@@ -50,10 +53,13 @@ def build_container(settings: Settings | None = None, clock: Clock | None = None
         search=overrides.get("search") or _pick(registry.SEARCH, settings.search, "SEARCH"),
     )
     analytics = AnalyticsService(ctx)
-    catalog = CatalogService(ctx)
+    accounts = AccountService(ctx)
+    cities, refs, tours = CityService(ctx), EmbeddedRefs(ctx), TourService(ctx)
+    sites = SiteService(ctx, cities, refs, tours, accounts)
+    guesthouses = GuestHouseService(ctx, cities, refs)
     reviews = ReviewService(ctx, analytics)
     return Container(
-        ctx=ctx, accounts=AccountService(ctx), catalog=catalog, bookings=BookingService(ctx, analytics),
-        reviews=reviews, analytics=analytics, discovery=DiscoveryService(ctx, catalog, reviews),
-        sessions=SessionService(ctx),
+        ctx=ctx, accounts=accounts, cities=cities, sites=sites, guesthouses=guesthouses, tours=tours,
+        bookings=BookingService(ctx, analytics, tours, accounts), reviews=reviews, analytics=analytics,
+        discovery=DiscoveryService(ctx, sites, tours, guesthouses, accounts, reviews), sessions=SessionService(ctx),
     )

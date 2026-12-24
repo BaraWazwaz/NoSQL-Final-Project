@@ -6,14 +6,15 @@ from typing import Any
 from fastapi import APIRouter
 
 from ..controllers.analytics import Bucket, GroupBy
+from ..models.common import Page
 from ..models.enums import ListingType, MetricKind, ReviewTarget
-from .deps import AnalyticUser, C
+from .deps import AnalyticUser, C, Paging
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 
 def _name(c, listing_type: str, id: str):
-    repo = {"SITE": c.catalog.sites, "GUESTHOUSE": c.catalog.guesthouses, "TOUR": c.catalog.tours}[listing_type]
+    repo = {"SITE": c.sites.repo, "GUESTHOUSE": c.guesthouses.repo, "TOUR": c.tours.repo}[listing_type]
     e = repo.find(id)
     if e is None:
         return None
@@ -32,10 +33,13 @@ def timeseries(listing_type: ListingType, listing_id: str, kind: MetricKind, c: 
 
 
 @router.get("/top", summary="Most visited / booked / reviewed listings (use kind=ATTENDANCE for most visited)")
-def top(listing_type: ListingType, c: C, user: AnalyticUser, kind: MetricKind = MetricKind.ATTENDANCE, limit: int = 10,
-        start: datetime | None = None, end: datetime | None = None) -> list[dict[str, Any]]:
-    return [{"listing_id": e.listing_id, "value": e.value, "name": _name(c, listing_type, e.listing_id)}
-            for e in c.ctx.analytics.top(listing_type, kind, limit, start, end)]
+def top(listing_type: ListingType, c: C, user: AnalyticUser, page: Paging, kind: MetricKind = MetricKind.ATTENDANCE,
+        start: datetime | None = None, end: datetime | None = None) -> Page[dict[str, Any]]:
+    ranked = c.ctx.analytics.top(listing_type, kind, page.offset + page.limit + 1, start, end)
+    window = ranked[page.offset:page.offset + page.limit]
+    return Page(items=[{"listing_id": e.listing_id, "value": e.value, "rank": page.offset + i + 1, "name": _name(c, listing_type, e.listing_id)}
+                       for i, e in enumerate(window)],
+                limit=page.limit, offset=page.offset, next_offset=page.offset + page.limit if len(ranked) > page.offset + page.limit else None)
 
 
 @router.get("/distribution", summary="Peak seasons (by=month) and busiest days (by=weekday, 0=Monday) or hours")
@@ -50,18 +54,17 @@ def lead_times(listing_type: ListingType, c: C, user: AnalyticUser, listing_id: 
 
 
 @router.get("/ratings", summary="Average rating per site, guide, tour or guesthouse (computed from reviews)")
-def ratings(target_type: ReviewTarget, c: C, user: AnalyticUser):
-    rows = c.reviews.averages(target_type)
-    for r in rows:
+def ratings(target_type: ReviewTarget, c: C, user: AnalyticUser, page: Paging) -> Page[dict]:
+    p = c.reviews.averages(target_type, page.limit, page.offset)
+    for r in p.items:
         if target_type == ReviewTarget.GUIDE:
             g = c.accounts.repo.find(r["target_id"])
             r["name"] = g.name.model_dump() if g else None
         else:
             r["name"] = _name(c, target_type.value, r["target_id"])
-    return rows
+    return p
 
 
 @router.get("/sessions/active", summary="Signed-in sessions currently held in the cache")
-def active_sessions(c: C, user: AnalyticUser):
-    s = c.sessions.active()
-    return {"count": len(s), "sessions": s}
+def active_sessions(c: C, user: AnalyticUser, page: Paging) -> Page[dict]:
+    return c.sessions.active(page.limit, page.offset)

@@ -1,31 +1,22 @@
 """Stored entities and the request bodies that create them.
 
-Naming: `XIn` is what a client sends, `X` is what is stored and returned.
-Money is an integer number of whole ILS everywhere.
+Naming: `XIn` is what a client sends; `X` is what is stored and returned. Both are built from a
+shared `XFields` class so a field is declared once. Money is an integer number of whole ILS.
 """
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import BaseModel, Field, model_validator
 
-from .common import Entity, GeoPoint, InModel, LocalizedText, Model, PhotoMeta
-from .enums import (
-    BookableType,
-    BookingStatus,
-    ReviewTarget,
-    Role,
-    Sentiment,
-    SiteCategory,
-    TourStatus,
-)
+from .common import FORBID_UNKNOWN, Entity, GeoPoint, LocalizedText, PhotoMeta
+from .enums import BookableType, BookingStatus, ReviewTarget, Role, Sentiment, TourStatus
 
 # --------------------------------------------------------------------- accounts
 
 
-class AccountIn(InModel):
-    role: Role = Role.VISITOR
+class AccountFields(BaseModel):
     name: LocalizedText
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     bio: LocalizedText | None = None
@@ -39,11 +30,17 @@ class AccountIn(InModel):
     services: list[LocalizedText] = Field(default_factory=list)
 
 
-class Account(AccountIn, Entity):
-    model_config = Model.model_config
+class AccountIn(AccountFields):
+    model_config = FORBID_UNKNOWN
+    role: Role = Role.VISITOR
 
 
-class AccountPatch(InModel):
+class Account(AccountFields, Entity):
+    role: Role
+
+
+class AccountPatch(BaseModel):
+    model_config = FORBID_UNKNOWN
     name: LocalizedText | None = None
     bio: LocalizedText | None = None
     photos: list[PhotoMeta] | None = None
@@ -57,47 +54,53 @@ class AccountPatch(InModel):
 # ------------------------------------------------------------------- cities etc
 
 
-class CityIn(InModel):
+class CityFields(BaseModel):
     name: LocalizedText
     region: LocalizedText | None = None
     location: GeoPoint
 
 
-class City(CityIn, Entity):
-    model_config = Model.model_config
+class CityIn(CityFields):
+    model_config = FORBID_UNKNOWN
 
 
-class CityRef(Model):
-    """The city as embedded inside sites and guesthouses (kept in sync by CatalogService)."""
+class City(CityFields, Entity):
+    pass
+
+
+class CityRef(BaseModel):
+    """The city as embedded inside sites and guesthouses (kept in sync by CityService)."""
     id: str
     name: LocalizedText
     region: LocalizedText | None = None
 
 
-class NearbyRef(Model):
-    """Embedded summary of a neighbouring site or guesthouse."""
+class NearbyRef(BaseModel):
+    """Embedded summary of a nearby site or guesthouse. `location` is there so the frontend can
+    offer directions without another request. Kept in sync by the services that own the target."""
     id: str
     name: LocalizedText
-    distance_km: float
+    location: GeoPoint
 
 
 # ------------------------------------------------------------------------ sites
 
 
-class SiteBase(InModel):
+class SiteFields(BaseModel):
     name: LocalizedText
-    description: LocalizedText
-    category: SiteCategory
+    description: LocalizedText = Field(description="Also embedded into the vector database for semantic search and preference matching")
     location: GeoPoint
     photos: list[PhotoMeta] = Field(default_factory=list)
 
 
-class SiteIn(SiteBase):
+class SiteIn(SiteFields):
+    model_config = FORBID_UNKNOWN
     city_id: str
+    nearby_site_ids: list[str] = Field(default_factory=list, description="Chosen by hand by the desk")
+    nearby_guesthouse_ids: list[str] = Field(default_factory=list, description="Chosen by hand by the desk")
 
 
-class Site(SiteBase, Entity):
-    model_config = Model.model_config
+class Site(SiteFields, Entity):
     city: CityRef
     nearby_sites: list[NearbyRef] = Field(default_factory=list)
     nearby_guesthouses: list[NearbyRef] = Field(default_factory=list)
@@ -106,13 +109,13 @@ class Site(SiteBase, Entity):
 # ----------------------------------------------------------------- guesthouses
 
 
-class Contact(Model):
+class Contact(BaseModel):
     line_name: str
     contact_method: str = Field(description="e.g. phone, whatsapp, email")
     contact_address: str
 
 
-class RoomType(Model):
+class RoomType(BaseModel):
     id: str
     name: LocalizedText
     persons_per_room: int = Field(ge=1)
@@ -120,7 +123,7 @@ class RoomType(Model):
     price_per_night: int = Field(ge=0)
 
 
-class GuestHouseBase(InModel):
+class GuestHouseFields(BaseModel):
     name: LocalizedText
     description: LocalizedText
     location: GeoPoint
@@ -130,12 +133,14 @@ class GuestHouseBase(InModel):
     room_types: list[RoomType] = Field(min_length=1)
 
 
-class GuestHouseIn(GuestHouseBase):
+class GuestHouseIn(GuestHouseFields):
+    model_config = FORBID_UNKNOWN
     city_id: str
+    nearby_site_ids: list[str] = Field(default_factory=list)
+    nearby_guesthouse_ids: list[str] = Field(default_factory=list)
 
 
-class GuestHouse(GuestHouseBase, Entity):
-    model_config = Model.model_config
+class GuestHouse(GuestHouseFields, Entity):
     city: CityRef
     nearby_sites: list[NearbyRef] = Field(default_factory=list)
     nearby_guesthouses: list[NearbyRef] = Field(default_factory=list)
@@ -144,7 +149,7 @@ class GuestHouse(GuestHouseBase, Entity):
 # ------------------------------------------------------------------------ tours
 
 
-class TourIn(InModel):
+class TourFields(BaseModel):
     title: LocalizedText
     description: LocalizedText
     guide_id: str
@@ -162,13 +167,16 @@ class TourIn(InModel):
         return self
 
 
-class TourSiteRef(Model):
+class TourIn(TourFields):
+    model_config = FORBID_UNKNOWN
+
+
+class TourSiteRef(BaseModel):
     id: str
     name: LocalizedText
 
 
-class Tour(TourIn, Entity):
-    model_config = Model.model_config
+class Tour(TourFields, Entity):
     status: TourStatus = TourStatus.SCHEDULED
     guide_name: LocalizedText | None = None
     sites: list[TourSiteRef] = Field(default_factory=list)
@@ -182,7 +190,8 @@ class TourView(Tour):
 # --------------------------------------------------------------------- bookings
 
 
-class BookingIn(InModel):
+class BookingIn(BaseModel):
+    model_config = FORBID_UNKNOWN
     listing_type: BookableType
     listing_id: str
     units: int = Field(ge=1, description="Tour: number of people. Guesthouse: number of rooms.")
@@ -208,6 +217,7 @@ class Booking(Entity):
     status: BookingStatus
     idempotency_key: str
     fingerprint: str
+    created_at: datetime
     expires_at: datetime | None = None
     paid_at: datetime | None = None
     attended_at: datetime | None = None
@@ -219,18 +229,20 @@ class Booking(Entity):
 # ---------------------------------------------------------------------- reviews
 
 
-class ReviewIn(InModel):
+class ReviewIn(BaseModel):
+    model_config = FORBID_UNKNOWN
     booking_id: str
     target_type: ReviewTarget
     target_id: str
     rating: int = Field(ge=1, le=5)
-    text: str = Field(default="", max_length=4000)
+    text: str = Field(min_length=3, max_length=4000, description="Its sentiment is deduced from this text, not declared")
     lang: Literal["ar", "en"] = "ar"
 
 
-class ReviewPatch(InModel):
+class ReviewPatch(BaseModel):
+    model_config = FORBID_UNKNOWN
     rating: int | None = Field(default=None, ge=1, le=5)
-    text: str | None = Field(default=None, max_length=4000)
+    text: str | None = Field(default=None, min_length=3, max_length=4000)
 
 
 class Review(Entity):
@@ -241,9 +253,7 @@ class Review(Entity):
     target_id: str
     rating: int
     sentiment: Sentiment
-    text: str = ""
+    text: str
     lang: str = "ar"
-
-
-def sentiment_of(rating: int) -> Sentiment:
-    return Sentiment.POSITIVE if rating >= 4 else Sentiment.NEGATIVE if rating <= 2 else Sentiment.NEUTRAL
+    created_at: datetime
+    edited_at: datetime | None = None

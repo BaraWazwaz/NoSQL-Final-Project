@@ -14,17 +14,20 @@ from datetime import timedelta
 
 from ..controllers.document_store import Filter
 from ..errors import BookingExpired, Conflict, Forbidden, Invalid, NotFound
+from ..models.common import Page, paginate
 from ..models.entities import Account, Booking, BookingIn, GuestHouse, Tour
-from ..models.enums import BookableType, BookingStatus, ListingType, Role, TourStatus
+from ..models.enums import BookableType, BookingStatus, Role, TourStatus
+from .accounts import AccountService
 from .analytics import AnalyticsService
-from .base import CATALOG_PREFIX, Ctx, Repo, has_role, new_id
+from .base import Ctx, Repo, has_role, new_id
+from .catalog.tours import TourService, status_at
 
 ACTIVE = (BookingStatus.PENDING_PAYMENT.value, BookingStatus.PAID.value)
 
 
 class BookingService:
-    def __init__(self, ctx: Ctx, analytics: AnalyticsService):
-        self.ctx, self.analytics = ctx, analytics
+    def __init__(self, ctx: Ctx, analytics: AnalyticsService, tour_service: TourService, accounts: AccountService):
+        self.ctx, self.analytics, self.tour_service, self.accounts = ctx, analytics, tour_service, accounts
         self.bookings = Repo(ctx, "bookings", Booking)
         self.tours = Repo(ctx, "tours", Tour)
         self.guesthouses = Repo(ctx, "guesthouses", GuestHouse)
@@ -46,8 +49,8 @@ class BookingService:
             listing_title=title, room_type_id=room_type_id, units=units, guests=guests,
             window_start=start, window_end=end, total_amount=amount,
             status=BookingStatus.PENDING_PAYMENT, idempotency_key=idempotency_key, fingerprint=fingerprint,
+            created_at=now,
             expires_at=min(now + timedelta(minutes=self.ctx.settings.pending_payment_ttl_minutes), start),
-            metadata=self.ctx.new_metadata(actor.id),
         )
         stored, replayed = self.ctx.store.reserve_booking(booking.model_dump(mode="python"), capacity=capacity, now=now)
         result = Booking.model_validate(stored)
@@ -59,10 +62,11 @@ class BookingService:
         now = self.ctx.now()
         if data.listing_type == BookableType.TOUR:
             tour = self.tours.get(data.listing_id)
-            if tour.status == TourStatus.CANCELLED:
+            current = status_at(tour, now)
+            if current == TourStatus.CANCELLED:
                 raise Conflict("Tour is cancelled")
-            if tour.starts_at <= now:
-                raise Conflict("Tour has already started")
+            if current != TourStatus.SCHEDULED:
+                raise Conflict(f"Tour is {current} and can no longer be booked")
             if data.room_type_id or data.arrival or data.departure or data.guests:
                 raise Invalid("room_type_id, guests, arrival and departure are for guesthouse bookings")
             if data.units > tour.capacity:
@@ -103,7 +107,7 @@ class BookingService:
                 return
         raise Forbidden("Not your booking")
 
-    def list(self, actor: Account, listing_id: str | None = None, status: BookingStatus | None = None, limit: int = 100) -> list[Booking]:
+    def list(self, actor: Account, listing_id: str | None, status: BookingStatus | None, limit: int, offset: int) -> Page[Booking]:
         filters = []
         if status:
             filters.append(Filter("status", "==", status.value))
@@ -122,8 +126,8 @@ class BookingService:
             rows = self.bookings.query(*filters)
         else:
             raise Forbidden("This role has no bookings")
-        rows.sort(key=lambda b: b.metadata.created_at, reverse=True)
-        return rows[:limit]
+        rows.sort(key=lambda b: b.created_at, reverse=True)
+        return paginate(rows, limit, offset)
 
     # ------------------------------------------------------------- transitions
     def pay(self, id: str, actor: Account) -> Booking:
@@ -137,8 +141,7 @@ class BookingService:
             raise BookingExpired("The 20 minute payment window has passed; book again")
         updated = self.ctx.store.transition_booking(
             id, expected=[BookingStatus.PENDING_PAYMENT.value],
-            changes={"status": BookingStatus.PAID.value, "paid_at": now, "expires_at": None,
-                     "metadata": self._bumped(b)},
+            changes={"status": BookingStatus.PAID.value, "paid_at": now, "expires_at": None},
         )
         return Booking.model_validate(updated)
 
@@ -158,7 +161,7 @@ class BookingService:
             id, expected=ACTIVE,
             changes={"status": BookingStatus.CANCELLED.value, "cancelled_at": now,
                      "cancelled_by": "system" if system else actor.id, "refund_amount": refund,
-                     "metadata": self._bumped(b)},
+                     },
         )
         result = Booking.model_validate(updated)
         self.analytics.record_booking(result, self.analytics.site_ids_of(result), -1)
@@ -178,19 +181,19 @@ class BookingService:
             raise Conflict("The visit has not started yet")
         updated = self.ctx.store.transition_booking(
             id, expected=[BookingStatus.PAID.value],
-            changes={"status": BookingStatus.ATTENDED.value, "attended_at": now, "metadata": self._bumped(b)},
+            changes={"status": BookingStatus.ATTENDED.value, "attended_at": now},
         )
         result = Booking.model_validate(updated)
         self.analytics.record_attendance(result, self.analytics.site_ids_of(result))
+        if (visitor := self.accounts.repo.find(result.account_id)):
+            self.accounts.reindex(visitor)  # their taste profile now includes what they attended
         return result
 
     def cancel_tour(self, tour_id: str, actor: Account) -> int:
         """Cancel a tour and every active booking on it (full refunds). Returns the number of bookings cancelled."""
         tour = self.tours.get(tour_id)
-        if tour.status == TourStatus.CANCELLED:
-            raise Conflict("Tour is already cancelled")
-        tour.status = TourStatus.CANCELLED
-        self.tours.save(self.ctx.touched(tour))
+        tour.status = status_at(tour, self.ctx.now())
+        self.tour_service.mark_cancelled(tour)  # only a SCHEDULED tour can be cancelled
         n = 0
         for b in self.bookings.query(Filter("listing_id", "==", tour_id)):
             if b.status in ACTIVE:
@@ -208,8 +211,3 @@ class BookingService:
         for b in expired:
             self.analytics.record_booking(b, self.analytics.site_ids_of(b), -1)
         return len(expired)
-
-    def _bumped(self, b: Booking) -> dict:
-        m = b.metadata.model_copy()
-        m.updated_at, m.version = self.ctx.now(), m.version + 1
-        return m.model_dump(mode="python")

@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 
 from ..errors import NotFound
+from ..models.common import Page, paginate
 from ..models.entities import Account
 from .base import SESSION_PREFIX, Ctx, Repo
 
@@ -33,5 +34,7 @@ class SessionService:
     def end(self, sid: str) -> None:
         self.ctx.cache.delete(SESSION_PREFIX + sid)
 
-    def active(self) -> list[dict]:
-        return [r for k in self.ctx.cache.keys(SESSION_PREFIX) if (r := self.ctx.cache.get(k))]
+    def active(self, limit: int, offset: int) -> Page[dict]:
+        rows = [r for k in self.ctx.cache.keys(SESSION_PREFIX) if (r := self.ctx.cache.get(k))]
+        rows.sort(key=lambda r: r["started_at"])
+        return paginate(rows, limit, offset)

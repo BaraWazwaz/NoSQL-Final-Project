@@ -7,6 +7,10 @@ You do not need to wait for anyone: run the backend with `SEED_ON_START=true` (s
 * **Locale:** every text is `{ "ar": "...", "en": "..." }` (one of them can be missing: fall back to the other). Switch locale on the client with no refetch. Send `preferred_locale` and `languages` with visitor profiles.
 * **Errors:** always `{ "error": { "code", "message", "details" } }`. Codes you should handle: `CAPACITY_EXCEEDED` (details.available), `DUPLICATE_BOOKING`, `BOOKING_EXPIRED`, `INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`, `FORBIDDEN`, `UNAUTHORIZED`, `NOT_FOUND`, `INVALID` (422 validation also uses FastAPI's default shape).
 * **Money:** integer ILS. **Dates:** ISO 8601 UTC with `Z`.
+* **Pagination:** every list takes `?limit=` (1-100, default 20) and `?offset=` and returns `{items, limit, offset, next_offset}`; keep requesting with `offset=next_offset` until it is null.
+* **Maps:** sites and guesthouses have `location {lat, lng}` and nearby places carry theirs too: directions are `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`.
+* **Tour status:** `SCHEDULED` (bookable), `RUNNING`, `COMPLETED`, `CANCELLED`; `GET /tours` lists SCHEDULED by default, pass `status=` for the others.
+* **Reviews:** send `rating` and `text` only; the backend deduces positive/negative from the text.
 
 ## The booking flow
 
@@ -24,16 +28,16 @@ You do not need to wait for anyone: run the backend with `SEED_ON_START=true` (s
 
 | Page | Call |
 |---|---|
-| Home / sites list | `GET /sites?city_id&category`, `GET /cities` |
+| Home / sites list | `GET /sites?city_id`, `GET /cities` |
 | **Site page** | `GET /sites/{id}/page` (site, nearby sites and guesthouses, guides, upcoming tours with `seats_left`, top reviews, rating, visit stats, similar sites, and `served_from` showing which database answered). Use this, not `GET /sites/{id}` |
 | Tours | `GET /tours?site_id&guide_id`, `GET /tours/{id}` |
 | Guesthouses | `GET /guesthouses`, `GET /guesthouses/{id}` (has `contacts`, `room_types`) |
-| Guides | `GET /guides?site_id`, `GET /guides/{id}` |
-| Search box | `GET /search?q=...&kind=SITE&kind=TOUR` |
-| "For you" | `GET /recommendations` (visitor) |
+| Guides | `GET /guides?site_id`, `GET /guides/{id}`, `GET /guides/{id}/tours?status=` (SCHEDULED/RUNNING: supervises, COMPLETED: supervised) |
+| Search (one tab per kind) | `GET /search/sites?q=`, `/search/tours`, `/search/guesthouses`, `/search/guides`, `/search/reviews` |
+| "For you" | `GET /recommendations` (visitor): `matching_sites`, `matching_tours`, `similar_visitors_also_visited` |
 | My bookings | `GET /bookings` |
 | Guide dashboard | `GET /bookings?listing_id=<tour>` |
-| Desk | `POST/PUT/DELETE` on `/sites`, `/tours`, `/guesthouses`, `/cities`; `POST /tours/{id}/cancel` |
+| Desk | `POST/PUT/DELETE` on `/sites`, `/tours`, `/guesthouses`, `/cities` (sites and guesthouses take `nearby_site_ids` and `nearby_guesthouse_ids`, chosen by hand); `POST /tours/{id}/cancel` |
 | Analytics | `/analytics/top?listing_type=SITE&kind=ATTENDANCE`, `/analytics/distribution?kind=ATTENDANCE&by=month`, `/analytics/ratings?target_type=SITE`, `/analytics/lead-times?listing_type=TOUR`, `/analytics/listings/{type}/{id}/timeseries?kind=VIEW&bucket=week` |
 | Status page for the demo | `GET /health` |
 

@@ -70,12 +70,15 @@ class MemoryDocumentStore(DocumentStoreController):
         with self._lock:
             return self._data[collection].pop(id, None) is not None
 
-    def query(self, collection, filters: Sequence[Filter] = (), order_by=None, descending=False, limit=None):
+    def query(self, collection, filters: Sequence[Filter] = (), order_by=None, descending=False, limit=None, offset=0):
         with self._lock:
             rows = [d for d in self._data[collection].values() if all(_matches(d, f) for f in filters)]
             if order_by:
                 rows = [d for d in rows if _dig(d, order_by) is not _MISSING]
                 rows.sort(key=lambda d: _dig(d, order_by), reverse=descending)
+            else:
+                rows.sort(key=lambda d: str(d.get("id", "")))  # stable, like Firestore's document-id order
+            rows = rows[offset:]
             if limit is not None:
                 rows = rows[:limit]
             return copy.deepcopy(rows)

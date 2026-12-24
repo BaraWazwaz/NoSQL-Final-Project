@@ -1,5 +1,6 @@
 """Search controller: the contract for ChromaDB + embeddings (Khalid).
 
+One vector collection per `SearchKind`; a query always targets exactly one kind.
 Documents are bilingual; `text` maps a language code to text ({"ar": ..., "en": ...}).
 Embedding both (or using a multilingual model) is Khalid's call.
 """
@@ -9,7 +10,7 @@ from abc import abstractmethod
 
 from pydantic import BaseModel, Field
 
-from ..models.enums import SearchKind
+from ..models.enums import SearchKind, Sentiment
 from .base import Controller
 
 
@@ -38,9 +39,14 @@ class SearchController(Controller):
     def delete(self, kind: SearchKind, id: str) -> None: ...
 
     @abstractmethod
-    def search(self, query: str, kinds: list[SearchKind] | None = None, limit: int = 10) -> list[SearchHit]:
-        """Semantic search in either language, best first."""
+    def search(self, query: str, kind: SearchKind, limit: int = 10) -> list[SearchHit]:
+        """Semantic search in either language inside one kind, best first."""
 
     @abstractmethod
-    def similar(self, kind: SearchKind, id: str, kinds: list[SearchKind] | None = None, limit: int = 5) -> list[SearchHit]:
-        """Documents closest to an indexed document, excluding itself."""
+    def similar(self, kind: SearchKind, id: str, limit: int = 5) -> list[SearchHit]:
+        """Documents of the same kind closest to an indexed document, excluding itself."""
+
+    @abstractmethod
+    def sentiment(self, text: str) -> Sentiment:
+        """Deduce POSITIVE / NEUTRAL / NEGATIVE from the content of a review (Arabic or English),
+        using embeddings (e.g. nearest of a few anchor sentences per class), not keywords."""

@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from ..controllers.document_store import Filter
 from ..errors import Conflict, Forbidden, Invalid
-from ..models.entities import Account, Booking, Review, ReviewIn, ReviewPatch, Tour, sentiment_of
+from ..models.common import Page, paginate
+from ..models.entities import Account, Booking, Review, ReviewIn, ReviewPatch, Tour
 from ..models.enums import BookableType, BookingStatus, ReviewTarget, Role, SearchKind
 from . import indexing
 from .analytics import AnalyticsService
-from .base import CATALOG_PREFIX, Ctx, Repo, has_role
+from .base import Ctx, Repo, has_role
 
 
 class ReviewService:
@@ -38,12 +39,12 @@ class ReviewService:
             raise Conflict("You already reviewed this target for this booking; edit it instead")
         review = Review(
             id=id, booking_id=booking.id, account_id=actor.id, reviewer_name=actor.name,
-            target_type=data.target_type, target_id=data.target_id, rating=data.rating,
-            sentiment=sentiment_of(data.rating), text=data.text, lang=data.lang,
-            metadata=self.ctx.new_metadata(actor.id),
+            target_type=data.target_type, target_id=data.target_id, rating=data.rating, text=data.text, lang=data.lang,
+            sentiment=self.ctx.sentiment(data.text), created_at=self.ctx.now(),
         )
         self.reviews.save(review)
-        self._after_write(review, +1)
+        self.analytics.record_review(review, +1)
+        self._after_write(review)
         return review
 
     def update(self, id: str, patch: ReviewPatch, actor: Account) -> Review:
@@ -53,16 +54,16 @@ class ReviewService:
         old = review.model_copy(deep=True)
         changes = patch.model_dump(exclude_unset=True)
         if "rating" in changes:
-            review.rating, review.sentiment = changes["rating"], sentiment_of(changes["rating"])
+            review.rating = changes["rating"]
         if "text" in changes:
             review.text = changes["text"]
-        self.ctx.touched(review)
+            review.sentiment = self.ctx.sentiment(review.text)  # deduced again from the new text
+        review.edited_at = self.ctx.now()
         self.reviews.save(review)
         if old.sentiment != review.sentiment:
             self.analytics.record_review(old, -1)
             self.analytics.record_review(review, +1)
-        self._reindex(review)
-        self.ctx.invalidate()
+        self._after_write(review)
         return review
 
     def delete(self, id: str, actor: Account) -> None:
@@ -74,29 +75,25 @@ class ReviewService:
         self.analytics.record_review(review, -1)
         self.ctx.invalidate()
 
-    def for_target(self, target_type: ReviewTarget, target_id: str, limit: int = 50) -> list[Review]:
+    def for_target(self, target_type: ReviewTarget, target_id: str, limit: int, offset: int = 0) -> Page[Review]:
         rows = self.reviews.query(Filter("target_type", "==", target_type.value), Filter("target_id", "==", target_id))
-        rows.sort(key=lambda r: (r.rating, r.metadata.created_at), reverse=True)
-        return rows[:limit]
+        rows.sort(key=lambda r: (r.rating, r.created_at), reverse=True)
+        return paginate(rows, limit, offset)
 
     def summary(self, target_type: ReviewTarget | str, target_id: str) -> dict:
         rows = self.reviews.query(Filter("target_type", "==", str(target_type)), Filter("target_id", "==", target_id))
         n = len(rows)
         return {"count": n, "average": round(sum(r.rating for r in rows) / n, 2) if n else None}
 
-    def averages(self, target_type: ReviewTarget) -> list[dict]:
+    def averages(self, target_type: ReviewTarget, limit: int, offset: int) -> Page[dict]:
         """Average rating per target of one type (e.g. every site, every guide)."""
         groups: dict[str, list[int]] = {}
         for r in self.reviews.query(Filter("target_type", "==", target_type.value)):
             groups.setdefault(r.target_id, []).append(r.rating)
         out = [{"target_id": k, "count": len(v), "average": round(sum(v) / len(v), 2)} for k, v in groups.items()]
-        return sorted(out, key=lambda x: (-x["average"], -x["count"]))
+        out.sort(key=lambda x: (-x["average"], -x["count"], x["target_id"]))
+        return paginate(out, limit, offset)
 
-    def _after_write(self, review: Review, sign: int) -> None:
-        self.analytics.record_review(review, sign)
-        self._reindex(review)
+    def _after_write(self, review: Review) -> None:
+        self.ctx.index([indexing.review_doc(review)])
         self.ctx.invalidate()
-
-    def _reindex(self, review: Review) -> None:
-        if review.text:
-            self.ctx.index([indexing.review_doc(review)])

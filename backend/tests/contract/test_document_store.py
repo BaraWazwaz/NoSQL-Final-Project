@@ -51,6 +51,9 @@ def test_query_operators(store, uid):
     assert ids(Filter("city.id", "==", "c1")) == ["a", "c"]  # dotted path into an embedded document
     assert ids(Filter("kind", "==", "A"), Filter("n", ">", 1)) == ["c"]
     assert [d["id"] for d in store.query(col, order_by="n", descending=True, limit=2)] == ["c", "b"]
+    # pagination: stable order, offset skips, limit caps
+    pages = [[d["id"] for d in store.query(col, limit=2, offset=o)] for o in (0, 2, 4)]
+    assert pages == [["a", "b"], ["c"], []]
     for d in docs:
         store.delete(col, d["id"])
 

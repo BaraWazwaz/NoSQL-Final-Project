@@ -13,9 +13,9 @@ from ..controllers.cache import CacheController
 from ..controllers.document_store import DocumentStoreController, Filter
 from ..controllers.search import SearchController
 from ..errors import NotFound
-from ..models.common import Entity, Metadata
+from ..models.common import Entity, Page
 from ..models.entities import Account
-from ..models.enums import Role
+from ..models.enums import Role, Sentiment
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=Entity)
@@ -37,10 +37,6 @@ class Ctx:
 
     def now(self) -> datetime:
         return self.clock.now()
-
-    def new_metadata(self, created_by: str | None = None, tags: list[str] | None = None) -> Metadata:
-        now = self.now()
-        return Metadata(created_at=now, updated_at=now, created_by=created_by, tags=tags or [])
 
     # ---- best-effort side effects: the document store is the source of truth, so a cache or
     # ---- search outage must never fail a write or a read (see docs/DESIGN.md, "Failure behaviour").
@@ -78,10 +74,14 @@ class Ctx:
         except Exception:  # noqa: BLE001
             log.exception("search index delete failed")
 
-    def touched(self, entity: T) -> T:
-        entity.metadata.updated_at = self.now()
-        entity.metadata.version += 1
-        return entity
+    def sentiment(self, text: str) -> Sentiment:
+        """Review sentiment comes from the search controller's embeddings. If it is down the review is
+        stored as NEUTRAL rather than refused."""
+        try:
+            return Sentiment(self.search.sentiment(text))
+        except Exception:  # noqa: BLE001
+            log.exception("sentiment unavailable; storing NEUTRAL")
+            return Sentiment.NEUTRAL
 
 
 def new_id(prefix: str) -> str:
@@ -122,3 +122,9 @@ class Repo(Generic[T]):
     def query(self, *filters: Filter, order_by: str | None = None, descending: bool = False, limit: int | None = None) -> list[T]:
         rows = self.ctx.store.query(self.collection, filters, order_by, descending, limit)
         return [self.model.model_validate(r) for r in rows]
+
+    def page(self, *filters: Filter, limit: int, offset: int) -> Page[T]:
+        """One page straight from the database (asks for one extra row to know whether there is a next page)."""
+        rows = self.ctx.store.query(self.collection, filters, None, False, limit + 1, offset)
+        items = [self.model.model_validate(r) for r in rows[:limit]]
+        return Page(items=items, limit=limit, offset=offset, next_offset=offset + limit if len(rows) > limit else None)

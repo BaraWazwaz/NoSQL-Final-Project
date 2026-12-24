@@ -35,6 +35,7 @@ def create_app(container: Container | None = None, settings: Settings | None = N
                     n = await run_in_threadpool(c.bookings.sweep)
                     if n:
                         log.info("expired %d unpaid bookings", n)
+                    await run_in_threadpool(c.tours.advance_statuses)
                 except Exception:  # noqa: BLE001
                     log.exception("booking sweep failed")
 

@@ -21,7 +21,7 @@ This is the reference for how the backend works and why. The team's agreed decis
 | Firestore | accounts, cities, sites, guesthouses, tours, bookings, reviews | **Yes** |
 | Redis | cache-aside for site pages and listings, active sessions | No (everything can be recomputed) |
 | InfluxDB | listing counters over time (views, bookings, attendance, positive/negative reviews) | No (derived; `rebuild_analytics` restores everything except page views) |
-| ChromaDB | semantic search + similar places, over sites, tours, guesthouses and reviews | No (re-indexable) |
+| ChromaDB | one vector collection per kind (sites, tours, guesthouses, guides, reviews, plus visitors for recommendations): semantic search, similar places, recommendations and review sentiment | No (re-indexable) |
 
 **Consistency.** The document store is written first and is the only thing a request can fail on. Cache invalidation, search indexing and analytics events are best effort: a failure is logged and the request still succeeds (`Ctx.invalidate/index/cached`, `AnalyticsService._safe_record`). Reads degrade the same way: with Redis down pages are computed directly; with InfluxDB or Chroma down the site page is served with `stats`/`similar_sites` marked `unavailable` in `served_from`. In CAP terms this is an AP choice for the three derived stores (eventual consistency, always available) and a CP choice where it matters (booking capacity is enforced in one atomic operation in the source of truth).
 
@@ -56,24 +56,48 @@ Other renames: `Analytic` account type is the role `ANALYTIC`; `Desk`, `Guide`, 
 * Refunds: unpaid cancellation refunds 0 (nothing was paid). Paid: the visitor gets a full refund until 48 h before the start and nothing after; the desk and system cancellations (including cancelling a whole tour) always refund in full. Nothing can be cancelled after it started.
 * Guesthouse: one room type per booking, `arrival` and `departure` are date-times. Price = rooms x nights x nightly price, nights = elapsed days rounded up (minimum 1). `guests` cannot exceed rooms x persons per room. Overlap is by time, so a stay may start the moment another ends.
 * Attendance: tour attendance by that tour's guide (or the desk) once the tour started; guesthouse arrival reported by the desk (there is no provider account). Only `PAID` bookings can be attended.
-* Reviews: only for `ATTENDED` bookings of the reviewer. A tour booking can review the tour, its guide and each of its sites; a guesthouse booking the guesthouse. One review per booking and target (the review id is `rev_<booking>_<type>_<target>`), editable by the author, deletable by the author or any desk member. 4-5 stars is positive, 3 neutral, 1-2 negative.
+* Reviews: only for `ATTENDED` bookings of the reviewer. A tour booking can review the tour, its guide and each of its sites; a guesthouse booking the guesthouse. One review per booking and target (the review id is `rev_<booking>_<type>_<target>`), editable by the author, deletable by the author or any desk member. The reviewer gives a 1-5 rating and a text (required). **Sentiment is never declared**: `SearchController.sentiment(text)` deduces POSITIVE / NEUTRAL / NEGATIVE from the text with embeddings (again when the text is edited), and that drives the positive/negative review counters. The rating only feeds averages.
 
 ## Data model (Firestore collections)
 
-All entities carry `metadata` {created_at, updated_at, created_by, version, tags, extra}. Text is `{ar, en}` (at least one). Money is integer ILS. Datetimes are UTC.
+There is no generic metadata object. Fields that carry business meaning are explicit (`created_at` on bookings and reviews, `edited_at` on reviews). Text is `{ar, en}` (at least one). Money is integer ILS. Datetimes are UTC. Request bodies reject unknown fields; stored models ignore them.
 
 | Collection | Notable fields |
 |---|---|
 | `accounts` | role, name, email, bio, photos[], languages[]; visitor: interests[], preferred_locale; guide: expertise_site_ids[], services[] |
 | `cities` | name, region, location |
-| `sites` | name, description, category, location, photos[], **city** (embedded copy), **nearby_sites[]** and **nearby_guesthouses[]** (embedded `{id, name, distance_km}`) |
+| `sites` | name, description (also embedded as a vector for semantic search; sites have no categories), location, photos[], **city** (embedded copy), **nearby_sites[]** and **nearby_guesthouses[]** (embedded `{id, name, location}`) |
 | `guesthouses` | like sites, plus services[], **contacts[]** `{line_name, contact_method, contact_address}`, room_types[] `{id, name, persons_per_room, rooms_total, price_per_night}` |
-| `tours` | title, description, guide_id, site_ids[], starts_at, ends_at, capacity, price_per_person, status, plus snapshots guide_name and sites[] |
+| `tours` | title, description, guide_id, site_ids[], starts_at, ends_at, capacity, price_per_person, status (SCHEDULED, RUNNING, COMPLETED, CANCELLED), plus snapshots guide_name and sites[] |
 | `bookings` | account_id, listing_type/id, listing_title, room_type_id, units, guests, window_start/end, total_amount, status, idempotency_key, fingerprint, expires_at, paid_at, attended_at, cancelled_at/by, refund_amount |
-| `reviews` | booking_id, account_id, target_type/id, rating, sentiment, text, lang |
+| `reviews` | booking_id, account_id, target_type/id, rating, text, lang, sentiment (deduced), created_at, edited_at |
 
-**Embedding instead of joins.** Cities and the two nearby arrays are embedded in sites and guesthouses, so a site page needs no joins and no multi-hop traversal, which is why no graph database is used. The cost is duplication: `CatalogService` is the only writer and re-syncs the copies (city rename updates every site/guesthouse; any site or guesthouse write recomputes the nearby arrays of all of them with the haversine distance, radius 30 km, at most 5 of each kind, O(n^2) which is fine for dozens of places).
-"Guides who cover this site" is the query `expertise_site_ids array-contains <site>` on accounts. "Visitors with similar interests also visited" is `interests array-contains-any` on accounts, then their attended bookings.
+**Embedding instead of joins.** The city and the two nearby arrays are embedded in sites and guesthouses, so a site page needs no joins and no graph traversal, which is why no graph database is used. Nearby places are **picked by hand** by the desk (`nearby_site_ids` and `nearby_guesthouse_ids` when saving a site or guesthouse) and are never calculated; `location` is stored so the frontend can offer Google Maps directions (`https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`).
+The cost of embedding is duplication, so each catalogue class owns its data and keeps the copies right (`app/services/catalog/`):
+
+| Class | Owns | When it changes it also updates |
+|---|---|---|
+| `CityService` | cities | the embedded city in every site and guesthouse; refuses deletion while any use it |
+| `SiteService` | sites | its copy inside other sites' and guesthouses' nearby arrays and in tours' site snapshots; on delete removes it from nearby arrays and from guides' expertise; refuses deletion while a tour uses it |
+| `GuestHouseService` | guesthouses | its copy inside nearby arrays; refuses deletion while it has bookings |
+| `TourService` | tours, tour statuses | guide/site name snapshots |
+| `EmbeddedRefs` | (helper) | turns chosen ids into embedded documents and rewrites/removes copies; copies cannot be queried by id in Firestore, so it scans all sites and guesthouses (dozens) |
+
+"Guides who cover this site" is `expertise_site_ids array-contains <site>` on accounts. A guide's tours (`GET /guides/{id}/tours`) are the tours with that `guide_id`: SCHEDULED/RUNNING are the ones they supervise, COMPLETED the ones they supervised.
+
+## Tour statuses
+
+`SCHEDULED -> RUNNING (starts_at) -> COMPLETED (ends_at)`, or `CANCELLED` (only from SCHEDULED, by the desk, refunding every booking). The API always reports the status for the current time, so it is right between background runs; the sweeper also stores it. Only SCHEDULED tours can be booked or edited.
+
+## Search, recommendations and sentiment
+
+* One vector collection per kind: `SITE` (name + description), `TOUR`, `GUESTHOUSE`, `GUIDE` (name, bio, services), `REVIEW` (text) and `VISITOR` (interests; internal). Each kind has its own endpoint (`/search/sites`, `/search/tours`, `/search/guesthouses`, `/search/guides`, `/search/reviews`); customers cannot mix kinds in one query.
+* Recommendations (`GET /recommendations`) use only the vector database: the visitor's interests plus the descriptions of the sites they attended form a taste query over SITE and TOUR (already-visited sites removed), and `similar(VISITOR, me)` finds visitors like them whose `visited` sites become "visitors like you also visited". Attending a tour re-indexes the visitor.
+* Review sentiment: see "Booking rules"; if the search database is down a new review is stored as NEUTRAL instead of being refused.
+
+## Pagination
+
+Every list endpoint takes `limit` (1-100, default 20) and `offset` and returns `{items, limit, offset, next_offset}` (`next_offset` is null on the last page). Straight collection reads are paged in the database (`query(..., limit, offset)`); lists that must be filtered or sorted in code (tours, bookings, reviews, ratings, sessions) are sliced after sorting, which is fine at this size. Site-page previews (5 reviews, 10 tours, 10 guides, 3 similar sites) are intentionally fixed and link to the paginated endpoints. Recommendations take only `limit`.
 
 ## Analytics
 
@@ -97,5 +121,6 @@ Authentication is done in the frontend (the course does not grade it). The backe
 
 * "Provider" owners of guesthouses are not accounts; the desk manages guesthouses and the `contacts` array says who to call.
 * Tours cannot be created in the past, and cannot be rescheduled once they have bookings (cancel and create another).
+* `Metadata`, the shared base models and site categories were removed on request; request bodies now carry their strictness (`FORBID_UNKNOWN`) explicitly and shared fields live in plain `...Fields` classes.
 * No pagination, only `limit`: a few hundred documents total.
 * Price is an integer number of whole ILS; no taxes, currencies or discounts.

@@ -35,7 +35,7 @@ class AnalyticsService:
                 for t, i in listings]
 
     def attendance_events(self, booking: Booking, site_ids: list[str]) -> list[AnalyticsEvent]:
-        lead = (booking.window_start - booking.metadata.created_at).total_seconds() / 3600
+        lead = (booking.window_start - booking.created_at).total_seconds() / 3600
         listings = [(ListingType(booking.listing_type), booking.listing_id)] + [(ListingType.SITE, s) for s in site_ids]
         return [AnalyticsEvent(listing_type=t, listing_id=i, kind=MetricKind.ATTENDANCE, timestamp=booking.window_start,
                                value=booking.guests, lead_time_hours=round(max(lead, 0), 2)) for t, i in listings]

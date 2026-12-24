@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, Header, Request
+from fastapi import Depends, Header, Query, Request
 
 from ..container import Container
 from ..errors import Forbidden, Unauthorized
@@ -46,3 +47,13 @@ MaybeActor = Annotated[Account | None, Depends(optional_actor)]
 Desk = Annotated[Account, Depends(require(Role.DESK))]
 AnalyticUser = Annotated[Account, Depends(require(Role.ANALYTIC))]
 AdminUser = Annotated[Account, Depends(require(Role.ADMIN))]
+
+
+@dataclass
+class PageQuery:
+    """?limit=20&offset=0 on every list endpoint. The response carries `next_offset` (null on the last page)."""
+    limit: int = Query(20, ge=1, le=100)
+    offset: int = Query(0, ge=0)
+
+
+Paging = Annotated[PageQuery, Depends()]
