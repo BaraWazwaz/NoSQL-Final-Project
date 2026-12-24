@@ -1,0 +1,54 @@
+"""Domain errors. Each maps to one HTTP status and a stable machine-readable `code`."""
+from __future__ import annotations
+
+from typing import Any
+
+
+class AppError(Exception):
+    status = 400
+    code = "ERROR"
+
+    def __init__(self, message: str = "", **details: Any):
+        super().__init__(message or self.code)
+        self.message = message or self.code
+        self.details = details
+
+
+class Unauthorized(AppError):
+    status, code = 401, "UNAUTHORIZED"
+
+
+class Forbidden(AppError):
+    status, code = 403, "FORBIDDEN"
+
+
+class NotFound(AppError):
+    status, code = 404, "NOT_FOUND"
+
+
+class Invalid(AppError):
+    status, code = 422, "INVALID"
+
+
+class Conflict(AppError):
+    status, code = 409, "CONFLICT"
+
+
+class CapacityExceeded(Conflict):
+    code = "CAPACITY_EXCEEDED"
+
+
+class DuplicateBooking(Conflict):
+    code = "DUPLICATE_BOOKING"
+
+
+class IdempotencyKeyReused(Conflict):
+    code = "IDEMPOTENCY_KEY_REUSED"
+
+
+class InvalidTransition(Conflict):
+    code = "INVALID_TRANSITION"
+
+
+class BookingExpired(Conflict):
+    code = "BOOKING_EXPIRED"

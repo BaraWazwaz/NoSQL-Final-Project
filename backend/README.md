@@ -1,79 +1,63 @@
 # Backend API (FastAPI)
 
-This directory contains the Python FastAPI backend service, managed with **Poetry**. It serves as the API layer connecting the Next.js frontend to **Redis**, **InfluxDB**, **ChromaDB**, and **Google Cloud Firestore**.
+The API layer between the Next.js frontend and the four databases: **Firestore** (source of truth), **Redis** (cache, sessions), **InfluxDB** (analytics) and **ChromaDB** (semantic search). Managed with **Poetry**.
 
----
+It runs **with no database at all**: every database sits behind an abstract controller with a working in-memory implementation, so each teammate can build their part in isolation.
 
-## Directory Structure
+| Read this | If you are |
+|---|---|
+| [docs/DESIGN.md](docs/DESIGN.md) | anyone: architecture, booking rules, data model, naming changes, trade-offs |
+| [docs/TEAM_CONTRACTS.md](docs/TEAM_CONTRACTS.md) | Ameer (Redis, InfluxDB) or Khalid (Firestore, Chroma) |
+| [docs/FRONTEND_GUIDE.md](docs/FRONTEND_GUIDE.md) | Yaman |
+
+## Quick start
+
+Prerequisites: Python 3.13+, Poetry 2+, a POSIX shell (Git Bash on Windows).
+
+```bash
+cd backend
+./scripts/setup.sh     # poetry install, and copies .env.example to .env if .env is empty
+./scripts/start.sh     # http://127.0.0.1:8000  (docs at /docs, status at /health)
+```
+
+With the default `.env` the server starts in memory and loads the bilingual sample data on every start (`SEED_ON_START=true`).
+To use real databases start `containers/` (see `../containers/README.md`), set `DOCUMENT_STORE`, `CACHE`, `ANALYTICS`, `SEARCH` in `.env` to the names registered in `app/controllers/registry.py`, and run `./scripts/seed.sh` once.
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `scripts/setup.sh` | install dependencies, create `.env` |
+| `scripts/start.sh` | dev server with reload |
+| `scripts/test.sh [pytest args]` | tests (API rules and the contract tests for every controller) |
+| `scripts/seed.sh [--reset]` | load sample data into the configured databases |
+| `scripts/openapi.sh` | write `openapi.json` for generating a typed frontend client |
+
+## Layout
 
 ```text
 backend/
 ├── app/
-│   ├── __init__.py
-│   └── main.py          # FastAPI application entry point
-├── scripts/             # Helper bash scripts (run from inside backend/)
-│   ├── setup.sh
-│   └── start.sh
-├── .env                 # Local environment variables (ignored by Git)
-├── .env.example         # Template showing required environment variables
-├── pyproject.toml       # Poetry dependencies and project configuration
-├── poetry.lock          # Locked dependency versions
-├── poetry.toml          # Local Poetry configuration
-└── README.md            # Backend setup and usage documentation
+│   ├── main.py            # app factory, CORS, error handler, expiry sweeper
+│   ├── config.py          # settings from .env
+│   ├── container.py       # wires controllers + services
+│   ├── api/               # routers (thin: auth, parsing, status codes)
+│   ├── services/          # all business rules (bookings, reviews, catalogue, cross-database reads)
+│   ├── models/            # entities, request bodies, enums
+│   ├── controllers/       # abstract database controllers + registry.py
+│   │   └── memory/        # reference in-memory implementations (the default)
+│   └── seed/              # sample data and loader (python -m app.seed)
+├── tests/                 # API tests; tests/contract/ checks any controller implementation
+├── docs/
+├── scripts/
+├── .env.example
+└── pyproject.toml / poetry.lock / poetry.toml
 ```
 
----
+## Authentication
 
-## Prerequisites
+Done in the frontend. Send the signed-in account id as `X-Account-Id`; the backend loads that account and applies its role (`VISITOR`, `GUIDE`, `DESK`, `ANALYTIC`, `ADMIN`, where `ADMIN` has every `DESK` and `ANALYTIC` power).
 
-* **Python 3.13+**
-* **Poetry 2.0+** (`pip install poetry` or official installer)
-* **Git Bash** or a POSIX-compatible shell (to run `.sh` scripts on Windows)
-* Running database containers (see `../containers/README.md`)
+## VS Code IntelliSense
 
----
-
-## Initial Setup
-
-1. **Navigate to the backend directory:**
-    ```bash
-    cd backend
-    ```
-
-2. **Install dependencies via Poetry:**
-    Run the setup script (or `poetry install`):
-    ```bash
-    ./scripts/setup.sh
-    ```
-
-3. **Configure environment variables & Firestore credentials:**
-   * Copy `.env.example` to `.env` and fill in your local database ports/tokens.
-   * Place your Firebase/Google Cloud Service Account JSON key inside `backend/` (ensure it is ignored by Git) and reference its path in `.env`.
-
----
-
-## Running the Server
-
-From inside `backend/`, start the development server with live reload enabled:
-
-```bash
-./scripts/start.sh
-```
-*(Executes `poetry run uvicorn app.main:app --reload`)*
-
-* **API Base URL:** `http://127.0.0.1:8000/`
-* **Interactive Swagger Docs:** `http://127.0.0.1:8000/docs/`
-* **ReDoc Documentation:** `http://127.0.0.1:8000/redoc/`
-
----
-
-## VS Code IntelliSense Setup
-
-If VS Code does not automatically detect the Poetry virtual environment (because the workspace root is one folder higher):
-
-1. Print the active virtual environment path:
-    ```bash
-    poetry env info --path
-    ```
-2. Open the VS Code Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and select **Python: Select Interpreter** -> **Enter interpreter path...**.
-3. Paste the printed path and append `\Scripts\python.exe` (Windows) or `/bin/python` (macOS/Linux).
+Run `poetry env info --path`, then **Python: Select Interpreter** -> **Enter interpreter path...** and paste the path plus `\Scripts\python.exe` (Windows) or `/bin/python`.
