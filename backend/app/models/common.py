@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-from typing import Generic, TypeVar
+from typing import Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # Request bodies set this so a misspelled field is an error instead of being silently ignored.
-# Stored models keep pydantic's default (ignore unknown fields) so documents written by
-# another version or tool still load.
 FORBID_UNKNOWN = ConfigDict(extra="forbid")
 
+Lang = Literal["ar", "en"]
 T = TypeVar("T")
 
 
@@ -24,14 +23,16 @@ class LocalizedText(BaseModel):
         return self
 
     def pick(self, lang: str | None) -> str:
-        if lang == "ar":
-            return self.ar or self.en or ""
-        else:
-            return self.en or self.ar or ""
+        first, second = (self.ar, self.en) if lang == "ar" else (self.en, self.ar)
+        return first or second or ""
+
+    def contains(self, needle: str) -> bool:
+        needle = needle.casefold()
+        return any(needle in (t or "").casefold() for t in (self.ar, self.en))
 
 
 class GeoPoint(BaseModel):
-    """Used by the frontend for maps and directions (Google Maps destination=lat,lng)."""
+    """For maps and directions: https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>"""
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
 
@@ -54,10 +55,3 @@ class Page(BaseModel, Generic[T]):
     limit: int
     offset: int
     next_offset: int | None = Field(description="null on the last page")
-
-
-def paginate(rows: list[T], limit: int, offset: int) -> Page[T]:
-    """Slice an already filtered and sorted list into a Page."""
-    items = rows[offset:offset + limit]
-    more = offset + limit < len(rows)
-    return Page(items=items, limit=limit, offset=offset, next_offset=offset + limit if more else None)

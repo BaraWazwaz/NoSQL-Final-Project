@@ -152,7 +152,7 @@ TOURS = [
     ("tour-nablus-sebastia", "acc-guide-layla", ["site-nablus-old-city", "site-sebastia"],
      L("نابلس وسبسطية", "Nablus and Sebastia"),
      L("البلدة القديمة وحماماتها وصابونها ثم آثار سبسطية.", "The old city, its hammams and soap, then the ruins of Sebastia."),
-     [-160, -55, -3], 8, 12, 130),
+     [-160, -55, -3, 0], 8, 12, 130),  # the offset-0 tour is RUNNING today
     ("tour-art-and-memory", "acc-guide-hiba", ["site-palestinian-museum"],
      L("الفن والذاكرة في المتحف الفلسطيني", "Art and Memory at the Palestinian Museum"),
      L("جولة في المعارض مع نقاش عن الفن الفلسطيني.", "A guided visit through the exhibitions with a discussion of Palestinian art."),

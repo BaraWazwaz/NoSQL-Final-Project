@@ -52,3 +52,9 @@ class InvalidTransition(Conflict):
 
 class BookingExpired(Conflict):
     code = "BOOKING_EXPIRED"
+
+
+class RepositoryUnavailable(AppError):
+    """Raise this from a real repository when its database cannot be reached.
+    The API answers 503 and names the database; the cache is the exception: it is skipped instead."""
+    status, code = 503, "SERVICE_UNAVAILABLE"

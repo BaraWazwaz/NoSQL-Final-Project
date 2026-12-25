@@ -1,24 +1,24 @@
 from __future__ import annotations
 
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Header, Response, status
+from fastapi import APIRouter, Header, Query, Response, status
 
-from ..models.common import Page
+from ..models.common import Lang, Page
 from ..models.entities import Booking, BookingIn
-from ..models.enums import BookingStatus
+from ..models.enums import BookableType, BookingStatus
 from .deps import Actor, C, Paging
 
 router = APIRouter(tags=["bookings"])
 
 
 @router.post("/bookings", response_model=Booking, status_code=status.HTTP_201_CREATED,
-             summary="Book a tour or a guesthouse room (creates a PENDING_PAYMENT booking valid for 20 minutes)",
-             description="Requires an `Idempotency-Key` header (8-128 chars, e.g. a UUID generated when the form opens). "
-                         "Repeating the same request with the same key returns the original booking with 200 and "
-                         "`Idempotent-Replayed: true`. Errors: 409 CAPACITY_EXCEEDED, DUPLICATE_BOOKING, IDEMPOTENCY_KEY_REUSED.")
-def create_booking(body: BookingIn, response: Response, c: C, actor: Actor,
-                   idempotency_key: Annotated[str, Header(alias="Idempotency-Key")]):
+             summary="Book a tour or a guesthouse room: PENDING_PAYMENT for 20 minutes",
+             description="Needs an `Idempotency-Key` header (8-128 chars). The same request with the same key returns the original "
+                         "booking with 200 and `Idempotent-Replayed: true`. 409 codes: CAPACITY_EXCEEDED (no seats or rooms left in "
+                         "that range), DUPLICATE_BOOKING, IDEMPOTENCY_KEY_REUSED.")
+def create_booking(body: BookingIn, response: Response, c: C, actor: Actor, idempotency_key: Annotated[str, Header(alias="Idempotency-Key")]):
     booking, replayed = c.bookings.create(body, actor, idempotency_key)
     if replayed:
         response.status_code = status.HTTP_200_OK
@@ -27,9 +27,16 @@ def create_booking(body: BookingIn, response: Response, c: C, actor: Actor,
 
 
 @router.get("/bookings", response_model=Page[Booking],
-            summary="Visitors: their own. Guides: bookings of their tours. Desk/Admin: all.")
-def list_bookings(c: C, actor: Actor, page: Paging, listing_id: str | None = None, status: BookingStatus | None = None):
-    return c.bookings.list(actor, listing_id, status, page.limit, page.offset)
+            summary="Visitors: their own. Guides: one of their tours (listing_id). Desk: everything, filter by account_id")
+def list_bookings(c: C, actor: Actor, page: Paging, account_id: str | None = None, listing_id: str | None = None,
+                  listing_type: Annotated[list[BookableType] | None, Query(description="Repeat to include both tours and guesthouses")] = None,
+                  status: Annotated[list[BookingStatus] | None, Query()] = None, name: str | None = None,
+                  min_price: int | None = None, max_price: int | None = None,
+                  starts_from: datetime | None = None, starts_to: datetime | None = None,
+                  sort: Literal["newest", "oldest", "name"] = "newest", lang: Lang = "ar"):
+    return c.bookings.list(actor, account_id=account_id, listing_id=listing_id, listing_types=listing_type, statuses=status, name=name,
+                           min_price=min_price, max_price=max_price, starts_from=starts_from, starts_to=starts_to,
+                           sort=sort, lang=lang, limit=page.limit, offset=page.offset)
 
 
 @router.get("/bookings/{id}", response_model=Booking)
@@ -37,30 +44,17 @@ def get_booking(id: str, c: C, actor: Actor):
     return c.bookings.get(id, actor)
 
 
-@router.post("/bookings/{id}/pay", response_model=Booking, summary="Simulated payment (the client's Pay button). PENDING_PAYMENT -> PAID")
+@router.post("/bookings/{id}/pay", response_model=Booking, summary="Simulated payment (the Pay button): PENDING_PAYMENT -> PAID")
 def pay(id: str, c: C, actor: Actor):
     return c.bookings.pay(id, actor)
 
 
-@router.post("/bookings/{id}/cancel", response_model=Booking,
-             summary="Unbook. Visitors: full refund until 48h before the start, none after. Desk: always full refund.")
+@router.post("/bookings/{id}/cancel", response_model=Booking, summary="Unbook; `refund_amount` follows the 48-hour policy (Desk: always full)")
 def cancel(id: str, c: C, actor: Actor):
     return c.bookings.cancel(id, actor)
 
 
 @router.post("/bookings/{id}/attend", response_model=Booking,
-             summary="Record attendance: the tour's guide (tours) or the desk (tours and guesthouse arrivals). PAID -> ATTENDED")
+             summary="Guide: mark a visitor present on a tour. Desk: report a guesthouse arrival")
 def attend(id: str, c: C, actor: Actor):
     return c.bookings.attend(id, actor)
-
-
-@router.get("/bookings/{id}/reviewable", summary="What this attended booking can review, and whether it already has")
-def reviewable(id: str, c: C, actor: Actor):
-    b = c.bookings.get(id, actor)
-    if b.status != BookingStatus.ATTENDED:
-        return []
-    out = []
-    for t, tid in sorted(c.reviews.allowed_targets(b)):
-        done = c.reviews.reviews.find(f"rev_{b.id}_{t}_{tid}")
-        out.append({"target_type": t, "target_id": tid, "review_id": done.id if done else None})
-    return out

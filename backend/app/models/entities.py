@@ -1,7 +1,7 @@
 """Stored entities and the request bodies that create them.
 
-Naming: `XIn` is what a client sends; `X` is what is stored and returned. Both are built from a
-shared `XFields` class so a field is declared once. Money is an integer number of whole ILS.
+`XIn` is what a client sends; `X` is what is stored and returned. Shared fields live in `XFields`.
+Money is an integer number of whole ILS.
 """
 from __future__ import annotations
 
@@ -21,13 +21,10 @@ class AccountFields(BaseModel):
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     bio: LocalizedText | None = None
     photos: list[PhotoMeta] = Field(default_factory=list)
-    languages: list[str] = Field(default_factory=lambda: ["ar"], description="Languages spoken / preferred")
-    # VISITOR
-    interests: list[str] = Field(default_factory=list)
-    preferred_locale: Literal["ar", "en"] = "ar"
-    # GUIDE
-    expertise_site_ids: list[str] = Field(default_factory=list)
-    services: list[LocalizedText] = Field(default_factory=list)
+    languages: list[str] = Field(default_factory=lambda: ["ar"])
+    interests: list[str] = Field(default_factory=list)           # visitors
+    expertise_site_ids: list[str] = Field(default_factory=list)  # guides
+    services: list[LocalizedText] = Field(default_factory=list)  # guides
 
 
 class AccountIn(AccountFields):
@@ -46,12 +43,11 @@ class AccountPatch(BaseModel):
     photos: list[PhotoMeta] | None = None
     languages: list[str] | None = None
     interests: list[str] | None = None
-    preferred_locale: Literal["ar", "en"] | None = None
     expertise_site_ids: list[str] | None = None
     services: list[LocalizedText] | None = None
 
 
-# ------------------------------------------------------------------- cities etc
+# ------------------------------------------------------------ cities and places
 
 
 class CityFields(BaseModel):
@@ -69,26 +65,22 @@ class City(CityFields, Entity):
 
 
 class CityRef(BaseModel):
-    """The city as embedded inside sites and guesthouses (kept in sync by CityService)."""
+    """The city embedded inside sites and guesthouses."""
     id: str
     name: LocalizedText
     region: LocalizedText | None = None
 
 
 class NearbyRef(BaseModel):
-    """Embedded summary of a nearby site or guesthouse. `location` is there so the frontend can
-    offer directions without another request. Kept in sync by the services that own the target."""
+    """A nearby site or guesthouse embedded inside a site or guesthouse."""
     id: str
     name: LocalizedText
     location: GeoPoint
 
 
-# ------------------------------------------------------------------------ sites
-
-
 class SiteFields(BaseModel):
     name: LocalizedText
-    description: LocalizedText = Field(description="Also embedded into the vector database for semantic search and preference matching")
+    description: LocalizedText  # also embedded as a vector for semantic search
     location: GeoPoint
     photos: list[PhotoMeta] = Field(default_factory=list)
 
@@ -106,9 +98,6 @@ class Site(SiteFields, Entity):
     nearby_guesthouses: list[NearbyRef] = Field(default_factory=list)
 
 
-# ----------------------------------------------------------------- guesthouses
-
-
 class Contact(BaseModel):
     line_name: str
     contact_method: str = Field(description="e.g. phone, whatsapp, email")
@@ -121,6 +110,7 @@ class RoomType(BaseModel):
     persons_per_room: int = Field(ge=1)
     rooms_total: int = Field(ge=1)
     price_per_night: int = Field(ge=0)
+    photos: list[PhotoMeta] = Field(default_factory=list)
 
 
 class GuestHouseFields(BaseModel):
@@ -146,13 +136,23 @@ class GuestHouse(GuestHouseFields, Entity):
     nearby_guesthouses: list[NearbyRef] = Field(default_factory=list)
 
 
+class RatingSummary(BaseModel):
+    count: int
+    average: float | None
+
+
+class GuestHouseView(GuestHouse):
+    rating: RatingSummary
+
+
 # ------------------------------------------------------------------------ tours
 
 
-class TourFields(BaseModel):
+class TourIn(BaseModel):
+    """The guide is the account that sends it."""
+    model_config = FORBID_UNKNOWN
     title: LocalizedText
     description: LocalizedText
-    guide_id: str
     site_ids: list[str] = Field(min_length=1)
     starts_at: datetime
     ends_at: datetime
@@ -167,24 +167,29 @@ class TourFields(BaseModel):
         return self
 
 
-class TourIn(TourFields):
-    model_config = FORBID_UNKNOWN
-
-
 class TourSiteRef(BaseModel):
     id: str
     name: LocalizedText
 
 
-class Tour(TourFields, Entity):
+class Tour(Entity):
+    title: LocalizedText
+    description: LocalizedText
+    guide_id: str
+    guide_name: LocalizedText
+    site_ids: list[str]
+    sites: list[TourSiteRef]
+    starts_at: datetime
+    ends_at: datetime
+    capacity: int
+    price_per_person: int
+    photos: list[PhotoMeta] = Field(default_factory=list)
     status: TourStatus = TourStatus.SCHEDULED
-    guide_name: LocalizedText | None = None
-    sites: list[TourSiteRef] = Field(default_factory=list)
 
 
 class TourView(Tour):
-    """Tour plus live availability (never cached)."""
     seats_left: int
+    booked: int = Field(description="People holding seats (pending payment, paid or attended)")
 
 
 # --------------------------------------------------------------------- bookings
@@ -197,7 +202,7 @@ class BookingIn(BaseModel):
     units: int = Field(ge=1, description="Tour: number of people. Guesthouse: number of rooms.")
     # Guesthouse only
     room_type_id: str | None = None
-    guests: int | None = Field(default=None, ge=1, description="Guesthouse only: people staying")
+    guests: int | None = Field(default=None, ge=1)
     arrival: datetime | None = None
     departure: datetime | None = None
 
@@ -235,7 +240,7 @@ class ReviewIn(BaseModel):
     target_type: ReviewTarget
     target_id: str
     rating: int = Field(ge=1, le=5)
-    text: str = Field(min_length=3, max_length=4000, description="Its sentiment is deduced from this text, not declared")
+    text: str = Field(min_length=3, max_length=4000, description="Its sentiment is deduced from this text")
     lang: Literal["ar", "en"] = "ar"
 
 
@@ -248,12 +253,16 @@ class ReviewPatch(BaseModel):
 class Review(Entity):
     booking_id: str
     account_id: str
-    reviewer_name: LocalizedText | None = None
+    reviewer_name: LocalizedText
     target_type: ReviewTarget
     target_id: str
     rating: int
-    sentiment: Sentiment
     text: str
-    lang: str = "ar"
+    lang: str
+    sentiment: Sentiment
+    sentiment_score: int = Field(description="POSITIVE 1, NEUTRAL 0, NEGATIVE -1: stored so the database can sort by it")
     created_at: datetime
     edited_at: datetime | None = None
+
+
+SENTIMENT_SCORE = {Sentiment.POSITIVE: 1, Sentiment.NEUTRAL: 0, Sentiment.NEGATIVE: -1}
