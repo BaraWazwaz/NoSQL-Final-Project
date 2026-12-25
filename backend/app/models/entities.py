@@ -119,8 +119,6 @@ class GuestHouseFields(BaseModel):
     location: GeoPoint
     photos: list[PhotoMeta] = Field(default_factory=list)
     services: list[LocalizedText] = Field(default_factory=list)
-    contacts: list[Contact] = Field(default_factory=list)
-    room_types: list[RoomType] = Field(min_length=1)
 
 
 class GuestHouseIn(GuestHouseFields):
@@ -131,6 +129,8 @@ class GuestHouseIn(GuestHouseFields):
 
 
 class GuestHouse(GuestHouseFields, Entity):
+    contacts: list[Contact] = Field(default_factory=list)
+    room_types: list[RoomType] = Field(default_factory=list, description="A guesthouse without room types cannot be booked yet")
     city: CityRef
     nearby_sites: list[NearbyRef] = Field(default_factory=list)
     nearby_guesthouses: list[NearbyRef] = Field(default_factory=list)
@@ -250,7 +250,8 @@ class ReviewPatch(BaseModel):
     text: str | None = Field(default=None, min_length=3, max_length=4000)
 
 
-class Review(Entity):
+class ReviewView(Entity):
+    """What clients get. The numeric sentiment score never leaves the server: clients ask for an order or a label instead."""
     booking_id: str
     account_id: str
     reviewer_name: LocalizedText
@@ -260,9 +261,13 @@ class Review(Entity):
     text: str
     lang: str
     sentiment: Sentiment
-    sentiment_score: int = Field(description="POSITIVE 1, NEUTRAL 0, NEGATIVE -1: stored so the database can sort by it")
     created_at: datetime
     edited_at: datetime | None = None
 
 
-SENTIMENT_SCORE = {Sentiment.POSITIVE: 1, Sentiment.NEUTRAL: 0, Sentiment.NEGATIVE: -1}
+class Review(ReviewView):
+    """The stored review: also keeps the score (-1 very negative .. +1 very positive) so the database can sort by it."""
+    sentiment_score: float
+
+    def public(self) -> ReviewView:
+        return ReviewView.model_validate(self.model_dump(exclude={"sentiment_score"}))

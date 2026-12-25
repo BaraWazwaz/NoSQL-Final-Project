@@ -8,8 +8,10 @@ from app.config import Settings
 from app.container import build_container
 from app.errors import RepositoryUnavailable
 from app.main import create_app
-from app.models.entities import Account
-from app.repositories.cache_guard import GuardedCache
+from app.models.common import GeoPoint, LocalizedText
+from app.models.entities import Account, City
+from app.models.enums import Role
+from app.repositories.circuit_breaker import CircuitBreakerCache
 from app.repositories.mock import MockCacheRepository, MockSiteRepository, mock_repositories
 
 
@@ -37,54 +39,66 @@ class FlakyCache(MockCacheRepository):
 
 
 def client_for(repos):
-    repos.accounts.save(Account(id="v1", role="VISITOR", name={"en": "V"}, email="v@t.example"))
+    repos.accounts.save(Account(id="v1", role=Role.VISITOR, name=LocalizedText(en="V"), email="v@t.example"))
     c = build_container(repos, Settings(seed_on_start=False), clock=FrozenClock())
     return TestClient(create_app(c)), {"X-Account-Id": "v1"}
 
 
-def test_cache_down_backs_off_and_probes_again_after_the_interval():
+def test_circuit_opens_after_repeated_failures_and_probes_again_later():
     now = [0.0]
     cache = FlakyCache()
-    guarded = GuardedCache(cache, retry_seconds=10, clock=lambda: now[0])
-    guarded.set("catalog:a", 1, 60)
-    assert guarded.get("catalog:a") == 1
+    breaker = CircuitBreakerCache(cache, retry_seconds=10, failure_threshold=3, clock=lambda: now[0])
+    breaker.set("catalog:a", 1, 60)
+    assert (breaker.get("catalog:a"), breaker.state) == (1, "closed")
     cache.down = True
-    assert guarded.get("catalog:a") is None  # the failure is a miss ...
+    for _ in range(3):
+        assert breaker.get("catalog:a") is None  # a failure looks like a miss
+    assert breaker.state == "open"
     calls = cache.calls
     for _ in range(5):
-        guarded.get("catalog:a")
-        guarded.set("catalog:b", 2, 60)
-    assert cache.calls == calls  # ... and nothing more is sent while it is backing off
+        breaker.get("catalog:a")
+        breaker.set("catalog:b", 2, 60)
+    assert cache.calls == calls  # nothing is sent while open
     now[0] = 11
-    assert guarded.get("catalog:a") is None and cache.calls == calls + 1  # one probe, fails, backs off again
-    cache.down = False
+    assert breaker.state == "half-open"
+    assert breaker.get("catalog:a") is None and cache.calls == calls + 1 and breaker.state == "open"  # the probe failed: open again
     now[0] = 22
-    guarded.set("catalog:a", 3, 60)
-    assert guarded.get("catalog:a") == 3  # recovered
+    cache.down = False
+    breaker.set("catalog:a", 3, 60)  # the probe works: closed
+    assert (breaker.state, breaker.get("catalog:a")) == ("closed", 3)
+
+
+def test_one_failure_below_the_threshold_does_not_open_the_circuit():
+    cache = FlakyCache()
+    breaker = CircuitBreakerCache(cache, failure_threshold=3)
+    cache.down = True
+    breaker.get("k")
+    cache.down = False
+    breaker.set("k", 1, 60)
+    assert (breaker.state, breaker.failures, breaker.get("k")) == ("closed", 0, 1)
 
 
 def test_the_site_keeps_working_while_the_cache_is_down():
     repos = mock_repositories()
     flaky = FlakyCache()
-    repos.cache = GuardedCache(flaky, retry_seconds=10)
+    repos.cache = CircuitBreakerCache(flaky, retry_seconds=10)
     client, H = client_for(repos)
     with client:
-        repos.cities.save(__import__("app.models.entities", fromlist=["City"]).City(id="c", name={"en": "C"}, location={"lat": 1, "lng": 1}))
+        repos.cities.save(City(id="c", name=LocalizedText(en="C"), location=GeoPoint(lat=1, lng=1)))
         flaky.down = True
-        s = client.post("/sites", json={"name": {"en": "S"}, "description": {"en": "d"}, "city_id": "c", "location": {"lat": 1, "lng": 1}},
-                        headers={"X-Account-Id": _desk(repos)})
+        s = client.post("/sites", data={"name_en": "S", "description_en": "d", "city_id": "c", "lat": 1, "lng": 1}, headers={"X-Account-Id": _admin(repos)})
         assert s.status_code == 201
         page = client.get(f"/sites/{s.json()['id']}/page", headers=H)
         assert (page.status_code, page.json()["cached"]) == (200, False)
 
 
-def _desk(repos):
-    repos.accounts.save(Account(id="d1", role="DESK", name={"en": "D"}, email="d@t.example"))
-    return "d1"
+def _admin(repos):
+    repos.accounts.save(Account(id="a1", role=Role.ADMIN, name=LocalizedText(en="A"), email="a@t.example"))
+    return "a1"
 
 
 class DownSites(MockSiteRepository):
-    def list(self, *a, **k):
+    def list(self, *args, **kwargs):
         raise RepositoryUnavailable("Firestore is unreachable")
 
 
@@ -95,4 +109,4 @@ def test_any_other_database_down_is_a_503():
     with client:
         r = client.get("/sites", headers=H)
         assert (r.status_code, r.json()["error"]["code"]) == (503, "SERVICE_UNAVAILABLE")
-        assert client.get("/cities", headers=H).status_code == 200  # the rest still works
+        assert client.get("/guesthouses", headers=H).status_code == 200  # the rest still works

@@ -38,7 +38,7 @@ class AccountRepository(ABC):
     def get_by_email(self, email: str) -> Account | None: ...
 
     @abstractmethod
-    def save(self, account: Account) -> None:
+    def save(self, account: Account, /) -> None:
         """Create or replace."""
 
     @abstractmethod
@@ -60,7 +60,7 @@ class CityRepository(ABC):
     def get(self, id: str) -> City | None: ...
 
     @abstractmethod
-    def save(self, city: City) -> None: ...
+    def save(self, city: City, /) -> None: ...
 
     @abstractmethod
     def delete(self, id: str) -> None: ...
@@ -80,14 +80,15 @@ class SiteRepository(ABC):
         """In the order of `ids`; unknown ids are skipped."""
 
     @abstractmethod
-    def save(self, site: Site) -> None: ...
+    def save(self, site: Site, /) -> None: ...
 
     @abstractmethod
     def delete(self, id: str) -> None: ...
 
     @abstractmethod
-    def list(self, city_id: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[Site]:
-        """`sort_name_in="en"` sorts by the English name ascending, "ar" by the Arabic one; None: unsorted."""
+    def list(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[Site]:
+        """`city` matches the embedded city's name (either language, case-insensitive "contains").
+        `sort_name_in="en"` sorts by the English name ascending, "ar" by the Arabic one; None: by id."""
 
     @abstractmethod
     def in_city(self, city_id: str) -> list[Site]:
@@ -112,13 +113,14 @@ class GuestHouseRepository(ABC):
     def get_many(self, ids: list[str]) -> list[GuestHouse]: ...
 
     @abstractmethod
-    def save(self, guesthouse: GuestHouse) -> None: ...
+    def save(self, guesthouse: GuestHouse, /) -> None: ...
 
     @abstractmethod
     def delete(self, id: str) -> None: ...
 
     @abstractmethod
-    def list(self, city_id: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[GuestHouse]: ...
+    def list(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[GuestHouse]:
+        """Same as the site list."""
 
     @abstractmethod
     def in_city(self, city_id: str) -> list[GuestHouse]: ...
@@ -137,7 +139,7 @@ class TourRepository(ABC):
     def get(self, id: str) -> Tour | None: ...
 
     @abstractmethod
-    def save(self, tour: Tour) -> None: ...
+    def save(self, tour: Tour, /) -> None: ...
 
     @abstractmethod
     def list(
@@ -243,7 +245,7 @@ class ReviewRepository(ABC):
     def get(self, id: str) -> Review | None: ...
 
     @abstractmethod
-    def save(self, review: Review) -> None: ...
+    def save(self, review: Review, /) -> None: ...
 
     @abstractmethod
     def delete(self, id: str) -> None: ...
@@ -273,14 +275,14 @@ class ReviewRepository(ABC):
 
 
 class CacheRepository(ABC):
-    """Redis. Values are JSON-compatible; a miss returns None. The backend wraps this in GuardedCache, so
+    """Redis. Values are JSON-compatible; a miss returns None. The backend wraps this in CircuitBreakerCache, so
     you may simply let connection errors propagate."""
 
     @abstractmethod
-    def get(self, key: str): ...
+    def get(self, key: str) -> object | None: ...
 
     @abstractmethod
-    def set(self, key: str, value, ttl_seconds: int) -> None: ...
+    def set(self, key: str, value: object, ttl_seconds: int) -> None: ...
 
     @abstractmethod
     def delete_prefix(self, prefix: str) -> None:
@@ -363,8 +365,9 @@ class SearchRepository(ABC):
         """Ids of the closest documents of one kind, best first; Arabic and English queries must both work."""
 
     @abstractmethod
-    def sentiment(self, text: str) -> Sentiment:
-        """Deduce POSITIVE / NEUTRAL / NEGATIVE from a review's content with embeddings (e.g. nearest anchor sentences)."""
+    def sentiment(self, text: str) -> float:
+        """Score a review's content from -1 (very negative) to +1 (very positive) with embeddings, e.g. similarity to
+        positive minus similarity to negative anchor sentences. The service turns the score into a label."""
 
 
 @dataclass

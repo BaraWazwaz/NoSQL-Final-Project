@@ -3,9 +3,8 @@ from __future__ import annotations
 
 def test_only_guides_create_tours_and_the_guide_is_the_actor(world):
     w = world
-    assert w.client.post("/tours", json=w.tour_body(), headers=w.h(w.visitors[0])).status_code == 403
-    r = w.client.post("/tours", json={**w.tour_body(), "guide_id": "x"}, headers=w.h(w.guide))
-    assert r.status_code == 422  # a guide never names another guide
+    assert w.client.post("/tours", data=w.tour_body(), headers=w.h(w.visitors[0])).status_code == 403
+    assert "guide_id" not in w.client.get("/openapi.json").text.split('"TourForm"')[1].split('"title"')[0]  # a guide never names another guide
     t = w.client.get(f"/tours/{w.make_tour()}", headers=w.h(w.visitors[0])).json()
     assert (t["guide_id"], t["status"], t["sites"][0]["id"]) == (w.guide, "SCHEDULED", w.site)
 
@@ -75,22 +74,22 @@ def test_editing_a_tour_protects_bookings(world):
     t = w.make_tour(capacity=5)
     w.book(w.visitors[0], t, 3)
     body = w.tour_body(capacity=2)
-    assert w.client.put(f"/tours/{t}", json=body, headers=w.h(w.guide)).status_code == 409
+    assert w.client.put(f"/tours/{t}", data=body, headers=w.h(w.guide)).status_code == 409
     other = w.tour_body(capacity=5, days=11)
-    assert w.client.put(f"/tours/{t}", json=other, headers=w.h(w.guide)).status_code == 409  # moving a booked tour
-    ok = {**w.tour_body(capacity=8), "title": {"en": "Renamed"}}
-    assert w.client.put(f"/tours/{t}", json=ok, headers=w.h(w.guide)).json()["title"]["en"] == "Renamed"
-    assert w.client.put(f"/tours/{t}", json=ok, headers=w.h(w.guide2)).status_code == 403
+    assert w.client.put(f"/tours/{t}", data=other, headers=w.h(w.guide)).status_code == 409  # moving a booked tour
+    ok = {**w.tour_body(capacity=8), "title_en": "Renamed"}
+    assert w.client.put(f"/tours/{t}", data=ok, headers=w.h(w.guide)).json()["title"]["en"] == "Renamed"
+    assert w.client.put(f"/tours/{t}", data=ok, headers=w.h(w.guide2)).status_code == 403
 
 
 def test_guide_edits_own_profile_and_expertise(world):
     w = world
-    r = w.client.patch(f"/accounts/{w.guide}", json={"expertise_site_ids": [w.site, w.site2]}, headers=w.h(w.guide))
+    r = w.client.patch(f"/accounts/{w.guide}", data={"expertise_site_ids": [w.site, w.site2]}, headers=w.h(w.guide))
     assert r.status_code == 200
     ids = lambda q: [g["id"] for g in w.client.get(f"/guides{q}", headers=w.h(w.visitors[0])).json()["items"]]  # noqa: E731
     assert ids(f"?site_id={w.site2}") == [w.guide]
     assert ids("?name=guide two") == [w.guide2]
     assert len(ids("")) == 2
-    assert w.client.patch(f"/accounts/{w.guide}", json={"bio": {"en": "x"}}, headers=w.h(w.guide2)).status_code == 403
-    assert w.client.patch(f"/accounts/{w.guide}", json={"expertise_site_ids": ["nope"]}, headers=w.h(w.guide)).status_code == 422
+    assert w.client.patch(f"/accounts/{w.guide}", data={"bio_en": "x"}, headers=w.h(w.guide2)).status_code == 403
+    assert w.client.patch(f"/accounts/{w.guide}", data={"expertise_site_ids": ["nope"]}, headers=w.h(w.guide)).status_code == 422
     assert w.client.get(f"/guides/{w.visitors[0]}", headers=w.h(w.guide)).status_code == 404

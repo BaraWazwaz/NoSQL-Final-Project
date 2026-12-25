@@ -32,7 +32,7 @@ CITY = {"id": "c1", "name": L("C")}
 
 
 def site(i, name="S", city="c1", near=()):
-    return Site(id=i, name=L(name), description=L("d"), location=GEO, city={**CITY, "id": city},
+    return Site(id=i, name=L(name), description=L("d"), location=GEO, city={"id": city, "name": L("City " + city)},
                 nearby_sites=[{"id": n, "name": L("x"), "location": GEO} for n in near])
 
 
@@ -67,7 +67,7 @@ def test_sites_crud_filter_sort_page_and_embedded_lookups(sites):
     sites.save(site("s3", "Gamma", city="c2"))
     assert sites.get("s1").name.en == "Alpha" and sites.get("nope") is None
     assert [s.id for s in sites.get_many(["s3", "s1", "zzz"])] == ["s3", "s1"]  # the order asked for; unknown ids skipped
-    assert [s.id for s in sites.list("c1", "en", 10, 0)] == ["s1", "s2"]  # filtered and sorted by name
+    assert [s.id for s in sites.list("city c1", "en", 10, 0)] == ["s1", "s2"]  # filtered by the city's name and sorted by name
     assert [s.id for s in sites.list(None, "en", 2, 1)] == ["s2", "s3"]  # offset and limit
     assert len(sites.list(None, None, 100, 0)) == 3
     assert [s.id for s in sites.in_city("c2")] == ["s3"]
@@ -170,7 +170,7 @@ def reviews(request):
 def test_reviews_sort_filter_and_ratings(reviews):
     def rev(i, target, rating, sentiment, minutes):
         return Review(id=i, booking_id="b", account_id="a", reviewer_name=L("A"), target_type="SITE", target_id=target, rating=rating, text="text",
-                      lang="en", sentiment=sentiment, sentiment_score={"POSITIVE": 1, "NEUTRAL": 0, "NEGATIVE": -1}[sentiment],
+                      lang="en", sentiment=sentiment, sentiment_score={"POSITIVE": 0.8, "NEUTRAL": 0.0, "NEGATIVE": -0.8}[sentiment],
                       created_at=NOW + timedelta(minutes=minutes))
     for r in (rev("r1", "s1", 5, "POSITIVE", 1), rev("r2", "s1", 1, "NEGATIVE", 2), rev("r3", "s2", 4, "POSITIVE", 3)):
         reviews.save(r)
@@ -228,8 +228,9 @@ def test_search_by_kind_and_sentiment(search):
     assert search.search(SearchKind.SITE, "قلعة", 10, 0) == ["s1"]
     search.delete(SearchKind.SITE, "s1")
     assert search.search(SearchKind.SITE, "fortress", 10, 0) == []
-    assert search.sentiment("Wonderful, beautiful, I loved it") == Sentiment.POSITIVE
-    assert search.sentiment("Terrible, crowded and boring") == Sentiment.NEGATIVE
+    assert search.sentiment("Wonderful, beautiful, I loved it") > 0.2
+    assert search.sentiment("Terrible, crowded and boring") < -0.2
+    assert -1 <= search.sentiment("Wonderful beautiful stunning amazing excellent perfect") <= 1
 
 
 @pytest.fixture(params=CACHE)

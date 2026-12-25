@@ -10,7 +10,7 @@ def attended_booking(w, visitor, units=1):
 
 
 def review(w, who, b, ttype, tid, rating, text):
-    return w.client.post("/reviews", json={"booking_id": b["id"], "target_type": ttype, "target_id": tid, "rating": rating, "text": text}, headers=w.h(who))
+    return w.client.post("/reviews", data={"booking_id": b["id"], "target_type": ttype, "target_id": tid, "rating": rating, "text": text}, headers=w.h(who))
 
 
 def test_review_rules_and_deduced_sentiment(world):
@@ -22,14 +22,15 @@ def test_review_rules_and_deduced_sentiment(world):
     w.pay(b["id"], v)
     w.client.post(f"/bookings/{b['id']}/attend", headers=w.h(w.guide))
     r = review(w, v, b, "TOUR", t, 5, "A wonderful, beautiful experience")
-    assert (r.status_code, r.json()["sentiment"], r.json()["sentiment_score"]) == (201, "POSITIVE", 1)
+    assert (r.status_code, r.json()["sentiment"]) == (201, "POSITIVE")
+    assert "sentiment_score" not in r.json()  # the number stays inside the server
     assert review(w, v, b, "TOUR", t, 5, "Wonderful again").status_code == 409  # once per booking and target
     assert review(w, v, b, "GUIDE", w.guide, 2, "Terrible and boring, very bad").json()["sentiment"] == "NEGATIVE"
     assert review(w, v, b, "SITE", w.site, 3, "It was a site").json()["sentiment"] == "NEUTRAL"
     assert review(w, v, b, "SITE", w.site2, 3, "It was a site").status_code == 422  # not part of this tour
     assert review(w, w.visitors[1], b, "TOUR", t, 5, "Not my booking").status_code == 403
     # a rating is the reviewer's own and a text edit re-deduces the sentiment
-    edited = w.client.patch(f"/reviews/{r.json()['id']}", json={"text": "Terrible, never again"}, headers=w.h(v)).json()
+    edited = w.client.patch(f"/reviews/{r.json()['id']}", data={"text": "Terrible, never again"}, headers=w.h(v)).json()
     assert (edited["sentiment"], edited["rating"]) == ("NEGATIVE", 5) and edited["edited_at"]
 
 
@@ -45,7 +46,8 @@ def test_review_lists_sorts_and_deletes(world):
     get = lambda q: [x["sentiment"] for x in w.client.get(f"/reviews?{q}", headers=H).json()["items"]]  # noqa: E731
     assert get("sort=newest") == ["NEGATIVE", "POSITIVE"] and get("sort=oldest") == ["POSITIVE", "NEGATIVE"]
     assert get("sort=positive") == ["POSITIVE", "NEGATIVE"] and get("sort=negative") == ["NEGATIVE", "POSITIVE"]
-    assert get("sentiment=NEGATIVE") == ["NEGATIVE"]
+    assert get("sentiment=NEGATIVE") == ["NEGATIVE"] and get("sentiment=NEUTRAL") == []
+    assert all("sentiment_score" not in x for x in w.client.get("/reviews?sort=positive", headers=H).json()["items"])
     assert len(w.client.get(f"/reviews?target_type=TOUR&target_id={t}", headers=H).json()["items"]) == 1
     rid = w.client.get("/reviews?sentiment=NEGATIVE", headers=H).json()["items"][0]["id"]
     assert w.client.delete(f"/reviews/{rid}", headers=H).status_code == 403

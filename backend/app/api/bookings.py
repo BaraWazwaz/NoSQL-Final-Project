@@ -6,9 +6,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Header, Query, Response, status
 
 from ..models.common import Lang, Page
-from ..models.entities import Booking, BookingIn
+from ..models.entities import Booking
 from ..models.enums import BookableType, BookingStatus
 from .deps import Actor, C, Paging
+from .forms import BookingFormData
 
 router = APIRouter(tags=["bookings"])
 
@@ -18,8 +19,8 @@ router = APIRouter(tags=["bookings"])
              description="Needs an `Idempotency-Key` header (8-128 chars). The same request with the same key returns the original "
                          "booking with 200 and `Idempotent-Replayed: true`. 409 codes: CAPACITY_EXCEEDED (no seats or rooms left in "
                          "that range), DUPLICATE_BOOKING, IDEMPOTENCY_KEY_REUSED.")
-def create_booking(body: BookingIn, response: Response, c: C, actor: Actor, idempotency_key: Annotated[str, Header(alias="Idempotency-Key")]):
-    booking, replayed = c.bookings.create(body, actor, idempotency_key)
+def create_booking(body: BookingFormData, response: Response, c: C, actor: Actor, idempotency_key: Annotated[str, Header(alias="Idempotency-Key")]):
+    booking, replayed = c.bookings.create(body.to_in(), actor, idempotency_key)
     if replayed:
         response.status_code = status.HTTP_200_OK
         response.headers["Idempotent-Replayed"] = "true"

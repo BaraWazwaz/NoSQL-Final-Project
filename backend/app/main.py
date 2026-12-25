@@ -1,32 +1,16 @@
 from __future__ import annotations
 
-import asyncio
-import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
-from fastapi.concurrency import run_in_threadpool
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
 from .api import accounts, analytics, bookings, catalog, reviews, tours
+from .api.errors import add_error_handlers
 from .config import Settings
 from .container import Container, build_container
-from .errors import AppError
-from .repositories.abstract import Repositories
-from .repositories.cache_guard import GuardedCache
-from .repositories.mock import mock_repositories
-
-log = logging.getLogger("app")
-
-
-def default_repositories(settings: Settings) -> Repositories:
-    """THE switch point. Today everything is the in-memory mock. When Khalid (Firestore, Chroma) and Ameer (Redis, InfluxDB)
-    deliver, replace the matching fields, e.g.  repos.accounts = FirestoreAccountRepository(...)  and
-    repos.cache = RedisCacheRepository(...). The cache is always wrapped so a Redis outage never breaks a request."""
-    repos = mock_repositories()
-    repos.cache = GuardedCache(repos.cache, settings.cache_retry_seconds)
-    return repos
+from .repositories.factory import default_repositories
+from .seed.loader import seed
 
 
 def create_app(container: Container | None = None, settings: Settings | None = None) -> FastAPI:
@@ -34,38 +18,19 @@ def create_app(container: Container | None = None, settings: Settings | None = N
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        c = container or build_container(default_repositories(settings), settings)
-        app.state.container = c
+        app.state.container = container or build_container(default_repositories(settings), settings)
         if settings.seed_on_start:
-            from .seed.loader import seed
-            await run_in_threadpool(seed, c)
-
-        async def sweeper():
-            while True:
-                await asyncio.sleep(settings.sweep_interval_seconds)
-                try:
-                    if n := await run_in_threadpool(c.bookings.sweep):
-                        log.info("expired %d unpaid bookings", n)
-                except Exception:  # noqa: BLE001
-                    log.exception("booking sweep failed")
-
-        task = asyncio.create_task(sweeper())
+            seed(app.state.container)
         yield
-        task.cancel()
 
     app = FastAPI(
-        title="Heritage Tourism Platform API", version="0.2.0",
+        title="Heritage Tourism Platform API", version="0.3.0", lifespan=lifespan,
         description="Login happens in the frontend: send the signed-in account's id in the `X-Account-Id` header on every call "
-                    "(only POST /accounts works without it). All text is bilingual {ar, en}.",
-        lifespan=lifespan,
+                    "(only visitor sign-up works without it). Bodies are form fields. All text is bilingual (`_ar`, `_en`).",
     )
-    app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"],
-                       allow_headers=["*"], expose_headers=["Idempotent-Replayed"])
-
-    @app.exception_handler(AppError)
-    async def app_error(_: Request, exc: AppError):
-        return JSONResponse(status_code=exc.status, content={"error": {"code": exc.code, "message": exc.message, "details": exc.details}})
-
+    app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"], allow_headers=["*"],
+                       expose_headers=["Idempotent-Replayed"])
+    add_error_handlers(app)
     for module in (accounts, catalog, tours, bookings, reviews, analytics):
         app.include_router(module.router)
     return app

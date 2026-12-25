@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from ..models.entities import Booking, Review
 from ..models.enums import BookableType, ListingType, MetricKind, ReviewTarget, Sentiment
@@ -44,7 +45,7 @@ class AnalyticsService:
         if events:
             self.r.analytics.record(events)
 
-    def distribution(self, kind: MetricKind, by: str, listing_type: ListingType | None, start, end) -> dict[str, int]:
+    def distribution(self, kind: MetricKind, by: Literal["month", "weekday", "season"], listing_type: ListingType | None, start, end) -> dict[str, int]:
         """by = month | weekday | season (winter, spring, summer, autumn: sums of the months)."""
         months = self.r.analytics.distribution(kind, "month" if by == "season" else by, listing_type, start, end)
         if by != "season":

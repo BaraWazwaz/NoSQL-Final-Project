@@ -6,7 +6,7 @@ from ..errors import Conflict, Invalid, NotFound
 from ..models.common import Lang, Page
 from ..models.entities import NearbyRef, Site, SiteIn, TourSiteRef
 from ..models.enums import ReviewTarget, SearchKind, TourStatus
-from .base import CATALOG_PREFIX, Ctx, nearby_refs, new_id, page_of
+from .base import CATALOG_PREFIX, Ctx, nearby_refs, new_id, page_of, place_repos
 from .cities import city_ref
 
 SITE_PAGE_TTL = 60
@@ -46,7 +46,7 @@ class SiteService:
         site = self._build(id, data)
         self._save(site)
         ref = NearbyRef(id=id, name=site.name, location=site.location)
-        for repo in (self.r.sites, self.r.guesthouses):  # copies of this site inside other places
+        for repo in place_repos(self.r):  # copies of this site inside other places
             for place in repo.with_nearby_site(id):
                 place.nearby_sites = [ref if n.id == id else n for n in place.nearby_sites]
                 repo.save(place)
@@ -60,7 +60,7 @@ class SiteService:
         self.get(id)
         if self.r.tours.with_site(id):
             raise Conflict("Site is used by a tour")
-        for repo in (self.r.sites, self.r.guesthouses):
+        for repo in place_repos(self.r):
             for place in repo.with_nearby_site(id):
                 place.nearby_sites = [n for n in place.nearby_sites if n.id != id]
                 repo.save(place)
@@ -69,8 +69,8 @@ class SiteService:
         self.r.sites.delete(id)
         self.ctx.invalidate()
 
-    def list(self, city_id: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> Page[Site]:
-        return page_of(lambda n, o: self.r.sites.list(city_id, sort_name_in, n, o), limit, offset)
+    def list(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> Page[Site]:
+        return page_of(lambda n, o: self.r.sites.list(city, sort_name_in, n, o), limit, offset)
 
     def search(self, q: str, limit: int, offset: int) -> Page[Site]:
         ids = self.r.search.search(SearchKind.SITE, q, limit + 1, offset)
@@ -93,6 +93,6 @@ class SiteService:
             "site": site.model_dump(mode="json"),
             "guides": [{"id": g.id, "name": g.name.model_dump(), "languages": g.languages} for g in guides],
             "current_tours": [t.model_dump(mode="json") for t in tours],
-            "reviews": [r.model_dump(mode="json") for r in reviews],
+            "reviews": [r.public().model_dump(mode="json") for r in reviews],
             "rating": {"count": count, "average": avg},
         }

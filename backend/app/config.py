@@ -16,7 +16,6 @@ class Settings:
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
     pending_payment_ttl_minutes: int = 20
     full_refund_hours_before_start: int = 48
-    sweep_interval_seconds: int = 30
     cache_retry_seconds: int = 10  # how long the cache stays skipped after a failure
 
     @classmethod
@@ -29,6 +28,5 @@ class Settings:
             cors_origins=tuple(o.strip() for o in e("CORS_ORIGINS", "http://localhost:3000").split(",") if o.strip()),
             pending_payment_ttl_minutes=int(e("PENDING_PAYMENT_TTL_MINUTES", "20")),
             full_refund_hours_before_start=int(e("FULL_REFUND_HOURS_BEFORE_START", "48")),
-            sweep_interval_seconds=int(e("SWEEP_INTERVAL_SECONDS", "30")),
             cache_retry_seconds=int(e("CACHE_RETRY_SECONDS", "10")),
         )

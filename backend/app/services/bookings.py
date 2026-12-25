@@ -12,13 +12,14 @@ import json
 import math
 from collections.abc import Collection
 from datetime import datetime, timedelta
+from typing import Literal
 
 from ..errors import BookingExpired, Conflict, Forbidden, Invalid, NotFound
 from ..models.common import Lang, Page
 from ..models.entities import Account, Booking, BookingIn
 from ..models.enums import BookableType, BookingStatus, Role, TourStatus
 from .analytics import AnalyticsService
-from .base import Ctx, has_role, new_id, page_of
+from .base import Ctx, has_role, load_tour, new_id, page_of
 
 ACTIVE = (BookingStatus.PENDING_PAYMENT, BookingStatus.PAID)
 
@@ -32,6 +33,7 @@ class BookingService:
         """Returns (booking, replayed): replayed is True when the key was already used with the same request."""
         if actor.role != Role.VISITOR:
             raise Forbidden("Only visitors can book")
+        self.expire_due()
         if not 8 <= len(idempotency_key) <= 128:
             raise Invalid("Idempotency-Key must be 8-128 characters")
         now = self.ctx.now()
@@ -82,6 +84,7 @@ class BookingService:
 
     # -------------------------------------------------------------- read side
     def get(self, id: str, actor: Account) -> Booking:
+        self.expire_due()
         if (b := self.r.bookings.get(id)) is None:
             raise NotFound("Booking not found")
         if b.account_id != actor.id and not has_role(actor, Role.DESK) and not self._guide_of(b, actor):
@@ -94,8 +97,9 @@ class BookingService:
 
     def list(self, actor: Account, *, account_id: str | None, listing_id: str | None, listing_types: Collection[str] | None,
              statuses: Collection[BookingStatus] | None, name: str | None, min_price: int | None, max_price: int | None,
-             starts_from: datetime | None, starts_to: datetime | None, sort: str, lang: Lang, limit: int, offset: int) -> Page[Booking]:
+             starts_from: datetime | None, starts_to: datetime | None, sort: Literal["newest", "oldest", "name"], lang: Lang, limit: int, offset: int) -> Page[Booking]:
         """Visitors see their own; guides see the bookings of their own tours (listing_id required); the desk sees all."""
+        self.expire_due()
         if actor.role == Role.VISITOR:
             account_id = actor.id
         elif actor.role == Role.GUIDE:
@@ -115,11 +119,9 @@ class BookingService:
         b = self.get(id, actor)
         if b.account_id != actor.id:
             raise Forbidden("Not your booking")
-        now = self.ctx.now()
-        if b.status == BookingStatus.PENDING_PAYMENT and b.expires_at <= now:
-            self.sweep()
+        if b.status == BookingStatus.EXPIRED:
             raise BookingExpired("The payment window has passed; book again")
-        return self.r.bookings.transition(id, [BookingStatus.PENDING_PAYMENT], {"status": BookingStatus.PAID, "paid_at": now, "expires_at": None})
+        return self.r.bookings.transition(id, [BookingStatus.PENDING_PAYMENT], {"status": BookingStatus.PAID, "paid_at": self.ctx.now(), "expires_at": None})
 
     def cancel(self, id: str, actor: Account) -> Booking:
         """'Unbook'. Visitors follow the refund policy; the desk always refunds in full."""
@@ -129,7 +131,7 @@ class BookingService:
             raise Forbidden("Not your booking")
         now = self.ctx.now()
         if b.listing_type == BookableType.TOUR:
-            if self.r.tours.get(b.listing_id).status != TourStatus.SCHEDULED:
+            if load_tour(self.r, b.listing_id).status != TourStatus.SCHEDULED:
                 raise Conflict("The tour has already started or ended; its bookings can no longer be cancelled")
         elif b.window_start <= now:
             raise Conflict("The stay has already started")
@@ -157,7 +159,7 @@ class BookingService:
         if b.listing_type == BookableType.TOUR:
             if not (self._guide_of(b, actor) or has_role(actor, Role.DESK)):
                 raise Forbidden("Only the tour's guide or the desk can register attendance")
-            if (status := self.r.tours.get(b.listing_id).status) not in (TourStatus.SCHEDULED, TourStatus.RUNNING):
+            if (status := load_tour(self.r, b.listing_id).status) not in (TourStatus.SCHEDULED, TourStatus.RUNNING):
                 raise Conflict(f"The tour is {status}")
         else:
             if not has_role(actor, Role.DESK):
@@ -168,9 +170,8 @@ class BookingService:
         self.analytics.record(self.analytics.attendance_events(b))
         return b
 
-    def sweep(self) -> int:
-        """Expire unpaid bookings whose time is up (a background task calls this every few seconds)."""
-        expired = self.r.bookings.expire_due(self.ctx.now())
-        for b in expired:
+    def expire_due(self) -> None:
+        """Unpaid bookings past their 20 minutes become EXPIRED. Their seats were already free (an expired hold does not count);
+        this only fixes the status, so it runs whenever bookings are read instead of on a timer."""
+        for b in self.r.bookings.expire_due(self.ctx.now()):
             self.analytics.record(self.analytics.booking_events(b, -1, self.ctx.now()))
-        return len(expired)

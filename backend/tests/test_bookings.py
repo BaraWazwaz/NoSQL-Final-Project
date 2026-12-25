@@ -11,13 +11,20 @@ def test_everything_needs_an_account(world):
     assert w.client.get("/sites", headers=w.h(w.visitors[0])).status_code == 200
 
 
-def test_register_is_open_but_only_for_visitors(world):
+def test_each_account_type_has_its_own_route(world):
     w = world
-    body = {"name": {"en": "New"}, "email": "new@t.example"}
-    assert w.client.post("/accounts", json=body).status_code == 201
-    assert w.client.post("/accounts", json={**body, "email": "g@t.example", "role": "GUIDE"}).status_code == 403
-    assert w.client.post("/accounts", json={**body, "email": "g@t.example", "role": "GUIDE"}, headers=w.h(w.admin)).status_code == 201
-    assert w.client.post("/accounts", json=body).status_code == 409  # same email
+    body = {"name_en": "New", "email": "new@t.example"}
+    assert w.client.post("/accounts/visitors", data=body).status_code == 201  # open sign-up
+    assert w.client.post("/accounts/visitors", data=body).status_code == 409  # same email
+    guide = {"name_en": "G", "email": "g@t.example", "expertise_site_ids": [w.site], "services_en": ["Walking tours"], "services_ar": ["جولات مشي"]}
+    assert w.client.post("/accounts/guides", data=guide).status_code == 401
+    assert w.client.post("/accounts/guides", data=guide, headers=w.h(w.desk)).status_code == 403  # only the admin
+    made = w.client.post("/accounts/guides", data=guide, headers=w.h(w.admin))
+    assert (made.status_code, made.json()["role"], made.json()["services"][0]["ar"]) == (201, "GUIDE", "جولات مشي")
+    for route, role in (("desk", "DESK"), ("analysts", "ANALYTIC"), ("admins", "ADMIN")):
+        r = w.client.post(f"/accounts/{route}", data={"name_en": role, "email": f"{role}@t.example"}, headers=w.h(w.admin))
+        assert (r.status_code, r.json()["role"]) == (201, role)
+    assert w.client.post("/accounts/visitors", data={"email": "x@t.example"}).status_code == 422  # a name in some language is needed
 
 
 def test_tour_booking_and_capacity(world):
@@ -102,15 +109,15 @@ def test_guesthouse_booking_price_and_rooms(world):
     arrival = w.clock.now() + timedelta(days=5)
     body = {"listing_type": "GUESTHOUSE", "listing_id": w.house, "room_type_id": "double", "units": 1,
             "arrival": arrival.isoformat(), "departure": (arrival + timedelta(days=2)).isoformat()}
-    r = w.client.post("/bookings", json=body, headers=w.h(w.visitors[0], **{"Idempotency-Key": "gh-key-0001"}))
+    r = w.client.post("/bookings", data=body, headers=w.h(w.visitors[0], **{"Idempotency-Key": "gh-key-0001"}))
     assert (r.status_code, r.json()["total_amount"], r.json()["guests"]) == (201, 400, 2)
-    r = w.client.post("/bookings", json={**body, "units": 2}, headers=w.h(w.visitors[1], **{"Idempotency-Key": "gh-key-0002"}))
+    r = w.client.post("/bookings", data={**body, "units": 2}, headers=w.h(w.visitors[1], **{"Idempotency-Key": "gh-key-0002"}))
     assert (r.status_code, r.json()["error"]["code"]) == (409, "CAPACITY_EXCEEDED")  # only one of the two rooms is left
     later = arrival + timedelta(days=3)
-    r = w.client.post("/bookings", json={**body, "arrival": later.isoformat(), "departure": (later + timedelta(days=1)).isoformat(), "units": 2},
+    r = w.client.post("/bookings", data={**body, "arrival": later.isoformat(), "departure": (later + timedelta(days=1)).isoformat(), "units": 2},
                       headers=w.h(w.visitors[1], **{"Idempotency-Key": "gh-key-0003"}))
     assert r.status_code == 201  # a different date range has rooms
-    assert w.client.post("/bookings", json={**body, "guests": 3}, headers=w.h(w.visitors[2], **{"Idempotency-Key": "gh-key-0004"})).status_code == 422
+    assert w.client.post("/bookings", data={**body, "guests": 3}, headers=w.h(w.visitors[2], **{"Idempotency-Key": "gh-key-0004"})).status_code == 422
 
 
 def test_guesthouse_arrival_is_reported_by_the_desk(world):
@@ -118,7 +125,7 @@ def test_guesthouse_arrival_is_reported_by_the_desk(world):
     arrival = w.clock.now() + timedelta(days=2)
     body = {"listing_type": "GUESTHOUSE", "listing_id": w.house, "room_type_id": "double", "units": 1,
             "arrival": arrival.isoformat(), "departure": (arrival + timedelta(days=1)).isoformat()}
-    b = w.client.post("/bookings", json=body, headers=w.h(w.visitors[0], **{"Idempotency-Key": "gh-key-0009"})).json()
+    b = w.client.post("/bookings", data=body, headers=w.h(w.visitors[0], **{"Idempotency-Key": "gh-key-0009"})).json()
     w.pay(b["id"], w.visitors[0])
     assert w.client.post(f"/bookings/{b['id']}/attend", headers=w.h(w.desk)).status_code == 409  # not arrived yet
     w.clock.advance(days=2, hours=1)
@@ -135,7 +142,7 @@ def test_my_bookings_filters_and_sorts(world):
     b2 = w.book(v, t2, 1).json()
     w.pay(b2["id"], v)
     arrival = w.clock.now() + timedelta(days=4)
-    w.client.post("/bookings", json={"listing_type": "GUESTHOUSE", "listing_id": w.house, "room_type_id": "double", "units": 1,
+    w.client.post("/bookings", data={"listing_type": "GUESTHOUSE", "listing_id": w.house, "room_type_id": "double", "units": 1,
                                      "arrival": arrival.isoformat(), "departure": (arrival + timedelta(days=1)).isoformat()},
                   headers=w.h(v, **{"Idempotency-Key": "gh-key-0010"}))
     get = lambda q: w.client.get(f"/bookings?{q}", headers=w.h(v)).json()["items"]  # noqa: E731

@@ -36,7 +36,7 @@ class AccountService:
         if actor.id != id and not has_role(actor, Role.ADMIN):
             raise Forbidden("You can only edit your own profile")
         account = self.get(id)
-        changes = patch.model_dump(exclude_unset=True)
+        changes = patch.model_dump(exclude_none=True)
         self._check_expertise(account.role, changes.get("expertise_site_ids", []))
         updated = Account.model_validate({**account.model_dump(), **changes})
         self.r.accounts.save(updated)

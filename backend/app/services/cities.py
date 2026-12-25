@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from ..errors import Conflict, NotFound
 from ..models.entities import City, CityIn, CityRef
-from .base import Ctx, new_id
+from .base import Ctx, new_id, place_repos
 
 
 def city_ref(c: City) -> CityRef:
@@ -27,7 +27,7 @@ class CityService:
         self.get(id)
         city = City(**data.model_dump(), id=id)
         self.r.cities.save(city)
-        for repo in (self.r.sites, self.r.guesthouses):  # the city is embedded there
+        for repo in place_repos(self.r):  # the city is embedded there
             for place in repo.in_city(id):
                 place.city = city_ref(city)
                 repo.save(place)

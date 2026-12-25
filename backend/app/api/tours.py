@@ -5,9 +5,10 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 
 from ..models.common import Page
-from ..models.entities import Tour, TourIn, TourView
+from ..models.entities import Tour, TourView
 from ..models.enums import ListingType, TourStatus
 from .deps import Actor, C, Paging
+from .forms import TourFormData
 
 router = APIRouter(tags=["tours"])
 
@@ -27,13 +28,13 @@ def get_tour(id: str, c: C, _: Actor):
 
 
 @router.post("/tours", response_model=Tour, status_code=status.HTTP_201_CREATED, summary="Guide: create a tour (you are its guide)")
-def create_tour(body: TourIn, c: C, actor: Actor):
-    return c.tours.create(body, actor)
+def create_tour(body: TourFormData, c: C, actor: Actor):
+    return c.tours.create(body.to_in(), actor)
 
 
 @router.put("/tours/{id}", response_model=Tour, summary="Guide: edit your own SCHEDULED tour")
-def update_tour(id: str, body: TourIn, c: C, actor: Actor):
-    return c.tours.update(id, body, actor)
+def update_tour(id: str, body: TourFormData, c: C, actor: Actor):
+    return c.tours.update(id, body.to_in(), actor)
 
 
 @router.post("/tours/{id}/start", response_model=Tour, summary="Guide: SCHEDULED -> RUNNING (register present visitors first)")

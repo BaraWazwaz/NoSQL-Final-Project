@@ -3,12 +3,13 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from ..clock import Clock
 from ..config import Settings
-from ..errors import Invalid
+from ..errors import Invalid, NotFound
 from ..models.common import Page
-from ..models.entities import Account, NearbyRef
+from ..models.entities import Account, NearbyRef, Tour
 from ..models.enums import Role
 from ..repositories.abstract import Repositories
 
@@ -24,8 +25,8 @@ class Ctx:
     def now(self) -> datetime:
         return self.clock.now()
 
-    def cached(self, key: str, factory, ttl: int):
-        """Cache-aside. The cache never raises (GuardedCache), so a down cache just means computing every time."""
+    def cached(self, key: str, factory, ttl: int) -> tuple[Any, bool]:
+        """Cache-aside. The cache never raises (CircuitBreakerCache), so a down cache just means computing every time."""
         hit = self.r.cache.get(key)
         if hit is not None:
             return hit, True
@@ -61,3 +62,14 @@ def nearby_refs(r: Repositories, site_ids: list[str], guesthouse_ids: list[str],
             raise Invalid(f"Unknown {what} in the nearby list")
         return [NearbyRef(id=i, name=found[i].name, location=found[i].location) for i in ids]
     return build(r.sites, site_ids, "site"), build(r.guesthouses, guesthouse_ids, "guesthouse")
+
+
+def place_repos(r: Repositories) -> list[Any]:
+    """Sites and guesthouses embed each other and the city, so the sync code treats both the same way."""
+    return [r.sites, r.guesthouses]
+
+
+def load_tour(r: Repositories, id: str) -> Tour:
+    if (tour := r.tours.get(id)) is None:
+        raise NotFound(f"Tour '{id}' not found")
+    return tour

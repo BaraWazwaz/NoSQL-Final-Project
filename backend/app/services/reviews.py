@@ -2,10 +2,17 @@ from __future__ import annotations
 
 from ..errors import Conflict, Forbidden, Invalid, NotFound
 from ..models.common import Page
-from ..models.entities import SENTIMENT_SCORE, Account, Booking, Review, ReviewIn, ReviewPatch
-from ..models.enums import BookableType, BookingStatus, ReviewTarget, Role
+from ..models.entities import Account, Booking, Review, ReviewIn, ReviewPatch
+from ..models.enums import BookableType, BookingStatus, ReviewTarget, Role, Sentiment
 from .analytics import AnalyticsService
-from .base import Ctx, has_role, page_of
+from .base import Ctx, has_role, load_tour, page_of
+
+
+NEUTRAL_BAND = 0.2  # scores between -0.2 and +0.2 are NEUTRAL
+
+
+def label_of(score: float) -> Sentiment:
+    return Sentiment.POSITIVE if score > NEUTRAL_BAND else Sentiment.NEGATIVE if score < -NEUTRAL_BAND else Sentiment.NEUTRAL
 
 
 class ReviewService:
@@ -16,12 +23,12 @@ class ReviewService:
         """What an attended booking may review: a tour booking the tour, its guide and its sites; a guesthouse booking the guesthouse."""
         if b.listing_type == BookableType.GUESTHOUSE:
             return {(ReviewTarget.GUESTHOUSE.value, b.listing_id)}
-        t = self.r.tours.get(b.listing_id)
+        t = load_tour(self.r, b.listing_id)
         return {(ReviewTarget.TOUR.value, t.id), (ReviewTarget.GUIDE.value, t.guide_id)} | {(ReviewTarget.SITE.value, s) for s in t.site_ids}
 
     def _sentiment(self, review: Review) -> None:
-        review.sentiment = self.r.search.sentiment(review.text)
-        review.sentiment_score = SENTIMENT_SCORE[review.sentiment]
+        review.sentiment_score = self.r.search.sentiment(review.text)
+        review.sentiment = label_of(review.sentiment_score)
 
     def create(self, data: ReviewIn, actor: Account) -> Review:
         b = self.r.bookings.get(data.booking_id)
@@ -36,7 +43,7 @@ class ReviewService:
             raise Conflict("You already reviewed this; edit it instead")
         review = Review(id=id, booking_id=b.id, account_id=actor.id, reviewer_name=actor.name, target_type=data.target_type,
                         target_id=data.target_id, rating=data.rating, text=data.text, lang=data.lang, created_at=self.ctx.now(),
-                        sentiment="NEUTRAL", sentiment_score=0)
+                        sentiment=Sentiment.NEUTRAL, sentiment_score=0.0)
         self._sentiment(review)
         self.r.reviews.save(review)
         self.analytics.record(self.analytics.review_events(review, +1, self.ctx.now()))
