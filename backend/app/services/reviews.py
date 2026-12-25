@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from ..errors import Conflict, Forbidden, Invalid, NotFound
+from ..errors import Conflict, Forbidden, NotFound
 from ..models.common import Page
-from ..models.entities import Account, Booking, Review, ReviewIn, ReviewPatch
+from ..models.entities import Account, Booking, Review
 from ..models.enums import BookableType, BookingStatus, ReviewTarget, Role, Sentiment
+from ..models.inputs import ReviewIn
 from .analytics import AnalyticsService
 from .base import Ctx, has_role, load_tour, page_of
-
+from .references import References
 
 NEUTRAL_BAND = 0.2  # scores between -0.2 and +0.2 are NEUTRAL
 
@@ -16,36 +17,36 @@ def label_of(score: float) -> Sentiment:
 
 
 class ReviewService:
-    def __init__(self, ctx: Ctx, analytics: AnalyticsService):
-        self.ctx, self.r, self.analytics = ctx, ctx.r, analytics
+    def __init__(self, ctx: Ctx, analytics: AnalyticsService, refs: References):
+        self.ctx, self.r, self.analytics, self.refs = ctx, ctx.r, analytics, refs
 
-    def allowed_targets(self, b: Booking) -> set[tuple[str, str]]:
+    def allowed_targets(self, b: Booking) -> set[tuple[ReviewTarget, str]]:
         """What an attended booking may review: a tour booking the tour, its guide and its sites; a guesthouse booking the guesthouse."""
-        if b.listing_type == BookableType.GUESTHOUSE:
-            return {(ReviewTarget.GUESTHOUSE.value, b.listing_id)}
-        t = load_tour(self.r, b.listing_id)
-        return {(ReviewTarget.TOUR.value, t.id), (ReviewTarget.GUIDE.value, t.guide_id)} | {(ReviewTarget.SITE.value, s) for s in t.site_ids}
+        if b.listing.type == BookableType.GUESTHOUSE:
+            return {(ReviewTarget.GUESTHOUSE, b.listing.id)}
+        t = load_tour(self.r, b.listing.id)
+        return {(ReviewTarget.TOUR, t.id), (ReviewTarget.GUIDE, t.guide.id)} | {(ReviewTarget.SITE, s.id) for s in t.sites}
 
-    def _sentiment(self, review: Review) -> None:
+    def score(self, review: Review) -> None:
         review.sentiment_score = self.r.search.sentiment(review.text)
         review.sentiment = label_of(review.sentiment_score)
 
     def create(self, data: ReviewIn, actor: Account) -> Review:
         b = self.r.bookings.get(data.booking_id)
-        if b is None or b.account_id != actor.id:
+        if b is None or b.visitor.id != actor.id:
             raise Forbidden("Not your booking")
         if b.status != BookingStatus.ATTENDED:
             raise Conflict("You can review only after you attended")
         if (data.target_type, data.target_id) not in self.allowed_targets(b):
-            raise Invalid("This booking does not cover that target")
+            raise Conflict("This booking does not cover that target")
         id = f"rev_{b.id}_{data.target_type}_{data.target_id}"  # one review per booking and target
         if self.r.reviews.get(id):
             raise Conflict("You already reviewed this; edit it instead")
-        review = Review(id=id, booking_id=b.id, account_id=actor.id, reviewer_name=actor.name, target_type=data.target_type,
-                        target_id=data.target_id, rating=data.rating, text=data.text, lang=data.lang, created_at=self.ctx.now(),
-                        sentiment=Sentiment.NEUTRAL, sentiment_score=0.0)
-        self._sentiment(review)
+        review = Review(id=id, booking_id=b.id, commentor=b.visitor, target_type=data.target_type, target_id=data.target_id, rating=data.rating,
+                        text=data.text, lang=data.lang, sentiment=Sentiment.NEUTRAL, created_at=self.ctx.now())
+        self.score(review)
         self.r.reviews.save(review)
+        self.refs.register("reviews", review)
         self.analytics.record(self.analytics.review_events(review, +1, self.ctx.now()))
         self.ctx.invalidate()
         return review
@@ -55,16 +56,16 @@ class ReviewService:
             raise NotFound("Review not found")
         return r
 
-    def update(self, id: str, patch: ReviewPatch, actor: Account) -> Review:
+    def update(self, id: str, rating: int | None, text: str | None, actor: Account) -> Review:
         review = self.get(id)
-        if review.account_id != actor.id:
+        if review.commentor.id != actor.id:
             raise Forbidden("Not your review")
         old = review.model_copy(deep=True)
-        changes = patch.model_dump(exclude_unset=True)
-        review.rating = changes.get("rating", review.rating)
-        if "text" in changes:
-            review.text = changes["text"]
-            self._sentiment(review)  # deduced again from the new text
+        if rating is not None:
+            review.rating = rating
+        if text is not None:
+            review.text = text
+            self.score(review)  # deduced again from the new text
         review.edited_at = self.ctx.now()
         self.r.reviews.save(review)
         if old.sentiment != review.sentiment:
@@ -74,11 +75,16 @@ class ReviewService:
 
     def delete(self, id: str, actor: Account) -> None:
         review = self.get(id)
-        if review.account_id != actor.id and not has_role(actor, Role.DESK):
+        if review.commentor.id != actor.id and not has_role(actor, Role.DESK):
             raise Forbidden("Only the author or the desk can delete a review")
         self.r.reviews.delete(id)
         self.analytics.record(self.analytics.review_events(review, -1, self.ctx.now()))
         self.ctx.invalidate()
 
-    def list(self, target_type, target_id, sentiment, sort, limit, offset) -> Page[Review]:
-        return page_of(lambda n, o: self.r.reviews.list(target_type, target_id, sentiment, sort, n, o), limit, offset)
+    def list(self, actor: Account, target_type, target_id, sentiment, sort, limit, offset) -> Page[Review]:
+        """Only analysts and admins get the numeric score."""
+        page = page_of(lambda n, o: self.r.reviews.list(target_type, target_id, sentiment, sort, n, o), limit, offset)
+        if not has_role(actor, Role.ANALYST):
+            for r in page.items:
+                r.sentiment_score = None
+        return page

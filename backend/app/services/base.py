@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
 from ..clock import Clock
 from ..config import Settings
-from ..errors import Invalid, NotFound
+from ..errors import NotFound
 from ..models.common import Page
-from ..models.entities import Account, NearbyRef, Tour
+from ..models.entities import Account, Tour
 from ..models.enums import Role
 from ..repositories.abstract import Repositories
 
@@ -27,8 +27,7 @@ class Ctx:
 
     def cached(self, key: str, factory, ttl: int) -> tuple[Any, bool]:
         """Cache-aside. The cache never raises (CircuitBreakerCache), so a down cache just means computing every time."""
-        hit = self.r.cache.get(key)
-        if hit is not None:
+        if (hit := self.r.cache.get(key)) is not None:
             return hit, True
         value = factory()
         self.r.cache.set(key, value, ttl)
@@ -43,8 +42,8 @@ def new_id(prefix: str) -> str:
 
 
 def has_role(actor: Account | None, role: Role) -> bool:
-    """ADMIN holds every DESK and ANALYTIC power."""
-    return actor is not None and (actor.role == role or (actor.role == Role.ADMIN and role in (Role.DESK, Role.ANALYTIC)))
+    """ADMIN holds every DESK and ANALYST power."""
+    return actor is not None and (actor.role == role or (actor.role == Role.ADMIN and role in (Role.DESK, Role.ANALYST)))
 
 
 def page_of(fetch, limit: int, offset: int) -> Page:
@@ -53,23 +52,18 @@ def page_of(fetch, limit: int, offset: int) -> Page:
     return Page(items=rows[:limit], limit=limit, offset=offset, next_offset=offset + limit if len(rows) > limit else None)
 
 
-def nearby_refs(r: Repositories, site_ids: list[str], guesthouse_ids: list[str], own_id: str) -> tuple[list[NearbyRef], list[NearbyRef]]:
-    """The desk picks nearby places by id; they are embedded as documents, in the order given."""
-    def build(repo, ids: list[str], what: str) -> list[NearbyRef]:
-        ids = [i for i in dict.fromkeys(ids) if i != own_id]
-        found = {e.id: e for e in repo.get_many(ids)}
-        if len(found) != len(ids):
-            raise Invalid(f"Unknown {what} in the nearby list")
-        return [NearbyRef(id=i, name=found[i].name, location=found[i].location) for i in ids]
-    return build(r.sites, site_ids, "site"), build(r.guesthouses, guesthouse_ids, "guesthouse")
-
-
-def place_repos(r: Repositories) -> list[Any]:
-    """Sites and guesthouses embed each other and the city, so the sync code treats both the same way."""
-    return [r.sites, r.guesthouses]
-
-
 def load_tour(r: Repositories, id: str) -> Tour:
     if (tour := r.tours.get(id)) is None:
         raise NotFound(f"Tour '{id}' not found")
     return tour
+
+
+def nights(arrival: datetime, departure: datetime) -> list[datetime]:
+    """The nights a stay uses: the UTC date of each day from arrival up to the day before departure."""
+    first, last = arrival.astimezone(timezone.utc).date(), departure.astimezone(timezone.utc).date()
+    return [datetime.combine(first + timedelta(days=i), time(), timezone.utc) for i in range((last - first).days)]
+
+
+def night_range(first: date, last: date) -> list[datetime]:
+    """Both ends included."""
+    return [datetime.combine(first + timedelta(days=i), time(), timezone.utc) for i in range((last - first).days + 1)]

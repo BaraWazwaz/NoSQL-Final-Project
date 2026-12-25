@@ -8,15 +8,16 @@ def L(ar: str, en: str) -> LocalizedText:
     return LocalizedText(ar=ar, en=en)
 
 
-CITIES = [
-    ("city-jerusalem", L("القدس", "Jerusalem"), L("القدس", "Jerusalem"), 31.7683, 35.2137),
-    ("city-bethlehem", L("بيت لحم", "Bethlehem"), L("الضفة الغربية", "West Bank"), 31.7054, 35.2024),
-    ("city-hebron", L("الخليل", "Hebron"), L("الضفة الغربية", "West Bank"), 31.5326, 35.0998),
-    ("city-jericho", L("أريحا", "Jericho"), L("الضفة الغربية", "West Bank"), 31.8667, 35.4500),
-    ("city-nablus", L("نابلس", "Nablus"), L("الضفة الغربية", "West Bank"), 32.2211, 35.2544),
-    ("city-ramallah", L("رام الله", "Ramallah"), L("الضفة الغربية", "West Bank"), 31.9038, 35.2034),
-    ("city-jenin", L("جنين", "Jenin"), L("الضفة الغربية", "West Bank"), 32.4610, 35.3000),
-]
+# City is plain text, Arabic and English together, so a filter typed in either language finds it.
+CITIES = {
+    "city-jerusalem": "القدس / Jerusalem",
+    "city-bethlehem": "بيت لحم / Bethlehem",
+    "city-hebron": "الخليل / Hebron",
+    "city-jericho": "أريحا / Jericho",
+    "city-nablus": "نابلس / Nablus",
+    "city-ramallah": "رام الله / Ramallah",
+    "city-jenin": "جنين / Jenin",
+}
 
 # Where each place is listed officially. Sources are cited in the backend README; the descriptions are our own words.
 UNESCO_LIST = "https://whc.unesco.org/en/statesparties/ps"  # World Heritage list and Tentative list of the State of Palestine
@@ -82,23 +83,7 @@ SITES = [
        "One of the oldest churches in the world, where Jesus is said to have healed ten lepers.")),
 ]
 
-# Where each place is listed officially. Sources are cited in the backend README; the descriptions are our own words.
-UNESCO_LIST = "https://whc.unesco.org/en/statesparties/ps"  # World Heritage list and Tentative list of the State of Palestine
-SOURCES = {
-    "site-church-of-nativity": "UNESCO World Heritage 2012: Birthplace of Jesus, Church of the Nativity and the Pilgrimage Route, Bethlehem",
-    "site-ibrahimi-mosque": "Inside the UNESCO World Heritage property (2017) Hebron/Al-Khalil Old Town",
-    "site-tell-es-sultan": "UNESCO World Heritage 2023: Ancient Jericho/Tell es-Sultan",
-    "site-battir": "UNESCO World Heritage 2014: Palestine, Land of Olives and Vines, Cultural Landscape of Southern Jerusalem, Battir",
-    "site-sebastia": "UNESCO World Heritage (State of Palestine list); travelpalestine.ps (Ministry of Tourism and Antiquities) page for Sebastia",
-    "site-hishams-palace": "UNESCO Tentative List 2020: Hisham's Palace/Khirbet al-Mafjar",
-    "site-herodion": "UNESCO Tentative List 2026: Jabal al-Fureidis/Herodium",
-    "site-nablus-old-city": "UNESCO Tentative List 2026: The Historic City of Nablus and its environs",
-    "site-old-city-jerusalem": "UNESCO World Heritage 1981 (nominated by Jordan): Old City of Jerusalem and its Walls. Not on Palestine's own list",
-    "site-palestinian-museum": "No official list: a public museum in Birzeit. Details from general knowledge, check before demoing",
-    "site-burqin-church": "No official list: Burqin church near Jenin. Details from general knowledge, check before demoing",
-}
-
-# id, city, lat, lng, name, description, services, contacts, room types
+# id, city, lat, lng, name, description, services, contacts, room types (id, name, persons, how many such rooms, price)
 GUESTHOUSES = [
     ("gh-beit-sahour", "city-bethlehem", 31.7040, 35.2260,
      L("بيت الضيافة في بيت ساحور", "Beit Sahour Guesthouse"),

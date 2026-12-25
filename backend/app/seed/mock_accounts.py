@@ -2,16 +2,14 @@
 A real database gets its first admin created by hand."""
 from __future__ import annotations
 
-from ..models.entities import Account
-from ..models.enums import Role
+from ..models.entities import Account, Admin, Analyst, Desk
 from ..repositories.abstract import Repositories
 from .data import L
 
-STAFF = [("acc-admin", Role.ADMIN, L("نور خليل", "Nour Khalil"), "admin@heritage.example"),
-         ("acc-desk", Role.DESK, L("رامي عودة", "Rami Odeh"), "desk@heritage.example"),
-         ("acc-analytic", Role.ANALYTIC, L("سلمى داود", "Salma Daoud"), "analytic@heritage.example")]
-
 
 def add_default_accounts(repos: Repositories) -> None:
-    for id_, role, name, email in STAFF:
-        repos.accounts.save(Account(id=id_, role=role, name=name, email=email, languages=["ar", "en"]))
+    staff: list[Account] = [Admin(id="acc-admin", name=L("نور خليل", "Nour Khalil"), email="admin@heritage.example"),
+                            Desk(id="acc-desk", name=L("رامي عودة", "Rami Odeh"), email="desk@heritage.example"),
+                            Analyst(id="acc-analyst", name=L("سلمى داود", "Salma Daoud"), email="analyst@heritage.example")]
+    for account in staff:
+        repos.accounts.save(account)

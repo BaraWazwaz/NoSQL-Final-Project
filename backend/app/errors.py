@@ -42,8 +42,9 @@ class DuplicateBooking(Conflict):
     code = "DUPLICATE_BOOKING"
 
 
-class IdempotencyKeyReused(Conflict):
-    code = "IDEMPOTENCY_KEY_REUSED"
+class DuplicateRequest(Conflict):
+    """The same Idempotency-Key was already used: the request is ignored."""
+    code = "DUPLICATE_REQUEST"
 
 
 class InvalidTransition(Conflict):

@@ -46,6 +46,10 @@ class CircuitBreakerCache(CacheRepository):
     def get(self, key):
         return self.call(self.cache.get, key)
 
+    def claim(self, key, ttl_seconds):
+        """When the cache cannot answer, nobody is blocked: the request goes ahead unprotected."""
+        return self.call(self.cache.claim, key, ttl_seconds) is not False
+
     def set(self, key, value, ttl_seconds):
         self.call(self.cache.set, key, value, ttl_seconds)
 

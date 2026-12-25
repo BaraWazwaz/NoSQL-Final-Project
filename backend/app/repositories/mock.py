@@ -7,16 +7,17 @@ import statistics
 import threading
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Generic, TypeVar
 
-from ..errors import CapacityExceeded, DuplicateBooking, IdempotencyKeyReused, InvalidTransition, NotFound
-from ..models.entities import Account, Booking, City, GuestHouse, Review, Site, Tour
-from ..models.enums import BookingStatus, MetricKind, Role
-from ..models.common import Entity
+from ..errors import CapacityExceeded, DuplicateBooking, InvalidTransition, NotFound
+from ..models.common import Entity, PhotoMeta
+from ..models.entities import Account, Booking, Guide, GuestHouse, Review, Site, Tour, VisitorRef
+from ..models.enums import BookingStatus, MetricKind
 from . import abstract as A
 
 T = TypeVar("T", bound=Entity)
-booking_lock = threading.Lock()  # reserve, transition and expire_due must not interleave
+lock = threading.Lock()  # the atomic operations (seats, room dates, booking transitions) must not interleave
 
 
 def page(rows: list[T], limit: int, offset: int) -> list[T]:
@@ -45,6 +46,13 @@ class Store(Generic[T]):
     def all(self) -> list[T]:
         return sorted(self.rows.values(), key=lambda r: r.id)
 
+    def add_reference(self, id: str, path: str) -> None:
+        with lock:
+            doc = self.rows.get(id)
+            paths: list[str] | None = getattr(doc, "referenced_at", None)
+            if paths is not None and path not in paths:
+                paths.append(path)
+
 
 class MockAccountRepository(Store[Account], A.AccountRepository):
     def get_by_email(self, email):
@@ -54,18 +62,9 @@ class MockAccountRepository(Store[Account], A.AccountRepository):
         return page([a for a in self.all() if role is None or a.role == role], limit, offset)
 
     def list_guides(self, site_id, name, limit, offset):
-        guides = [a for a in self.all() if a.role == Role.GUIDE and (not site_id or site_id in a.expertise_site_ids)
+        guides = [a for a in self.all() if isinstance(a, Guide) and (not site_id or any(s.id == site_id for s in a.expertise))
                   and (not name or a.name.contains(name))]
         return page(guides, limit, offset)
-
-    def remove_site_expertise(self, site_id):
-        for a in self.rows.values():
-            a.expertise_site_ids = [s for s in a.expertise_site_ids if s != site_id]
-
-
-class MockCityRepository(Store[City], A.CityRepository):
-    def list(self, limit, offset):
-        return page(self.all(), limit, offset)
 
 
 Place_T = TypeVar("Place_T", Site, GuestHouse)
@@ -75,19 +74,10 @@ class Place(Store[Place_T]):
     """Sites and guesthouses answer the same queries."""
 
     def list(self, city, sort_name_in, limit, offset):
-        rows = [r for r in self.all() if not city or r.city.name.contains(city)]
+        rows = [r for r in self.all() if not city or city.casefold() in r.city.casefold()]
         if sort_name_in:
             rows.sort(key=lambda r: (r.name.pick(sort_name_in).casefold(), r.id))
         return page(rows, limit, offset)
-
-    def in_city(self, city_id):
-        return [r.model_copy(deep=True) for r in self.all() if r.city.id == city_id]
-
-    def with_nearby_site(self, site_id):
-        return [r.model_copy(deep=True) for r in self.all() if any(n.id == site_id for n in r.nearby_sites)]
-
-    def with_nearby_guesthouse(self, guesthouse_id):
-        return [r.model_copy(deep=True) for r in self.all() if any(n.id == guesthouse_id for n in r.nearby_guesthouses)]
 
 
 class MockSiteRepository(Place[Site], A.SiteRepository):
@@ -95,69 +85,76 @@ class MockSiteRepository(Place[Site], A.SiteRepository):
 
 
 class MockGuestHouseRepository(Place[GuestHouse], A.GuestHouseRepository):
-    pass
+    def room(self, id: str, room_id: str):
+        house = self.rows.get(id)
+        room = next((r for r in house.rooms if r.id == room_id), None) if house else None
+        if room is None:
+            raise NotFound("Guesthouse or room not found")
+        return room
+
+    def take_dates(self, id, room_id, dates):
+        with lock:
+            room = self.room(id, room_id)
+            if not set(dates) <= set(room.available_dates):
+                raise CapacityExceeded("The room is not free on all of these nights")
+            room.available_dates = [d for d in room.available_dates if d not in dates]
+
+    def release_dates(self, id, room_id, dates):
+        with lock:
+            house = self.rows.get(id)
+            room = next((r for r in house.rooms if r.id == room_id), None) if house else None
+            if room:
+                room.available_dates = sorted(set(room.available_dates) | set(dates))
 
 
 class MockTourRepository(Store[Tour], A.TourRepository):
     def list(self, site_id, guide_id, statuses, name, newest_first, limit, offset):
-        rows = [t for t in self.all() if (not site_id or site_id in t.site_ids) and (not guide_id or t.guide_id == guide_id)
+        rows = [t for t in self.all() if (not site_id or any(x.id == site_id for x in t.sites)) and (not guide_id or t.guide.id == guide_id)
                 and (statuses is None or t.status in statuses) and (not name or t.title.contains(name))]
         rows.sort(key=lambda t: t.starts_at, reverse=newest_first)
         return page(rows, limit, offset)
 
-    def with_site(self, site_id):
-        return [t.model_copy(deep=True) for t in self.all() if site_id in t.site_ids]
+    def add_participant(self, id, visitor: VisitorRef):
+        with lock:
+            tour = self.rows.get(id)
+            if tour is None:
+                raise NotFound("Tour not found")
+            if any(p.id == visitor.id for p in tour.participants):
+                raise DuplicateBooking("You already have a seat on this tour")
+            if len(tour.participants) >= tour.capacity:
+                raise CapacityExceeded("The tour is full")
+            tour.participants.append(visitor)
+
+    def remove_participant(self, id, visitor_id):
+        with lock:
+            if tour := self.rows.get(id):
+                tour.participants = [p for p in tour.participants if p.id != visitor_id]
 
 
 class MockBookingRepository(Store[Booking], A.BookingRepository):
-    def list(self, *, account_id, listing_id, listing_types, statuses, name, min_price, max_price, starts_from, starts_to,
+    def list(self, *, visitor_id, listing_id, listing_types, statuses, name, min_price, max_price, starts_from, starts_to,
              sort, lang, limit, offset):
         rows = [b for b in self.all()
-                if (not account_id or b.account_id == account_id) and (not listing_id or b.listing_id == listing_id)
-                and (listing_types is None or b.listing_type in listing_types) and (statuses is None or b.status in statuses)
-                and (not name or b.listing_title.contains(name))
-                and (min_price is None or b.total_amount >= min_price) and (max_price is None or b.total_amount <= max_price)
+                if (not visitor_id or b.visitor.id == visitor_id) and (not listing_id or b.listing.id == listing_id)
+                and (listing_types is None or b.listing.type in listing_types) and (statuses is None or b.status in statuses)
+                and (not name or b.listing.title.contains(name))
+                and (min_price is None or b.total_invoice_ils >= min_price) and (max_price is None or b.total_invoice_ils <= max_price)
                 and (not starts_from or b.window_start >= starts_from) and (not starts_to or b.window_start <= starts_to)]
         if sort == "name":
-            rows.sort(key=lambda b: (b.listing_title.pick(lang).casefold(), b.id))
+            rows.sort(key=lambda b: (b.listing.title.pick(lang).casefold(), b.id))
         else:
             rows.sort(key=lambda b: b.created_at, reverse=sort == "newest")
         return page(rows, limit, offset)
 
     def active_for_listing(self, listing_id):
         active = (BookingStatus.PENDING_PAYMENT, BookingStatus.PAID, BookingStatus.ATTENDED)
-        return [b.model_copy(deep=True) for b in self.all() if b.listing_id == listing_id and b.status in active]
+        return [b.model_copy(deep=True) for b in self.all() if b.listing.id == listing_id and b.status in active]
 
     def exists_for_listing(self, listing_id):
-        return any(b.listing_id == listing_id for b in self.rows.values())
-
-    @staticmethod
-    def same_listing(a: Booking, b: Booking) -> bool:
-        return (a.listing_type, a.listing_id, a.room_type_id) == (b.listing_type, b.listing_id, b.room_type_id)
-
-    def occupied(self, probe: Booking, now: datetime) -> int:
-        return sum(o.units for o in self.rows.values() if self.same_listing(probe, o) and A.holds_capacity(o, now)
-                   and A.overlaps(probe.window_start, probe.window_end, o.window_start, o.window_end))
-
-    def reserve(self, booking, capacity, now):
-        with booking_lock:
-            for o in self.rows.values():
-                if o.account_id == booking.account_id and o.idempotency_key == booking.idempotency_key:
-                    if o.fingerprint == booking.fingerprint:
-                        return o.model_copy(deep=True), True
-                    raise IdempotencyKeyReused("This Idempotency-Key was already used with a different request")
-            for o in self.rows.values():
-                if (o.account_id == booking.account_id and self.same_listing(booking, o) and A.holds_capacity(o, now)
-                        and A.overlaps(booking.window_start, booking.window_end, o.window_start, o.window_end)):
-                    raise DuplicateBooking("You already have an active booking for this listing", booking_id=o.id)
-            left = max(capacity - self.occupied(booking, now), 0)
-            if booking.units > left:
-                raise CapacityExceeded(f"Only {left} left", available=left)
-            self.rows[booking.id] = booking.model_copy(deep=True)
-            return booking.model_copy(deep=True), False
+        return any(b.listing.id == listing_id for b in self.rows.values())
 
     def transition(self, booking_id, expected, changes):
-        with booking_lock:
+        with lock:
             b = self.rows.get(booking_id)
             if b is None:
                 raise NotFound("Booking not found")
@@ -167,16 +164,11 @@ class MockBookingRepository(Store[Booking], A.BookingRepository):
             return updated.model_copy(deep=True)
 
     def expire_due(self, now):
-        with booking_lock:
+        with lock:
             due = [b for b in self.rows.values() if b.status == BookingStatus.PENDING_PAYMENT and b.expires_at and b.expires_at <= now]
             for b in due:
                 b.status, b.cancelled_at = BookingStatus.EXPIRED, now
             return [b.model_copy(deep=True) for b in due]
-
-    def occupied_units(self, listing_type, listing_id, room_type_id, start, end, now):
-        probe = Booking.model_construct(listing_type=listing_type, listing_id=listing_id, room_type_id=room_type_id,
-                                        window_start=start, window_end=end)
-        return self.occupied(probe, now)
 
 
 class MockReviewRepository(Store[Review], A.ReviewRepository):
@@ -216,6 +208,13 @@ class MockCacheRepository(A.CacheRepository):
 
     def set(self, key, value, ttl_seconds):
         self.data[key] = (value, time.monotonic() + ttl_seconds)
+
+    def claim(self, key, ttl_seconds):
+        with lock:
+            if self.get(key) is not None:
+                return False
+            self.set(key, 1, ttl_seconds)
+            return True
 
     def delete_prefix(self, prefix):
         for key in [k for k in self.data if k.startswith(prefix)]:
@@ -307,10 +306,22 @@ class MockSearchRepository(A.SearchRepository):
         return max(-1.0, min(1.0, score / 2))
 
 
+class MockPhotoRepository(A.PhotoRepository):
+    """Keeps files in a folder that git ignores and that the app serves at /media."""
+
+    def __init__(self, folder: str | Path = "media") -> None:
+        self.folder = Path(folder)
+
+    def save(self, filename, content):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / filename).write_bytes(content)
+        return PhotoMeta(url=f"/media/{filename}")
+
+
 def mock_repositories() -> A.Repositories:
     return A.Repositories(
-        accounts=MockAccountRepository(), cities=MockCityRepository(), sites=MockSiteRepository(),
+        accounts=MockAccountRepository(), sites=MockSiteRepository(),
         guesthouses=MockGuestHouseRepository(), tours=MockTourRepository(), bookings=MockBookingRepository(),
         reviews=MockReviewRepository(), cache=MockCacheRepository(), analytics=MockAnalyticsRepository(),
-        search=MockSearchRepository(),
+        search=MockSearchRepository(), photos=MockPhotoRepository(),
     )

@@ -10,8 +10,8 @@ from .services.accounts import AccountService
 from .services.analytics import AnalyticsService
 from .services.base import Ctx
 from .services.bookings import BookingService
-from .services.cities import CityService
 from .services.guesthouses import GuestHouseService
+from .services.references import References
 from .services.reviews import ReviewService
 from .services.sites import SiteService
 from .services.tours import TourService
@@ -21,18 +21,19 @@ from .services.tours import TourService
 class Container:
     ctx: Ctx
     accounts: AccountService
-    cities: CityService
     sites: SiteService
     guesthouses: GuestHouseService
     tours: TourService
     bookings: BookingService
     reviews: ReviewService
     analytics: AnalyticsService
+    refs: References
 
 
 def build_container(repositories: Repositories, settings: Settings, clock: Clock | None = None) -> Container:
     ctx = Ctx(settings, clock or Clock(), repositories)
+    refs = References(repositories)
     analytics = AnalyticsService(ctx)
-    bookings = BookingService(ctx, analytics)
-    return Container(ctx, AccountService(ctx), CityService(ctx), SiteService(ctx), GuestHouseService(ctx),
-                     TourService(ctx, bookings), bookings, ReviewService(ctx, analytics), analytics)
+    bookings = BookingService(ctx, analytics, refs)
+    return Container(ctx, AccountService(ctx, refs), SiteService(ctx, refs), GuestHouseService(ctx, refs, bookings), TourService(ctx, refs, bookings),
+                     bookings, ReviewService(ctx, analytics, refs), analytics, refs)

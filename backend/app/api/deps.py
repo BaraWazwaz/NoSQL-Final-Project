@@ -38,7 +38,7 @@ def require(role: Role):
 
 Actor = Annotated[Account, Depends(require_actor)]
 Desk = Annotated[Account, Depends(require(Role.DESK))]
-AnalyticUser = Annotated[Account, Depends(require(Role.ANALYTIC))]
+AnalystUser = Annotated[Account, Depends(require(Role.ANALYST))]
 Admin = Annotated[Account, Depends(require(Role.ADMIN))]
 
 

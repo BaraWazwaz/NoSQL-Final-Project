@@ -2,15 +2,18 @@ from __future__ import annotations
 
 from ..errors import Conflict, Invalid, NotFound
 from ..models.common import Lang, Page
-from ..models.entities import Contact, GuestHouse, GuestHouseIn, GuestHouseView, NearbyRef, RatingSummary, RoomType
+from ..models.entities import Contact, GuestHouse, GuestHouseView, RatingSummary, Room
 from ..models.enums import ReviewTarget, SearchKind
-from .base import Ctx, nearby_refs, new_id, page_of, place_repos
-from .cities import city_ref
+from ..models.inputs import GuestHouseIn, RoomIn
+from .base import Ctx, new_id, night_range, nights, page_of
+from .bookings import BookingService
+from .references import References
+from .sites import index_text, nearby_of
 
 
 class GuestHouseService:
-    def __init__(self, ctx: Ctx):
-        self.ctx, self.r = ctx, ctx.r
+    def __init__(self, ctx: Ctx, refs: References, bookings: BookingService):
+        self.ctx, self.r, self.refs, self.bookings = ctx, ctx.r, refs, bookings
 
     def get(self, id: str) -> GuestHouse:
         if (g := self.r.guesthouses.get(id)) is None:
@@ -18,48 +21,39 @@ class GuestHouseService:
         return g
 
     def view(self, id: str) -> GuestHouseView:
+        self.bookings.expire_due()  # expired holds give their nights back first
         g = self.get(id)
-        count, avg = self.r.reviews.rating_summary(ReviewTarget.GUESTHOUSE, id)
-        return GuestHouseView(**g.model_dump(), rating=RatingSummary(count=count, average=avg))
+        count, average = self.r.reviews.rating_summary(ReviewTarget.GUESTHOUSE, id)
+        return GuestHouseView(**g.model_dump(), rating=RatingSummary(count=count, average=average))
 
-    def _build(self, id: str, data: GuestHouseIn, old: GuestHouse | None = None) -> GuestHouse:
-        if (city := self.r.cities.get(data.city_id)) is None:
-            raise Invalid(f"Unknown city '{data.city_id}'")
-        sites, houses = nearby_refs(self.r, data.nearby_site_ids, data.nearby_guesthouse_ids, id)
-        body = data.model_dump(exclude={"city_id", "nearby_site_ids", "nearby_guesthouse_ids"})
-        kept = {"contacts": old.contacts, "room_types": old.room_types} if old else {}  # edited through their own calls
-        return GuestHouse(**body, **kept, id=id, city=city_ref(city), nearby_sites=sites, nearby_guesthouses=houses)
-
-    def _save(self, g: GuestHouse) -> None:
-        text = {lang: " ".join(filter(None, [getattr(g.name, lang), getattr(g.description, lang)])) for lang in ("ar", "en")}
-        self.r.search.index(SearchKind.GUESTHOUSE, g.id, {k: v for k, v in text.items() if v})
+    def save(self, g: GuestHouse) -> None:
+        self.r.search.index(SearchKind.GUESTHOUSE, g.id, index_text(g))
         self.r.guesthouses.save(g)
+        self.refs.register("guesthouses", g)
+        self.ctx.invalidate()
 
     def create(self, data: GuestHouseIn) -> GuestHouse:
-        g = self._build(new_id("gh"), data)
-        self._save(g)
-        self.ctx.invalidate()
+        id = new_id("gh")
+        nearby_sites, nearby_houses = nearby_of(self.r, data, id)
+        g = GuestHouse(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses)
+        self.save(g)
         return g
 
     def update(self, id: str, data: GuestHouseIn) -> GuestHouse:
-        g = self._build(id, data, self.get(id))
-        self._save(g)
-        ref = NearbyRef(id=id, name=g.name, location=g.location)
-        for repo in place_repos(self.r):  # copies of this guesthouse inside other places
-            for place in repo.with_nearby_guesthouse(id):
-                place.nearby_guesthouses = [ref if n.id == id else n for n in place.nearby_guesthouses]
-                repo.save(place)
-        self.ctx.invalidate()
+        """Main details only: rooms and contacts keep their own calls."""
+        old = self.get(id)
+        nearby_sites, nearby_houses = nearby_of(self.r, data, id)
+        g = GuestHouse(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), contacts=old.contacts, rooms=old.rooms,
+                       nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses, referenced_at=old.referenced_at)
+        self.save(g)
+        self.refs.propagate("guesthouses", g)
         return g
 
     def delete(self, id: str) -> None:
         self.get(id)
         if self.r.bookings.exists_for_listing(id):
             raise Conflict("Guesthouse has bookings")
-        for repo in place_repos(self.r):
-            for place in repo.with_nearby_guesthouse(id):
-                place.nearby_guesthouses = [n for n in place.nearby_guesthouses if n.id != id]
-                repo.save(place)
+        self.refs.forget("guesthouses", id)
         self.r.search.delete(SearchKind.GUESTHOUSE, id)
         self.r.guesthouses.delete(id)
         self.ctx.invalidate()
@@ -69,42 +63,52 @@ class GuestHouseService:
 
     def search(self, q: str, limit: int, offset: int) -> Page[GuestHouse]:
         ids = self.r.search.search(SearchKind.GUESTHOUSE, q, limit + 1, offset)
-        items = self.r.guesthouses.get_many(ids)
-        return Page(items=items[:limit], limit=limit, offset=offset, next_offset=offset + limit if len(ids) > limit else None)
+        return Page(items=self.r.guesthouses.get_many(ids[:limit]), limit=limit, offset=offset, next_offset=offset + limit if len(ids) > limit else None)
 
-    # room types and contacts have their own calls: forms cannot carry lists of objects
-    def _change(self, id: str, change) -> GuestHouse:
+    # ---- rooms and contacts (admin)
+    def held_nights(self, id: str, room_id: str) -> set:
+        """Nights of this room that active bookings hold."""
+        return {n for b in self.r.bookings.active_for_listing(id) if b.listing.room_id == room_id for n in nights(b.window_start, b.window_end)}
+
+    def room_from(self, data: RoomIn, id: str, held: set = frozenset()) -> Room:  # type: ignore[assignment]
+        if data.available_to < data.available_from:
+            raise Invalid("available_to is before available_from")
+        free = [n for n in night_range(data.available_from, data.available_to) if n not in held]
+        return Room(id=id, **data.model_dump(exclude={"available_from", "available_to"}), available_dates=free)
+
+    def add_room(self, id: str, data: RoomIn) -> GuestHouse:
         g = self.get(id)
-        change(g)
-        self._save(g)
-        self.ctx.invalidate()
+        g.rooms.append(self.room_from(data, new_id("room")))
+        self.save(g)
         return g
 
-    def add_room_type(self, id: str, room: RoomType) -> GuestHouse:
-        def change(g: GuestHouse):
-            if any(r.id == room.id for r in g.room_types):
-                raise Conflict(f"Room type '{room.id}' exists")
-            g.room_types.append(room)
-        return self._change(id, change)
+    def update_room(self, id: str, room_id: str, data: RoomIn) -> GuestHouse:
+        g = self.get(id)
+        if not any(r.id == room_id for r in g.rooms):
+            raise NotFound(f"Room '{room_id}' not found")
+        room = self.room_from(data, room_id, self.held_nights(id, room_id))  # booked nights stay taken
+        g.rooms = [room if r.id == room_id else r for r in g.rooms]
+        self.save(g)
+        return g
 
-    def update_room_type(self, id: str, room: RoomType) -> GuestHouse:
-        def change(g: GuestHouse):
-            if not any(r.id == room.id for r in g.room_types):
-                raise NotFound(f"Room type '{room.id}' not found")
-            g.room_types = [room if r.id == room.id else r for r in g.room_types]
-        return self._change(id, change)
-
-    def delete_room_type(self, id: str, room_id: str) -> GuestHouse:
-        if self.r.bookings.exists_for_listing(id):
-            raise Conflict("Guesthouse has bookings")
-        return self._change(id, lambda g: setattr(g, "room_types", [r for r in g.room_types if r.id != room_id]))
+    def delete_room(self, id: str, room_id: str) -> GuestHouse:
+        g = self.get(id)
+        if self.held_nights(id, room_id):
+            raise Conflict("The room has active bookings")
+        g.rooms = [r for r in g.rooms if r.id != room_id]
+        self.save(g)
+        return g
 
     def add_contact(self, id: str, contact: Contact) -> GuestHouse:
-        return self._change(id, lambda g: g.contacts.append(contact))
+        g = self.get(id)
+        g.contacts.append(contact)
+        self.save(g)
+        return g
 
     def delete_contact(self, id: str, position: int) -> GuestHouse:
-        def change(g: GuestHouse):
-            if not 0 <= position < len(g.contacts):
-                raise NotFound("No contact at that position")
-            del g.contacts[position]
-        return self._change(id, change)
+        g = self.get(id)
+        if not 0 <= position < len(g.contacts):
+            raise NotFound("No contact at that position")
+        del g.contacts[position]
+        self.save(g)
+        return g

@@ -5,8 +5,8 @@ class Role(StrEnum):
     VISITOR = "VISITOR"
     GUIDE = "GUIDE"
     DESK = "DESK"
-    ANALYTIC = "ANALYTIC"
-    ADMIN = "ADMIN"  # holds every DESK and ANALYTIC power
+    ANALYST = "ANALYST"
+    ADMIN = "ADMIN"  # holds every DESK and ANALYST power
 
 
 class ListingType(StrEnum):
@@ -71,3 +71,12 @@ class SearchKind(StrEnum):
     """Semantic search exists for sites and guesthouses only."""
     SITE = "SITE"
     GUESTHOUSE = "GUESTHOUSE"
+
+
+class ContactMethod(StrEnum):
+    PHONE = "PHONE"
+    WHATSAPP = "WHATSAPP"
+    EMAIL = "EMAIL"
+    FACEBOOK = "FACEBOOK"
+    INSTAGRAM = "INSTAGRAM"
+    WEBSITE = "WEBSITE"

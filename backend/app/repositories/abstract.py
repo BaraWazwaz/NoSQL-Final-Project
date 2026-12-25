@@ -1,15 +1,12 @@
-"""The contracts. One abstract repository per collection, plus cache, analytics and search.
+"""The contracts. One abstract repository per collection, plus cache, analytics, search and photo storage.
 
 Teammates: derive the class you own, implement every method, and put your instance into `Repositories`
-(see main.py). `app/repositories/mock.py` is the reference behaviour; `tests/contract/` checks yours against it.
+(see factory.py). `mock.py` is the reference behaviour; `tests/contract/` checks yours against it.
 
-Conventions
 * Entities in, entities out (pydantic models from app/models). Datetimes are timezone-aware UTC.
-* `limit` / `offset` are always honoured by the database. Without an explicit sort the order must still be
-  stable between calls (Firestore: by document id), because pagination relies on it.
-* When your database is unreachable raise `app.errors.RepositoryUnavailable("<database name>")`.
-* Name matching ("name" filters) is case-insensitive "contains" in either language; if the database can only
-  do prefixes, do the best it allows and say so in your class docstring.
+* `limit` / `offset` are always honoured by the database. Lists need a stable order (Firestore: by document id).
+* When your database is unreachable raise `RepositoryUnavailable("<database name>")`.
+* "name" filters are case-insensitive "contains" in either language.
 """
 from __future__ import annotations
 
@@ -22,62 +19,52 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from ..models.common import Lang
-from ..models.entities import Account, Booking, City, GuestHouse, Review, Site, Tour
+from ..models.entities import Account, Booking, Guide, GuestHouse, Review, Site, Tour, VisitorRef
+from ..models.common import PhotoMeta
 from ..models.enums import BookingStatus, ListingType, MetricKind, ReviewTarget, Role, SearchKind, Sentiment, TourStatus
 
-# =============================================================== entity repositories
+# =============================================================== Firestore
 
 
-class AccountRepository(ABC):
-    """Firestore: `accounts`."""
+class Referable(ABC):
+    """Documents that other documents embed a copy of carry `referenced_at` (see services/references.py)."""
+
+    @abstractmethod
+    def add_reference(self, id: str, path: str) -> None:
+        """ATOMIC array-union: add `path` ("tours/tour_1") to the document's `referenced_at` if missing. Quietly do nothing for an unknown id."""
+
+
+class AccountRepository(Referable):
+    """Firestore: `accounts`, one polymorphic collection (the `role` field tells the shape; see `account_adapter`)."""
 
     @abstractmethod
     def get(self, id: str) -> Account | None: ...
 
     @abstractmethod
-    def get_by_email(self, email: str) -> Account | None: ...
+    def get_by_email(self, email: str) -> Account | None:
+        """Exact match."""
 
     @abstractmethod
     def save(self, account: Account, /) -> None:
-        """Create or replace."""
+        """Insert or replace."""
 
     @abstractmethod
     def list(self, role: Role | None, limit: int, offset: int) -> list[Account]: ...
 
     @abstractmethod
-    def list_guides(self, site_id: str | None, name: str | None, limit: int, offset: int) -> list[Account]:
-        """Accounts with role GUIDE; `site_id` keeps those whose expertise_site_ids contains it."""
-
-    @abstractmethod
-    def remove_site_expertise(self, site_id: str) -> None:
-        """A site was deleted: remove it from every guide's expertise_site_ids."""
+    def list_guides(self, site_id: str | None, name: str | None, limit: int, offset: int) -> list[Guide]:
+        """Guides whose `expertise` contains this site and whose name contains `name`."""
 
 
-class CityRepository(ABC):
-    """Firestore: `cities`."""
-
-    @abstractmethod
-    def get(self, id: str) -> City | None: ...
-
-    @abstractmethod
-    def save(self, city: City, /) -> None: ...
-
-    @abstractmethod
-    def delete(self, id: str) -> None: ...
-
-    @abstractmethod
-    def list(self, limit: int, offset: int) -> list[City]: ...
-
-
-class SiteRepository(ABC):
-    """Firestore: `sites`. Sites embed their city and two arrays of nearby places."""
+class SiteRepository(Referable):
+    """Firestore: `sites`."""
 
     @abstractmethod
     def get(self, id: str) -> Site | None: ...
 
     @abstractmethod
     def get_many(self, ids: list[str]) -> list[Site]:
-        """In the order of `ids`; unknown ids are skipped."""
+        """In the order asked; unknown ids are skipped."""
 
     @abstractmethod
     def save(self, site: Site, /) -> None: ...
@@ -87,24 +74,11 @@ class SiteRepository(ABC):
 
     @abstractmethod
     def list(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[Site]:
-        """`city` matches the embedded city's name (either language, case-insensitive "contains").
-        `sort_name_in="en"` sorts by the English name ascending, "ar" by the Arabic one; None: by id."""
-
-    @abstractmethod
-    def in_city(self, city_id: str) -> list[Site]:
-        """All sites embedding this city (not paginated: used to keep the embedded copy in sync)."""
-
-    @abstractmethod
-    def with_nearby_site(self, site_id: str) -> list[Site]:
-        """All sites whose `nearby_sites` embeds this site."""
-
-    @abstractmethod
-    def with_nearby_guesthouse(self, guesthouse_id: str) -> list[Site]:
-        """All sites whose `nearby_guesthouses` embeds this guesthouse."""
+        """`city` is a case-insensitive "contains" on the city text. `sort_name_in` sorts by the name in that language; None: by id."""
 
 
-class GuestHouseRepository(ABC):
-    """Firestore: `guesthouses`. Same embedding as sites."""
+class GuestHouseRepository(Referable):
+    """Firestore: `guesthouses`, rooms embedded."""
 
     @abstractmethod
     def get(self, id: str) -> GuestHouse | None: ...
@@ -123,17 +97,17 @@ class GuestHouseRepository(ABC):
         """Same as the site list."""
 
     @abstractmethod
-    def in_city(self, city_id: str) -> list[GuestHouse]: ...
+    def take_dates(self, id: str, room_id: str, dates: list[datetime]) -> None:
+        """ATOMIC (one transaction): remove `dates` from the room's `available_dates`.
+        Raise CapacityExceeded if any of them is no longer there, NotFound for an unknown guesthouse or room."""
 
     @abstractmethod
-    def with_nearby_site(self, site_id: str) -> list[GuestHouse]: ...
-
-    @abstractmethod
-    def with_nearby_guesthouse(self, guesthouse_id: str) -> list[GuestHouse]: ...
+    def release_dates(self, id: str, room_id: str, dates: list[datetime]) -> None:
+        """ATOMIC: add `dates` back (no duplicates). Quietly do nothing if the room is gone."""
 
 
-class TourRepository(ABC):
-    """Firestore: `tours`."""
+class TourRepository(Referable):
+    """Firestore: `tours`, participants embedded."""
 
     @abstractmethod
     def get(self, id: str) -> Tour | None: ...
@@ -152,24 +126,33 @@ class TourRepository(ABC):
         limit: int,
         offset: int,
     ) -> list[Tour]:
-        """Filters are ANDed; `site_id` matches tours whose site_ids contains it. Sorted by starts_at."""
+        """Filters are ANDed; `site_id` matches tours whose `sites` contain it. Sorted by starts_at."""
 
     @abstractmethod
-    def with_site(self, site_id: str) -> list[Tour]:
-        """All tours featuring this site (not paginated)."""
+    def add_participant(self, id: str, visitor: VisitorRef) -> None:
+        """ATOMIC: append to `participants`. CapacityExceeded when `capacity` people are already in,
+        DuplicateBooking when this visitor is already in, NotFound for an unknown tour."""
+
+    @abstractmethod
+    def remove_participant(self, id: str, visitor_id: str) -> None:
+        """ATOMIC. Quietly do nothing if absent."""
 
 
 class BookingRepository(ABC):
-    """Firestore: `bookings`. The last four methods are the reason this is more than CRUD: they must be atomic."""
+    """Firestore: `bookings`."""
 
     @abstractmethod
     def get(self, id: str) -> Booking | None: ...
 
     @abstractmethod
+    def save(self, booking: Booking, /) -> None:
+        """Insert or replace."""
+
+    @abstractmethod
     def list(
         self,
         *,
-        account_id: str | None,
+        visitor_id: str | None,
         listing_id: str | None,
         listing_types: Collection[str] | None,
         statuses: Collection[BookingStatus] | None,
@@ -183,53 +166,24 @@ class BookingRepository(ABC):
         limit: int,
         offset: int,
     ) -> list[Booking]:
-        """Filters are ANDed. `name` matches listing_title; `min_price`/`max_price` bound total_amount;
-        `starts_from/to` bound window_start; "newest" is by created_at; "name" sorts listing_title in `lang`."""
+        """Filters are ANDed. `name` matches listing.title; the prices bound total_invoice_ils; `starts_*` bound window_start;
+        "newest" is by created_at; "name" sorts listing.title in `lang`."""
 
     @abstractmethod
     def active_for_listing(self, listing_id: str) -> list[Booking]:
-        """PENDING_PAYMENT, PAID and ATTENDED bookings of one listing (not paginated)."""
+        """PENDING_PAYMENT, PAID and ATTENDED bookings of one tour or guesthouse (not paginated)."""
 
     @abstractmethod
     def exists_for_listing(self, listing_id: str) -> bool: ...
 
     @abstractmethod
-    def reserve(self, booking: Booking, capacity: int, now: datetime) -> tuple[Booking, bool]:
-        """Insert `booking`, atomically (one transaction), or refuse. In order:
-        1. IDEMPOTENCY: a booking with the same (account_id, idempotency_key) exists: same `fingerprint`
-           -> return (existing, True); different -> raise IdempotencyKeyReused.
-        2. DUPLICATE: the same account already has a capacity-holding booking on the same
-           (listing_type, listing_id, room_type_id) whose window overlaps -> raise DuplicateBooking.
-        3. CAPACITY: sum of `units` of capacity-holding, overlapping bookings on the same
-           (listing_type, listing_id, room_type_id) + booking.units > capacity -> raise CapacityExceeded(available=...).
-        4. Insert; return (booking, False).
-        "Capacity-holding" = PAID or ATTENDED, or PENDING_PAYMENT with expires_at > now.
-        "Overlap" = a.start < b.end and b.start < a.end. Use `holds_capacity` and `overlaps` below."""
-
-    @abstractmethod
     def transition(self, booking_id: str, expected: Collection[BookingStatus], changes: dict) -> Booking:
-        """Compare-and-set: if the status is in `expected` apply `changes` (a partial dict that includes the new
-        "status") and return the booking; NotFound if missing, InvalidTransition if the status is not expected."""
+        """ATOMIC compare-and-set: if the status is in `expected` apply `changes` (a partial dict including the new "status")
+        and return the booking; NotFound if missing, InvalidTransition if the status is not expected."""
 
     @abstractmethod
     def expire_due(self, now: datetime) -> list[Booking]:
-        """PENDING_PAYMENT with expires_at <= now become EXPIRED (cancelled_at = now). Return those that changed."""
-
-    @abstractmethod
-    def occupied_units(
-        self, listing_type: str, listing_id: str, room_type_id: str | None, start: datetime, end: datetime, now: datetime
-    ) -> int:
-        """Sum of `units` of capacity-holding bookings overlapping [start, end) (read only)."""
-
-
-def holds_capacity(b: Booking, now: datetime) -> bool:
-    return b.status in (BookingStatus.PAID, BookingStatus.ATTENDED) or (
-        b.status == BookingStatus.PENDING_PAYMENT and b.expires_at is not None and b.expires_at > now
-    )
-
-
-def overlaps(a_start: datetime, a_end: datetime, b_start: datetime, b_end: datetime) -> bool:
-    return a_start < b_end and b_start < a_end
+        """ATOMIC: PENDING_PAYMENT with expires_at <= now become EXPIRED (cancelled_at = now). Return those that changed."""
 
 
 class RatingRow(BaseModel):
@@ -277,6 +231,10 @@ class ReviewRepository(ABC):
 class CacheRepository(ABC):
     """Redis. Values are JSON-compatible; a miss returns None. The backend wraps this in CircuitBreakerCache, so
     you may simply let connection errors propagate."""
+
+    @abstractmethod
+    def claim(self, key: str, ttl_seconds: int) -> bool:
+        """SET key NX EX: True if the key was free and is now taken, False if it already existed (used for idempotency keys)."""
 
     @abstractmethod
     def get(self, key: str) -> object | None: ...
@@ -370,10 +328,17 @@ class SearchRepository(ABC):
         positive minus similarity to negative anchor sentences. The service turns the score into a label."""
 
 
+class PhotoRepository(ABC):
+    """Object storage (Firestore storage). The mock keeps files in the gitignored `media/` folder."""
+
+    @abstractmethod
+    def save(self, filename: str, content: bytes) -> PhotoMeta:
+        """Store the file and return its metadata (`url` is what clients put in <img src>)."""
+
+
 @dataclass
 class Repositories:
     accounts: AccountRepository
-    cities: CityRepository
     sites: SiteRepository
     guesthouses: GuestHouseRepository
     tours: TourRepository
@@ -382,3 +347,8 @@ class Repositories:
     cache: CacheRepository
     analytics: AnalyticsRepository
     search: SearchRepository
+    photos: PhotoRepository
+
+    def collection(self, name: str):
+        """The repository behind a path like "tours/tour_1" (accounts, sites, guesthouses, tours, bookings, reviews)."""
+        return getattr(self, name)

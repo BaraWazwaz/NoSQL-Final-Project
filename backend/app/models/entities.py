@@ -1,137 +1,135 @@
-"""Stored entities and the request bodies that create them.
+"""Stored documents. `XRef` classes are the small copies embedded in other documents.
 
-`XIn` is what a client sends; `X` is what is stored and returned. Shared fields live in `XFields`.
-Money is an integer number of whole ILS.
-"""
+Every document that other documents embed has `referenced_at`: the paths ("tours/tour_1") of the documents holding a copy,
+so a change can be pushed to all of them (services/references.py). Money is whole ILS, datetimes are UTC."""
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal, Union
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, TypeAdapter
 
-from .common import FORBID_UNKNOWN, Entity, GeoPoint, LocalizedText, PhotoMeta
-from .enums import BookableType, BookingStatus, ReviewTarget, Role, Sentiment, TourStatus
-
-# --------------------------------------------------------------------- accounts
+from .common import Entity, GeoPoint, LocalizedText, PhotoMeta
+from .enums import BookableType, BookingStatus, ContactMethod, ReviewTarget, Role, Sentiment, TourStatus
 
 
-class AccountFields(BaseModel):
-    name: LocalizedText
-    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    bio: LocalizedText | None = None
-    photos: list[PhotoMeta] = Field(default_factory=list)
-    languages: list[str] = Field(default_factory=lambda: ["ar"])
-    interests: list[str] = Field(default_factory=list)           # visitors
-    expertise_site_ids: list[str] = Field(default_factory=list)  # guides
-    services: list[LocalizedText] = Field(default_factory=list)  # guides
+def to_document(model: BaseModel) -> dict:
+    """What a repository stores: the JSON of the model INCLUDING `referenced_at`, which a plain model_dump leaves out."""
+    doc = model.model_dump(mode="json")
+    if isinstance(model, Referenced):
+        doc["referenced_at"] = list(model.referenced_at)
+    return doc
 
 
-class AccountIn(AccountFields):
-    model_config = FORBID_UNKNOWN
-    role: Role = Role.VISITOR
+class Referenced(BaseModel):
+    referenced_at: list[str] = Field(default_factory=list, exclude=True, description="Internal, never in a response or a plain dump; see to_document")
 
 
-class Account(AccountFields, Entity):
-    role: Role
-
-
-class AccountPatch(BaseModel):
-    model_config = FORBID_UNKNOWN
-    name: LocalizedText | None = None
-    bio: LocalizedText | None = None
-    photos: list[PhotoMeta] | None = None
-    languages: list[str] | None = None
-    interests: list[str] | None = None
-    expertise_site_ids: list[str] | None = None
-    services: list[LocalizedText] | None = None
-
-
-# ------------------------------------------------------------ cities and places
-
-
-class CityFields(BaseModel):
-    name: LocalizedText
-    region: LocalizedText | None = None
-    location: GeoPoint
-
-
-class CityIn(CityFields):
-    model_config = FORBID_UNKNOWN
-
-
-class City(CityFields, Entity):
-    pass
-
-
-class CityRef(BaseModel):
-    """The city embedded inside sites and guesthouses."""
+# ------------------------------------------------------------------ embedded copies
+class VisitorRef(BaseModel):
     id: str
     name: LocalizedText
-    region: LocalizedText | None = None
+    pfp: PhotoMeta | None = None
+
+
+class GuideRef(BaseModel):
+    id: str
+    name: LocalizedText
+    pfp: PhotoMeta | None = None
+
+
+class SiteRef(BaseModel):
+    id: str
+    name: LocalizedText
+    photo: PhotoMeta | None = Field(default=None, description="First photo of the gallery")
 
 
 class NearbyRef(BaseModel):
-    """A nearby site or guesthouse embedded inside a site or guesthouse."""
+    """A nearby site or guesthouse, embedded in a site or guesthouse."""
     id: str
     name: LocalizedText
-    location: GeoPoint
+    preview: PhotoMeta | None = None
 
 
-class SiteFields(BaseModel):
+class ListingRef(BaseModel):
+    id: str
+    title: LocalizedText
+    type: BookableType
+    room_id: str | None = Field(default=None, description="Guesthouse bookings only")
+
+
+# ------------------------------------------------------------------ accounts (one class per role)
+class AccountBase(Entity):
     name: LocalizedText
-    description: LocalizedText  # also embedded as a vector for semantic search
+    email: str
+
+
+class Visitor(AccountBase, Referenced):
+    role: Literal[Role.VISITOR] = Role.VISITOR
+    bio: LocalizedText | None = None
+    pfp: PhotoMeta | None = None
+    interests: list[str] = Field(default_factory=list)
+
+
+class Guide(AccountBase, Referenced):
+    role: Literal[Role.GUIDE] = Role.GUIDE
+    bio: LocalizedText | None = None
+    pfp: PhotoMeta | None = None
+    expertise: list[SiteRef] = Field(default_factory=list)
+
+
+class Desk(AccountBase):
+    role: Literal[Role.DESK] = Role.DESK
+
+
+class Analyst(AccountBase):
+    role: Literal[Role.ANALYST] = Role.ANALYST
+
+
+class Admin(AccountBase):
+    role: Literal[Role.ADMIN] = Role.ADMIN
+
+
+Account = Union[Visitor, Guide, Desk, Analyst, Admin]
+account_adapter: TypeAdapter[Account] = TypeAdapter(Annotated[Account, Field(discriminator="role")])  # for repositories that read raw documents
+
+
+# ------------------------------------------------------------------ sites and guesthouses
+class Site(Entity, Referenced):
+    name: LocalizedText
+    description: LocalizedText
     location: GeoPoint
+    city: str
     photos: list[PhotoMeta] = Field(default_factory=list)
-
-
-class SiteIn(SiteFields):
-    model_config = FORBID_UNKNOWN
-    city_id: str
-    nearby_site_ids: list[str] = Field(default_factory=list, description="Chosen by hand by the desk")
-    nearby_guesthouse_ids: list[str] = Field(default_factory=list, description="Chosen by hand by the desk")
-
-
-class Site(SiteFields, Entity):
-    city: CityRef
     nearby_sites: list[NearbyRef] = Field(default_factory=list)
     nearby_guesthouses: list[NearbyRef] = Field(default_factory=list)
 
 
 class Contact(BaseModel):
-    line_name: str
-    contact_method: str = Field(description="e.g. phone, whatsapp, email")
+    line_name: LocalizedText
+    contact_method: ContactMethod
     contact_address: str
 
 
-class RoomType(BaseModel):
+class Room(BaseModel):
     id: str
     name: LocalizedText
-    persons_per_room: int = Field(ge=1)
-    rooms_total: int = Field(ge=1)
-    price_per_night: int = Field(ge=0)
+    description: LocalizedText
+    persons_per_room: int
+    available_dates: list[datetime] = Field(default_factory=list, description="Nights still free (UTC midnight of each date)")
+    price_per_night: int
     photos: list[PhotoMeta] = Field(default_factory=list)
 
 
-class GuestHouseFields(BaseModel):
+class GuestHouse(Entity, Referenced):
     name: LocalizedText
     description: LocalizedText
     location: GeoPoint
+    city: str
     photos: list[PhotoMeta] = Field(default_factory=list)
     services: list[LocalizedText] = Field(default_factory=list)
-
-
-class GuestHouseIn(GuestHouseFields):
-    model_config = FORBID_UNKNOWN
-    city_id: str
-    nearby_site_ids: list[str] = Field(default_factory=list)
-    nearby_guesthouse_ids: list[str] = Field(default_factory=list)
-
-
-class GuestHouse(GuestHouseFields, Entity):
     contacts: list[Contact] = Field(default_factory=list)
-    room_types: list[RoomType] = Field(default_factory=list, description="A guesthouse without room types cannot be booked yet")
-    city: CityRef
+    rooms: list[Room] = Field(default_factory=list)
     nearby_sites: list[NearbyRef] = Field(default_factory=list)
     nearby_guesthouses: list[NearbyRef] = Field(default_factory=list)
 
@@ -145,43 +143,16 @@ class GuestHouseView(GuestHouse):
     rating: RatingSummary
 
 
-# ------------------------------------------------------------------------ tours
-
-
-class TourIn(BaseModel):
-    """The guide is the account that sends it."""
-    model_config = FORBID_UNKNOWN
+# ------------------------------------------------------------------ tours
+class Tour(Entity, Referenced):
     title: LocalizedText
     description: LocalizedText
-    site_ids: list[str] = Field(min_length=1)
-    starts_at: datetime
-    ends_at: datetime
-    capacity: int = Field(ge=1)
-    price_per_person: int = Field(ge=0)
-    photos: list[PhotoMeta] = Field(default_factory=list)
-
-    @model_validator(mode="after")
-    def _order(self):
-        if self.ends_at <= self.starts_at:
-            raise ValueError("ends_at must be after starts_at")
-        return self
-
-
-class TourSiteRef(BaseModel):
-    id: str
-    name: LocalizedText
-
-
-class Tour(Entity):
-    title: LocalizedText
-    description: LocalizedText
-    guide_id: str
-    guide_name: LocalizedText
-    site_ids: list[str]
-    sites: list[TourSiteRef]
+    guide: GuideRef
+    sites: list[SiteRef]
     starts_at: datetime
     ends_at: datetime
     capacity: int
+    participants: list[VisitorRef] = Field(default_factory=list, description="Visitors holding a seat")
     price_per_person: int
     photos: list[PhotoMeta] = Field(default_factory=list)
     status: TourStatus = TourStatus.SCHEDULED
@@ -189,39 +160,16 @@ class Tour(Entity):
 
 class TourView(Tour):
     seats_left: int
-    booked: int = Field(description="People holding seats (pending payment, paid or attended)")
 
 
-# --------------------------------------------------------------------- bookings
-
-
-class BookingIn(BaseModel):
-    model_config = FORBID_UNKNOWN
-    listing_type: BookableType
-    listing_id: str
-    units: int = Field(ge=1, description="Tour: number of people. Guesthouse: number of rooms.")
-    # Guesthouse only
-    room_type_id: str | None = None
-    guests: int | None = Field(default=None, ge=1)
-    arrival: datetime | None = None
-    departure: datetime | None = None
-
-
+# ------------------------------------------------------------------ bookings and reviews
 class Booking(Entity):
-    account_id: str
-    listing_type: BookableType
-    listing_id: str
-    listing_title: LocalizedText
-    room_type_id: str | None = None
-    units: int
-    guests: int
+    status: BookingStatus
+    visitor: VisitorRef
+    listing: ListingRef
     window_start: datetime
     window_end: datetime
-    total_amount: int
-    currency: str = "ILS"
-    status: BookingStatus
-    idempotency_key: str
-    fingerprint: str
+    total_invoice_ils: int
     created_at: datetime
     expires_at: datetime | None = None
     paid_at: datetime | None = None
@@ -231,30 +179,9 @@ class Booking(Entity):
     refund_amount: int | None = None
 
 
-# ---------------------------------------------------------------------- reviews
-
-
-class ReviewIn(BaseModel):
-    model_config = FORBID_UNKNOWN
+class Review(Entity):
     booking_id: str
-    target_type: ReviewTarget
-    target_id: str
-    rating: int = Field(ge=1, le=5)
-    text: str = Field(min_length=3, max_length=4000, description="Its sentiment is deduced from this text")
-    lang: Literal["ar", "en"] = "ar"
-
-
-class ReviewPatch(BaseModel):
-    model_config = FORBID_UNKNOWN
-    rating: int | None = Field(default=None, ge=1, le=5)
-    text: str | None = Field(default=None, min_length=3, max_length=4000)
-
-
-class ReviewView(Entity):
-    """What clients get. The numeric sentiment score never leaves the server: clients ask for an order or a label instead."""
-    booking_id: str
-    account_id: str
-    reviewer_name: LocalizedText
+    commentor: VisitorRef
     target_type: ReviewTarget
     target_id: str
     rating: int
@@ -263,11 +190,4 @@ class ReviewView(Entity):
     sentiment: Sentiment
     created_at: datetime
     edited_at: datetime | None = None
-
-
-class Review(ReviewView):
-    """The stored review: also keeps the score (-1 very negative .. +1 very positive) so the database can sort by it."""
-    sentiment_score: float
-
-    def public(self) -> ReviewView:
-        return ReviewView.model_validate(self.model_dump(exclude={"sentiment_score"}))
+    sentiment_score: float | None = Field(default=None, description="-1 .. +1; only analysts and admins get the number")

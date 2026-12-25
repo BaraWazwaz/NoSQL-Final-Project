@@ -1,6 +1,8 @@
 """A cache outage is invisible to users; any other database outage is a clear 503."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
 
 from app.clock import FrozenClock
@@ -8,9 +10,8 @@ from app.config import Settings
 from app.container import build_container
 from app.errors import RepositoryUnavailable
 from app.main import create_app
-from app.models.common import GeoPoint, LocalizedText
-from app.models.entities import Account, City
-from app.models.enums import Role
+from app.models.common import LocalizedText
+from app.models.entities import Admin, Guide, Visitor
 from app.repositories.circuit_breaker import CircuitBreakerCache
 from app.repositories.mock import MockCacheRepository, MockSiteRepository, mock_repositories
 
@@ -37,9 +38,13 @@ class FlakyCache(MockCacheRepository):
         self._check()
         return super().delete_prefix(prefix)
 
+    def claim(self, key, ttl_seconds):
+        self._check()
+        return super().claim(key, ttl_seconds)
+
 
 def client_for(repos):
-    repos.accounts.save(Account(id="v1", role=Role.VISITOR, name=LocalizedText(en="V"), email="v@t.example"))
+    repos.accounts.save(Visitor(id="v1", name=LocalizedText(en="V"), email="v@test.example"))
     c = build_container(repos, Settings(seed_on_start=False), clock=FrozenClock())
     return TestClient(create_app(c)), {"X-Account-Id": "v1"}
 
@@ -78,22 +83,40 @@ def test_one_failure_below_the_threshold_does_not_open_the_circuit():
     assert (breaker.state, breaker.failures, breaker.get("k")) == ("closed", 0, 1)
 
 
+def test_bookings_still_work_while_the_cache_is_down():
+    # the idempotency key cannot be stored, so the request goes ahead unprotected
+    repos = mock_repositories()
+    flaky = FlakyCache()
+    repos.cache = CircuitBreakerCache(flaky, retry_seconds=10)
+    client, H = client_for(repos)
+    with client:
+        admin = {"X-Account-Id": _admin(repos)}
+        site = client.post("/sites", data={"name_en": "S", "description_en": "d", "city": "c", "lat": 1, "lng": 1}, headers=admin).json()["id"]
+        repos.accounts.save(Guide(id="g1", name=LocalizedText(en="G"), email="g@test.example"))
+        start = FrozenClock().now() + timedelta(days=5)
+        tour = client.post("/tours", data={"title_en": "T", "description_en": "d", "site_ids": [site], "starts_at": start.isoformat(),
+                                           "ends_at": (start + timedelta(hours=2)).isoformat(), "capacity": 3, "price_per_person": 10},
+                           headers={"X-Account-Id": "g1"}).json()["id"]
+        flaky.down = True
+        r = client.post("/bookings", params={"listing_type": "TOUR", "listing_id": tour}, headers={**H, "Idempotency-Key": "key-0001-v1"})
+        assert r.status_code == 201
+
+
 def test_the_site_keeps_working_while_the_cache_is_down():
     repos = mock_repositories()
     flaky = FlakyCache()
     repos.cache = CircuitBreakerCache(flaky, retry_seconds=10)
     client, H = client_for(repos)
     with client:
-        repos.cities.save(City(id="c", name=LocalizedText(en="C"), location=GeoPoint(lat=1, lng=1)))
         flaky.down = True
-        s = client.post("/sites", data={"name_en": "S", "description_en": "d", "city_id": "c", "lat": 1, "lng": 1}, headers={"X-Account-Id": _admin(repos)})
+        s = client.post("/sites", data={"name_en": "S", "description_en": "d", "city": "c", "lat": 1, "lng": 1}, headers={"X-Account-Id": _admin(repos)})
         assert s.status_code == 201
         page = client.get(f"/sites/{s.json()['id']}/page", headers=H)
         assert (page.status_code, page.json()["cached"]) == (200, False)
 
 
 def _admin(repos):
-    repos.accounts.save(Account(id="a1", role=Role.ADMIN, name=LocalizedText(en="A"), email="a@t.example"))
+    repos.accounts.save(Admin(id="a1", name=LocalizedText(en="A"), email="a@test.example"))
     return "a1"
 
 

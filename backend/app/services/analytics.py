@@ -21,18 +21,18 @@ class AnalyticsService:
 
     def _listings(self, b: Booking) -> list[tuple[ListingType, str]]:
         """A tour booking counts for the tour and for each of its sites."""
-        out = [(ListingType(b.listing_type), b.listing_id)]
-        if b.listing_type == BookableType.TOUR and (t := self.r.tours.get(b.listing_id)):
-            out += [(ListingType.SITE, s) for s in t.site_ids]
+        out = [(ListingType(b.listing.type), b.listing.id)]
+        if b.listing.type == BookableType.TOUR and (tour := self.r.tours.get(b.listing.id)):
+            out += [(ListingType.SITE, s.id) for s in tour.sites]
         return out
 
     def booking_events(self, b: Booking, sign: int, at: datetime) -> list[AnalyticsEvent]:
         return [AnalyticsEvent(listing_type=t, listing_id=i, kind=MetricKind.BOOKING, timestamp=at, value=sign) for t, i in self._listings(b)]
 
     def attendance_events(self, b: Booking) -> list[AnalyticsEvent]:
-        lead = max((b.window_start - b.created_at).total_seconds() / 3600, 0)
-        return [AnalyticsEvent(listing_type=t, listing_id=i, kind=MetricKind.ATTENDANCE, timestamp=b.window_start, value=b.guests,
-                               lead_time_hours=round(lead, 2)) for t, i in self._listings(b)]
+        lead = round(max((b.window_start - b.created_at).total_seconds() / 3600, 0), 2)
+        return [AnalyticsEvent(listing_type=t, listing_id=i, kind=MetricKind.ATTENDANCE, timestamp=b.window_start, lead_time_hours=lead)
+                for t, i in self._listings(b)]
 
     @staticmethod
     def review_events(review: Review, sign: int, at: datetime) -> list[AnalyticsEvent]:
@@ -45,8 +45,9 @@ class AnalyticsService:
         if events:
             self.r.analytics.record(events)
 
-    def distribution(self, kind: MetricKind, by: Literal["month", "weekday", "season"], listing_type: ListingType | None, start, end) -> dict[str, int]:
-        """by = month | weekday | season (winter, spring, summer, autumn: sums of the months)."""
+    def distribution(self, kind: MetricKind, by: Literal["month", "weekday", "season"], listing_type: ListingType | None,
+                     start: datetime | None, end: datetime | None) -> dict[str, int]:
+        """`season` sums the months: winter Dec-Feb, spring Mar-May, summer Jun-Aug, autumn Sep-Nov."""
         months = self.r.analytics.distribution(kind, "month" if by == "season" else by, listing_type, start, end)
         if by != "season":
             return months

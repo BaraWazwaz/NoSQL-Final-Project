@@ -4,67 +4,70 @@ from typing import Any
 
 from ..errors import Conflict, Invalid, NotFound
 from ..models.common import Lang, Page
-from ..models.entities import NearbyRef, Site, SiteIn, TourSiteRef
+from ..models.entities import GuestHouse, NearbyRef, Site
 from ..models.enums import ReviewTarget, SearchKind, TourStatus
-from .base import CATALOG_PREFIX, Ctx, nearby_refs, new_id, page_of, place_repos
-from .cities import city_ref
+from ..models.inputs import PlaceIn
+from .base import CATALOG_PREFIX, Ctx, new_id, page_of
+from .references import References, nearby_ref
 
 SITE_PAGE_TTL = 60
 CURRENT = (TourStatus.SCHEDULED, TourStatus.RUNNING)
 
 
+def nearby_of(r, data: PlaceIn, own_id: str) -> tuple[list[NearbyRef], list[NearbyRef]]:
+    """The admin picks nearby places by id; they are embedded in the order given."""
+    def build(repo, ids: list[str], what: str) -> list[NearbyRef]:
+        ids = [i for i in dict.fromkeys(ids) if i != own_id]
+        found = {p.id: p for p in repo.get_many(ids)}
+        if len(found) != len(ids):
+            raise Invalid(f"Unknown {what} in the nearby list")
+        return [nearby_ref(found[i]) for i in ids]
+    return build(r.sites, data.nearby_site_ids, "site"), build(r.guesthouses, data.nearby_guesthouse_ids, "guesthouse")
+
+
+def index_text(place: Site | GuestHouse) -> dict[str, str]:
+    text = {lang: " ".join(filter(None, [getattr(place.name, lang), getattr(place.description, lang)])) for lang in ("ar", "en")}
+    return {k: v for k, v in text.items() if v}
+
+
 class SiteService:
-    def __init__(self, ctx: Ctx):
-        self.ctx, self.r = ctx, ctx.r
+    def __init__(self, ctx: Ctx, refs: References):
+        self.ctx, self.r, self.refs = ctx, ctx.r, refs
 
     def get(self, id: str) -> Site:
         if (s := self.r.sites.get(id)) is None:
             raise NotFound(f"Site '{id}' not found")
         return s
 
-    def _build(self, id: str, data: SiteIn) -> Site:
-        if (city := self.r.cities.get(data.city_id)) is None:
-            raise Invalid(f"Unknown city '{data.city_id}'")
-        sites, houses = nearby_refs(self.r, data.nearby_site_ids, data.nearby_guesthouse_ids, id)
-        body = data.model_dump(exclude={"city_id", "nearby_site_ids", "nearby_guesthouse_ids"})
-        return Site(**body, id=id, city=city_ref(city), nearby_sites=sites, nearby_guesthouses=houses)
-
-    def _save(self, site: Site) -> None:
-        self.r.search.index(SearchKind.SITE, site.id, {k: v for k, v in
-                            {"ar": " ".join(filter(None, [site.name.ar, site.description.ar])),
-                             "en": " ".join(filter(None, [site.name.en, site.description.en]))}.items() if v})
+    def save(self, site: Site) -> None:
+        """Store, index for search, and tell the originals of the embedded copies where they are."""
+        self.r.search.index(SearchKind.SITE, site.id, index_text(site))
         self.r.sites.save(site)
+        self.refs.register("sites", site)
 
-    def create(self, data: SiteIn) -> Site:
-        site = self._build(new_id("site"), data)
-        self._save(site)
+    def create(self, data: PlaceIn) -> Site:
+        id = new_id("site")
+        nearby_sites, nearby_houses = nearby_of(self.r, data, id)
+        site = Site(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses)
+        self.save(site)
         self.ctx.invalidate()
         return site
 
-    def update(self, id: str, data: SiteIn) -> Site:
-        self.get(id)
-        site = self._build(id, data)
-        self._save(site)
-        ref = NearbyRef(id=id, name=site.name, location=site.location)
-        for repo in place_repos(self.r):  # copies of this site inside other places
-            for place in repo.with_nearby_site(id):
-                place.nearby_sites = [ref if n.id == id else n for n in place.nearby_sites]
-                repo.save(place)
-        for t in self.r.tours.with_site(id):  # tours embed the site's name
-            t.sites = [TourSiteRef(id=id, name=site.name) if s.id == id else s for s in t.sites]
-            self.r.tours.save(t)
+    def update(self, id: str, data: PlaceIn) -> Site:
+        old = self.get(id)
+        nearby_sites, nearby_houses = nearby_of(self.r, data, id)
+        site = Site(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites,
+                    nearby_guesthouses=nearby_houses, referenced_at=old.referenced_at)
+        self.save(site)
+        self.refs.propagate("sites", site)
         self.ctx.invalidate()
         return site
 
     def delete(self, id: str) -> None:
         self.get(id)
-        if self.r.tours.with_site(id):
+        if any(name == "tours" for name, _ in self.refs.holders("sites", id)):
             raise Conflict("Site is used by a tour")
-        for repo in place_repos(self.r):
-            for place in repo.with_nearby_site(id):
-                place.nearby_sites = [n for n in place.nearby_sites if n.id != id]
-                repo.save(place)
-        self.r.accounts.remove_site_expertise(id)
+        self.refs.forget("sites", id)  # nearby lists and guides' expertise
         self.r.search.delete(SearchKind.SITE, id)
         self.r.sites.delete(id)
         self.ctx.invalidate()
@@ -74,25 +77,20 @@ class SiteService:
 
     def search(self, q: str, limit: int, offset: int) -> Page[Site]:
         ids = self.r.search.search(SearchKind.SITE, q, limit + 1, offset)
-        sites = self.r.sites.get_many(ids)
-        return Page(items=sites[:limit], limit=limit, offset=offset, next_offset=offset + limit if len(ids) > limit else None)
+        return Page(items=self.r.sites.get_many(ids[:limit]), limit=limit, offset=offset, next_offset=offset + limit if len(ids) > limit else None)
 
     def page(self, id: str) -> dict[str, Any]:
-        """Everything the site screen shows: the site (title, city, location, description, images, nearby places),
-        guides with experience here, current tours featuring it, and reviews. Cached; the caller counts the view."""
+        """Everything the site screen shows. Cached; the caller counts the view."""
         page, hit = self.ctx.cached(f"{CATALOG_PREFIX}site:{id}", lambda: self._build_page(id), SITE_PAGE_TTL)
         return {**page, "cached": hit}
 
     def _build_page(self, id: str) -> dict[str, Any]:
         site = self.get(id)
-        guides = self.r.accounts.list_guides(id, None, 20, 0)
-        tours = self.r.tours.list(id, None, CURRENT, None, False, 10, 0)
-        reviews = self.r.reviews.list(ReviewTarget.SITE, id, None, "newest", 5, 0)
-        count, avg = self.r.reviews.rating_summary(ReviewTarget.SITE, id)
+        count, average = self.r.reviews.rating_summary(ReviewTarget.SITE, id)
         return {
             "site": site.model_dump(mode="json"),
-            "guides": [{"id": g.id, "name": g.name.model_dump(), "languages": g.languages} for g in guides],
-            "current_tours": [t.model_dump(mode="json") for t in tours],
-            "reviews": [r.public().model_dump(mode="json") for r in reviews],
-            "rating": {"count": count, "average": avg},
+            "guides": [g.model_dump(mode="json", exclude={"email"}) for g in self.r.accounts.list_guides(id, None, 20, 0)],
+            "current_tours": [t.model_dump(mode="json", exclude={"participants"}) for t in self.r.tours.list(id, None, CURRENT, None, False, 10, 0)],
+            "reviews": [r.model_dump(mode="json", exclude={"sentiment_score"}) for r in self.r.reviews.list(ReviewTarget.SITE, id, None, "newest", 5, 0)],
+            "rating": {"count": count, "average": average},
         }

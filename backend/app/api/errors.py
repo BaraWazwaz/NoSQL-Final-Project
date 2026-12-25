@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import ValidationError
 
 from ..errors import AppError
 
@@ -16,6 +16,7 @@ def add_error_handlers(app: FastAPI) -> None:
     async def app_error(_: Request, exc: AppError):
         return JSONResponse(status_code=exc.status, content=body(exc.code, exc.message, exc.details))
 
-    @app.exception_handler(ValidationError)  # a model built from form fields in a handler
-    async def invalid(_: Request, exc: ValidationError):
-        return JSONResponse(status_code=422, content=body("INVALID", str(exc.errors()[0]["msg"]), {"errors": exc.errors(include_url=False, include_context=False)}))
+    @app.exception_handler(RequestValidationError)  # a field with the wrong format
+    async def invalid(_: Request, exc: RequestValidationError):
+        problems = [{"field": ".".join(str(p) for p in e["loc"][1:]) or str(e["loc"][0]), "message": e["msg"]} for e in exc.errors()]
+        return JSONResponse(status_code=422, content=body("INVALID", f"{problems[0]['field']}: {problems[0]['message']}", {"fields": problems}))
