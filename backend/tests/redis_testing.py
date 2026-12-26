@@ -16,5 +16,5 @@ def empty_redis_cache() -> RedisCacheRepository:
     try:
         cache.redis.flushdb()
     except (redis.ConnectionError, redis.TimeoutError):
-        pytest.skip("Redis is not running: start it with containers/scripts/start.sh")
+        pytest.skip("Redis is not running: start it with containers/scripts/setup.sh")
     return cache
