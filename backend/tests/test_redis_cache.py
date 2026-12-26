@@ -76,7 +76,7 @@ def test_a_repeated_booking_is_refused(cache, repos, world: Api):
 
 def test_an_unreachable_redis_raises_and_the_breaker_makes_it_a_miss():
     dead = RedisCacheRepository("redis://localhost:1/0")
-    with pytest.raises(redis.ConnectionError):
+    with pytest.raises((redis.ConnectionError, redis.TimeoutError)):  # Linux refuses the connection, Windows times out
         dead.get("k")
     breaker = CircuitBreakerCache(dead)
     assert breaker.get("k") is None and breaker.claim("k", 60) is True
