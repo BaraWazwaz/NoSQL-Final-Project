@@ -17,6 +17,8 @@ from app.models.enums import BookableType, BookingStatus, ListingType, MetricKin
 from app.repositories import mock as M
 from app.repositories.abstract import AnalyticsEvent
 
+from ..redis_testing import empty_redis_cache
+
 # Add the real implementations here, next to the mock ones.
 ACCOUNTS = [M.MockAccountRepository]
 SITES = [M.MockSiteRepository]
@@ -26,7 +28,7 @@ BOOKINGS = [M.MockBookingRepository]
 REVIEWS = [M.MockReviewRepository]
 ANALYTICS = [M.MockAnalyticsRepository]
 SEARCH = [M.MockSearchRepository]
-CACHE = [M.MockCacheRepository]
+CACHE = [M.MockCacheRepository, empty_redis_cache]
 
 NOW = datetime(2026, 6, 1, 9, tzinfo=timezone.utc)
 GEO = {"lat": 1, "lng": 1}
