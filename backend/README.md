@@ -1,7 +1,7 @@
 # Backend API (FastAPI)
 
 The API between the Next.js frontend and four databases: **Firestore** (everything else), **Redis** (cache), **InfluxDB** (analytics), **ChromaDB** (semantic search and review sentiment).
-It runs today on **in-memory mock repositories**, so nobody waits for anybody: Ameer and Khalid replace them one at a time.
+It runs on **in-memory mock repositories** until the real ones are plugged in, so nobody waits for anybody: Ameer and Khalid replace them one at a time. [Firestore](#firestore) and [ChromaDB](#chromadb) are ready.
 
 ## Quick start
 
@@ -30,6 +30,9 @@ app/
 ├── repositories/
 │   ├── abstract.py        # THE CONTRACT: one abstract repository per collection, plus cache, analytics, search
 │   ├── mock.py            # in-memory implementations: used by tests and, for now, by the app
+│   ├── firestore.py       # the Firestore adapter: accounts, sites, guesthouses, tours, bookings, reviews
+│   ├── chroma.py          # the ChromaDB adapter: semantic search, recommendations
+│   ├── sentiment.py       # review sentiment: a small pretrained model, used by chroma.py
 │   ├── factory.py         # default_repositories(): which implementations the app runs on
 │   └── circuit_breaker.py # circuit breaker around the cache
 ├── models/            # entities, enums
@@ -56,14 +59,34 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 
 | Owner | Repositories | Notes |
 |---|---|---|
-| Khalid | accounts, sites, guesthouses, tours (Firestore) | `take_dates`, `release_dates`, `add_participant` and `remove_participant` are atomic checks (transactions). `add_reference` appends to `referenced_at`. Accounts are stored with their `role`; `account_adapter` rebuilds the right class |
-| Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is a transaction |
+| Khalid | accounts, sites, guesthouses, tours (Firestore) | `take_dates`, `release_dates`, `add_participant` and `remove_participant` are atomic checks. `add_reference` appends to `referenced_at`. Accounts are stored with their `role`; `account_adapter` rebuilds the right class |
+| Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is atomic |
 | Khalid | photos (Firestore object storage) | `save(filename, bytes)` returns a `PhotoMeta` with a public url |
 | Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from a pretrained model |
 | Ameer | cache (Redis) | `get`, `set` with TTL, `delete` (one key), `claim` (SET NX EX). Already written: `redis_cache.py` |
 | Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times. Already written: `influx_analytics.py` (plain HTTP, no client package) |
 
 When a database is unreachable raise `RepositoryUnavailable("<name>")`: the API answers `503`. The cache is the exception: it sits behind `CircuitBreakerCache`. After 3 failures in a row the circuit opens and no cache request is sent for `CACHE_RETRY_SECONDS` (10); then one request probes it. Just let the exception out of your cache class. While the cache is down the idempotency check is skipped.
+
+### Firestore
+
+Set `FIRESTORE_PROJECT_ID` in `.env` and save the service account key as `backend/firebase-service-account.json` (git-ignored). Leave the id empty to stay on the mocks. A new database has no staff: create the first admin by hand, a document in `accounts` with `id` (the same as the document id), `role: "ADMIN"`, `name: {en: "..."}` and `email`.
+
+The contract tests also run on Firestore when `FIRESTORE_EMULATOR_HOST` is set. Start the emulator with `npx firebase-tools emulators:start --only firestore --project demo-test` (Java 21+), then `FIRESTORE_EMULATOR_HOST=localhost:8080 ./scripts/test.sh tests/contract`.
+
+The atomic methods write only if the document has not changed since it was read, and try again if it has. Transactions were tried first: on the emulator, 20 visitors after 5 seats blocked each other and nobody got one.
+
+No composite indexes are needed: "contains" filters, and filters combined with a sort, read the matching documents and finish in Python. That is fine for hundreds of documents; for many thousands add indexes and let Firestore sort and page.
+
+### ChromaDB
+
+Start the containers and set `CHROMA_HOST=localhost` in `.env`; leave it empty to stay on the mock. The first start downloads two models: embeddings (about 240 MB, to `~/.cache/fastembed`) and sentiment (about 140 MB, to `~/.cache/huggingface`).
+
+Each site and guesthouse is one vector made from its Arabic and English name, description, city and services. A search ranks places by meaning, plus a bonus (`WORD_BONUS`) for words of the question that the place really contains, so names and cities are found too. A recommendation is a semantic search for the visitor's interests ("hiking, nature"), so it works in both languages and follows profile edits at once. Places less similar than `MIN_SIMILARITY` (0.2) are left out. Places are indexed when they are saved: `./scripts/seed.sh` indexes everything again, for places stored while the mock was in use or after `index_text` changed.
+
+Review sentiment comes from `multilingual-sentiment-analysis`, a small DistilBERT. On 50 reviews written for this project it got 42 labels right; it misses some dialect ("ما عجبني المكان" counts as positive).
+
+To run the search contract test on a real server: `CHROMA_TEST_PORT=8001 ./scripts/test.sh tests/contract`.
 
 ## For Yaman: the API
 
@@ -78,6 +101,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 
 | Screen | Call |
 |---|---|
+| For you | `GET /sites/recommended`, `GET /guesthouses/recommended`: best match with the signed-in visitor's `interests` first (`PATCH /accounts/{id}` changes them). Empty when the profile has no interests or nothing fits; `403` for other roles |
 | Sites | `GET /sites?city=&sort=name&lang=ar`, `/sites/search?q=`, `/sites/{id}`, `/sites/{id}/page` (site, guides, current tours, reviews, rating) |
 | Guesthouses | `GET /guesthouses` (same filters), `/search?q=`, `/{id}`: rooms with free nights, contacts, nearby, rating. There are no room routes for visitors: rooms are read inside the guesthouse |
 | Guides, tours | `GET /guides?name=&site_id=`, `GET /tours?name=&site_id=&guide_id=&status=&newest_first=`, `GET /tours/{id}` |
@@ -103,7 +127,7 @@ Booking states: team's *Confirmed* is `PENDING_PAYMENT`, *Completed* is `PAID`, 
 ## Shortcuts to know
 
 * Sentiment: the search repository scores a review from -1 to +1; analysts and admins get the number, everybody else only the label (`POSITIVE` above 0.2, `NEGATIVE` below -0.2, else `NEUTRAL`).
-* The mock search is word overlap and the mock sentiment is a small word list: stand-ins for Chroma.
+* Without `CHROMA_HOST` the search is word overlap and the sentiment a small word list: stand-ins for Chroma.
 * Editing a source document rewrites its copies by reading and saving whole holders, so an edit racing with a booking on the same tour can lose that seat; the real repositories should update the copy fields only.
 * No background timer: an unpaid booking stops holding its seats after 20 minutes by itself, and its status is switched to `EXPIRED` the next time bookings are read or created.
 * Analytics events are written after the booking or review is saved; if InfluxDB is down the call answers 503 although the booking exists.

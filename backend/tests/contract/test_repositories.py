@@ -5,7 +5,10 @@ and run `pytest tests/contract`. The mock one is the reference behaviour. Each f
 """
 from __future__ import annotations
 
+import os
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 import pytest
 
@@ -21,15 +24,35 @@ from ..influx_testing import empty_influx_analytics
 from ..redis_testing import empty_redis_cache
 
 # Add the real implementations here, next to the mock ones.
-ACCOUNTS = [M.MockAccountRepository]
-SITES = [M.MockSiteRepository]
-GUESTHOUSES = [M.MockGuestHouseRepository]
-TOURS = [M.MockTourRepository]
-BOOKINGS = [M.MockBookingRepository]
-REVIEWS = [M.MockReviewRepository]
-ANALYTICS = [M.MockAnalyticsRepository, empty_influx_analytics]
-SEARCH = [M.MockSearchRepository]
-CACHE = [M.MockCacheRepository, empty_redis_cache]
+ACCOUNTS: list[Callable] = [M.MockAccountRepository]
+SITES: list[Callable] = [M.MockSiteRepository]
+GUESTHOUSES: list[Callable] = [M.MockGuestHouseRepository]
+TOURS: list[Callable] = [M.MockTourRepository]
+BOOKINGS: list[Callable] = [M.MockBookingRepository]
+REVIEWS: list[Callable] = [M.MockReviewRepository]
+ANALYTICS: list[Callable] = [M.MockAnalyticsRepository, empty_influx_analytics]
+SEARCH: list[Callable] = [M.MockSearchRepository]
+CACHE: list[Callable] = [M.MockCacheRepository, empty_redis_cache]
+
+if os.getenv("FIRESTORE_EMULATOR_HOST"):  # only ever the emulator, never the real project
+    from google.cloud.firestore import Client
+
+    from app.repositories import firestore as F
+
+    def empty(repository):
+        return lambda: repository(Client(project=f"test-{uuid4().hex[:12]}"))  # the emulator gives every project id its own empty database
+
+    ACCOUNTS.append(empty(F.FirestoreAccountRepository))
+    SITES.append(empty(F.FirestoreSiteRepository))
+    GUESTHOUSES.append(empty(F.FirestoreGuestHouseRepository))
+    TOURS.append(empty(F.FirestoreTourRepository))
+    BOOKINGS.append(empty(F.FirestoreBookingRepository))
+    REVIEWS.append(empty(F.FirestoreReviewRepository))
+
+if os.getenv("CHROMA_TEST_PORT"):  # a running Chroma server; the tests use collections of their own
+    from app.repositories.chroma import ChromaSearchRepository
+
+    SEARCH.append(lambda: ChromaSearchRepository("localhost", int(os.environ["CHROMA_TEST_PORT"]), prefix=f"test-{uuid4().hex[:12]}-"))
 
 NOW = datetime(2026, 6, 1, 9, tzinfo=timezone.utc)
 GEO = {"lat": 1, "lng": 1}
@@ -266,6 +289,11 @@ def test_search_by_kind_and_sentiment(search):
     assert search.search(SearchKind.SITE, "fortress", 10, 0) == ["s1"]
     assert search.search(SearchKind.GUESTHOUSE, "fortress", 10, 0) == ["g1"]
     assert search.search(SearchKind.SITE, "قلعة", 10, 0) == ["s1"]
+    search.index(SearchKind.SITE, "s3", {"en": "Fortress museum"})
+    both = search.search(SearchKind.SITE, "fortress", 10, 0)
+    assert sorted(both) == ["s1", "s3"]
+    assert [search.search(SearchKind.SITE, "fortress", 1, n) for n in range(3)] == [[both[0]], [both[1]], []]  # pages follow the same order
+    search.delete(SearchKind.SITE, "s3")
     search.delete(SearchKind.SITE, "s1")
     assert search.search(SearchKind.SITE, "fortress", 10, 0) == []
     assert search.sentiment("Wonderful, beautiful, I loved it") > 0.2

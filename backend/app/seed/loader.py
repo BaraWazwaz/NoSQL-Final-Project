@@ -27,10 +27,20 @@ def photo(kind: str, id: str) -> PhotoMeta:
     return PhotoMeta(url=f"https://images.example/{kind}/{id}.jpg", width=1600, height=900)
 
 
+def index_places(c: Container) -> None:
+    """Puts every stored place in the search index (again)."""
+    r = c.ctx.r
+    for s in r.sites.list(None, None, 1000, 0):
+        r.search.index(SearchKind.SITE, s.id, index_text(s))
+    for g in r.guesthouses.list(None, None, 1000, 0):
+        r.search.index(SearchKind.GUESTHOUSE, g.id, index_text(g))
+
+
 def seed(c: Container, rng_seed: int = 7) -> dict[str, int]:
-    """Writes the shared sample dataset (app/seed/data.py) through the repositories; skipped when it is already there."""
+    """Writes the shared sample dataset (app/seed/data.py) through the repositories; when it is already there, only the search index is renewed."""
     r = c.ctx.r
     if r.sites.get("site-old-city-jerusalem"):
+        index_places(c)
         return {"skipped": 1}
     rng = random.Random(rng_seed)
     now = c.ctx.now()
@@ -142,10 +152,7 @@ def seed(c: Container, rng_seed: int = 7) -> dict[str, int]:
     c.analytics.record(events)
 
     # last: search index and the `referenced_at` lists, now that every document is saved
-    for s in r.sites.list(None, None, 1000, 0):
-        r.search.index(SearchKind.SITE, s.id, index_text(s))
-    for g in r.guesthouses.list(None, None, 1000, 0):
-        r.search.index(SearchKind.GUESTHOUSE, g.id, index_text(g))
+    index_places(c)
     for collection, docs in (("sites", r.sites.list(None, None, 1000, 0)), ("guesthouses", r.guesthouses.list(None, None, 1000, 0)), ("accounts", list(guides.values())),
                              ("tours", tours), ("bookings", bookings), ("reviews", reviews)):
         for doc in docs:

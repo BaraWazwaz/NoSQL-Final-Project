@@ -44,7 +44,7 @@ services:
     environment:
       IS_PERSISTENT: "TRUE"
     volumes:
-      - chroma_data:/chroma/chroma
+      - chroma_data:/data
 
 volumes:
   redis_data:

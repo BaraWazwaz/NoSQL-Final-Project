@@ -53,7 +53,7 @@ class BookingStatus(StrEnum):
 
 
 class Sentiment(StrEnum):
-    """Deduced from the text of a review by embeddings; never chosen by the reviewer."""
+    """Deduced from the text of a review by a pretrained model; never chosen by the reviewer."""
     POSITIVE = "POSITIVE"
     NEUTRAL = "NEUTRAL"
     NEGATIVE = "NEGATIVE"

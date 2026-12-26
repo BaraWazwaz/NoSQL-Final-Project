@@ -29,6 +29,11 @@ def search_sites(q: Search, c: C, _: Actor, page: Paging):
     return c.sites.search(q, page.limit, page.offset)
 
 
+@router.get("/sites/recommended", response_model=Page[Site], summary="For the signed-in visitor: sites that match their interests, best first")
+def recommended_sites(c: C, actor: Actor, page: Paging):
+    return c.sites.recommended(actor, page.limit, page.offset)
+
+
 @router.get("/sites/{id}", response_model=Site)
 def get_site(id: str, c: C, _: Actor):
     return c.sites.get(id)
@@ -65,6 +70,11 @@ def list_guesthouses(c: C, _: Actor, page: Paging, city: City = None, sort: Sort
 @router.get("/guesthouses/search", response_model=Page[GuestHouse], summary="Semantic search")
 def search_guesthouses(q: Search, c: C, _: Actor, page: Paging):
     return c.guesthouses.search(q, page.limit, page.offset)
+
+
+@router.get("/guesthouses/recommended", response_model=Page[GuestHouse], summary="For the signed-in visitor: guesthouses that match their interests, best first")
+def recommended_guesthouses(c: C, actor: Actor, page: Paging):
+    return c.guesthouses.recommended(actor, page.limit, page.offset)
 
 
 @router.get("/guesthouses/{id}", response_model=GuestHouseView, summary="Detail with rooms, contacts and rating; counts as a view")
