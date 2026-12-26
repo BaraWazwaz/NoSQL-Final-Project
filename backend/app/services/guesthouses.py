@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from ..errors import Conflict, Invalid, NotFound
 from ..models.common import Lang, Page
-from ..models.entities import Contact, GuestHouse, GuestHouseView, RatingSummary, Room
+from ..models.entities import Account, Contact, GuestHouse, GuestHouseView, RatingSummary, Room
 from ..models.enums import ReviewTarget, SearchKind
 from ..models.inputs import GuestHouseIn, RoomIn
 from .base import Ctx, new_id, night_range, nights, page_of
 from .bookings import BookingService
 from .references import References
-from .sites import index_text, nearby_of
+from .sites import index_text, interests_of, nearby_of
 
 
 class GuestHouseService:
@@ -64,6 +64,11 @@ class GuestHouseService:
     def search(self, q: str, limit: int, offset: int) -> Page[GuestHouse]:
         ids = self.r.search.search(SearchKind.GUESTHOUSE, q, limit + 1, offset)
         return Page(items=self.r.guesthouses.get_many(ids[:limit]), limit=limit, offset=offset, next_offset=offset + limit if len(ids) > limit else None)
+
+    def recommended(self, actor: Account, limit: int, offset: int) -> Page[GuestHouse]:
+        """Same as the recommended sites."""
+        interests = interests_of(actor)
+        return self.search(interests, limit, offset) if interests else Page(items=[], limit=limit, offset=offset, next_offset=None)
 
     # ---- rooms and contacts (admin)
     def held_nights(self, id: str, room_id: str) -> set:

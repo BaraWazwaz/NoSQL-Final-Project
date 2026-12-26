@@ -30,6 +30,19 @@ def test_semantic_search_stands_in_for_the_vector_database(world: Api):
     assert ids(w.client.get("/sites/search?q=olive", headers=H)) == []  # a guesthouse is not a site
 
 
+def test_recommendations_follow_the_visitors_interests(world: Api):
+    w = world
+    me = w.visitors[0]
+    for kind in ("sites", "guesthouses"):
+        assert ids(w.client.get(f"/{kind}/recommended", headers=w.h(me))) == []  # no interests yet
+        assert w.client.get(f"/{kind}/recommended", headers=w.h(w.guide)).status_code == 403  # only visitors have interests
+    w.client.patch(f"/accounts/{me}", data={"interests": ["fortress", "olive"]}, headers=w.h(me))
+    assert ids(w.client.get("/sites/recommended", headers=w.h(me))) == [w.site2]
+    assert ids(w.client.get("/guesthouses/recommended", headers=w.h(me))) == [w.house]
+    w.client.patch(f"/accounts/{me}", data={"interests": ["church"]}, headers=w.h(me))  # new interests count at once
+    assert ids(w.client.get("/sites/recommended", headers=w.h(me))) == [w.site]
+
+
 def test_site_page_has_everything_and_is_cached(world: Api):
     w = world
     w.client.patch(f"/accounts/{w.guide}", data={"expertise_site_ids": [w.site]}, headers=w.h(w.guide))

@@ -1,7 +1,7 @@
 # Backend API (FastAPI)
 
 The API between the Next.js frontend and four databases: **Firestore** (everything else), **Redis** (cache), **InfluxDB** (analytics), **ChromaDB** (semantic search and review sentiment).
-It runs on **in-memory mock repositories** until the real ones are plugged in, so nobody waits for anybody: Ameer and Khalid replace them one at a time. Firestore is ready: see [Firestore](#firestore).
+It runs on **in-memory mock repositories** until the real ones are plugged in, so nobody waits for anybody: Ameer and Khalid replace them one at a time. [Firestore](#firestore) and [ChromaDB](#chromadb) are ready.
 
 ## Quick start
 
@@ -29,6 +29,7 @@ app/
 │   ├── abstract.py        # THE CONTRACT: one abstract repository per collection, plus cache, analytics, search
 │   ├── mock.py            # in-memory implementations: used by tests and, for now, by the app
 │   ├── firestore.py       # the Firestore adapter: accounts, sites, guesthouses, tours, bookings, reviews
+│   ├── chroma.py          # the ChromaDB adapter: semantic search, recommendations, review sentiment
 │   ├── factory.py         # default_repositories(): which implementations the app runs on
 │   └── circuit_breaker.py # circuit breaker around the cache
 ├── models/            # entities, enums
@@ -74,6 +75,14 @@ The atomic methods write only if the document has not changed since it was read,
 
 No composite indexes are needed: "contains" filters, and filters combined with a sort, read the matching documents and finish in Python. That is fine for hundreds of documents; for many thousands add indexes and let Firestore sort and page.
 
+### ChromaDB
+
+Start the containers and set `CHROMA_HOST=localhost` in `.env`; leave it empty to stay on the mock. The first start downloads the embedding model (about 240 MB) to `~/.cache/fastembed`.
+
+Each site and guesthouse is one vector made from its Arabic and English name and description. A recommendation is a semantic search for the visitor's interests ("hiking, nature"), so it works in both languages and follows profile edits at once. Places less similar than `MIN_SIMILARITY` (0.2) are left out. Places are indexed when they are saved: those stored while the mock was in use are not in Chroma until they are saved again.
+
+To run the search contract test on a real server: `CHROMA_TEST_PORT=8001 ./scripts/test.sh tests/contract`.
+
 ## For Yaman: the API
 
 Login is yours. Send the signed-in account's id as `X-Account-Id` on every request (only `POST /accounts/visitors` works without it). Roles: `VISITOR`, `GUIDE`, `DESK`, `ANALYST`, `ADMIN` (ADMIN has every DESK and ANALYST power).
@@ -87,6 +96,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 
 | Screen | Call |
 |---|---|
+| For you | `GET /sites/recommended`, `GET /guesthouses/recommended`: best match with the signed-in visitor's `interests` first (`PATCH /accounts/{id}` changes them). Empty when the profile has no interests or nothing fits; `403` for other roles |
 | Sites | `GET /sites?city=&sort=name&lang=ar`, `/sites/search?q=`, `/sites/{id}`, `/sites/{id}/page` (site, guides, current tours, reviews, rating) |
 | Guesthouses | `GET /guesthouses` (same filters), `/search?q=`, `/{id}`: rooms with free nights, contacts, nearby, rating. There are no room routes for visitors: rooms are read inside the guesthouse |
 | Guides, tours | `GET /guides?name=&site_id=`, `GET /tours?name=&site_id=&guide_id=&status=&newest_first=`, `GET /tours/{id}` |
@@ -112,7 +122,7 @@ Booking states: team's *Confirmed* is `PENDING_PAYMENT`, *Completed* is `PAID`, 
 ## Shortcuts to know
 
 * Sentiment: the search repository scores a review from -1 to +1; analysts and admins get the number, everybody else only the label (`POSITIVE` above 0.2, `NEGATIVE` below -0.2, else `NEUTRAL`).
-* The mock search is word overlap and the mock sentiment is a small word list: stand-ins for Chroma.
+* Without `CHROMA_HOST` the search is word overlap and the sentiment a small word list: stand-ins for Chroma.
 * Editing a source document rewrites its copies by reading and saving whole holders, so an edit racing with a booking on the same tour can lose that seat; the real repositories should update the copy fields only.
 * No background timer: an unpaid booking stops holding its seats after 20 minutes by itself, and its status is switched to `EXPIRED` the next time bookings are read or created.
 * Analytics events are written after the booking or review is saved; if InfluxDB is down the call answers 503 although the booking exists.

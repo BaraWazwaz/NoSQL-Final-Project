@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..errors import Conflict, Invalid, NotFound
+from ..errors import Conflict, Forbidden, Invalid, NotFound
 from ..models.common import Lang, Page
-from ..models.entities import GuestHouse, NearbyRef, Site
+from ..models.entities import Account, GuestHouse, NearbyRef, Site, Visitor
 from ..models.enums import ReviewTarget, SearchKind, TourStatus
 from ..models.inputs import PlaceIn
 from .base import CATALOG_PREFIX, Ctx, new_id, page_of
@@ -28,6 +28,13 @@ def nearby_of(r, data: PlaceIn, own_id: str) -> tuple[list[NearbyRef], list[Near
 def index_text(place: Site | GuestHouse) -> dict[str, str]:
     text = {lang: " ".join(filter(None, [getattr(place.name, lang), getattr(place.description, lang)])) for lang in ("ar", "en")}
     return {k: v for k, v in text.items() if v}
+
+
+def interests_of(actor: Account) -> str:
+    """A visitor's interests as one question for the semantic search."""
+    if not isinstance(actor, Visitor):
+        raise Forbidden("Only visitors have interests to recommend by")
+    return ", ".join(actor.interests)
 
 
 class SiteService:
@@ -78,6 +85,11 @@ class SiteService:
     def search(self, q: str, limit: int, offset: int) -> Page[Site]:
         ids = self.r.search.search(SearchKind.SITE, q, limit + 1, offset)
         return Page(items=self.r.sites.get_many(ids[:limit]), limit=limit, offset=offset, next_offset=offset + limit if len(ids) > limit else None)
+
+    def recommended(self, actor: Account, limit: int, offset: int) -> Page[Site]:
+        """The sites closest to the visitor's interests, best first; nothing while the profile has no interests."""
+        interests = interests_of(actor)
+        return self.search(interests, limit, offset) if interests else Page(items=[], limit=limit, offset=offset, next_offset=None)
 
     def page(self, id: str) -> dict[str, Any]:
         """Everything the site screen shows. Cached; the caller counts the view."""

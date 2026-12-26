@@ -45,6 +45,11 @@ if os.getenv("FIRESTORE_EMULATOR_HOST"):  # only ever the emulator, never the re
     BOOKINGS.append(empty(F.FirestoreBookingRepository))
     REVIEWS.append(empty(F.FirestoreReviewRepository))
 
+if port := os.getenv("CHROMA_TEST_PORT"):  # a running Chroma server; the tests use collections of their own
+    from app.repositories.chroma import ChromaSearchRepository
+
+    SEARCH.append(lambda: ChromaSearchRepository("localhost", int(port), prefix=f"test-{uuid4().hex[:12]}-"))
+
 NOW = datetime(2026, 6, 1, 9, tzinfo=timezone.utc)
 GEO = {"lat": 1, "lng": 1}
 

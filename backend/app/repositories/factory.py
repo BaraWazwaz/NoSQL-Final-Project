@@ -12,7 +12,8 @@ from .mock import mock_repositories
 
 
 def default_repositories(settings: Settings) -> Repositories:
-    """Firestore holds the documents when FIRESTORE_PROJECT_ID is set; everything else is the in-memory mock. When a teammate
+    """Firestore holds the documents when FIRESTORE_PROJECT_ID is set, and ChromaDB answers searches when CHROMA_HOST is set;
+    everything else is the in-memory mock. When a teammate
     delivers, replace the field, e.g. `repos.cache = RedisCacheRepository(...)`. The cache is always wrapped in the circuit breaker."""
     repos = mock_repositories()
     if project := os.getenv("FIRESTORE_PROJECT_ID"):
@@ -20,5 +21,9 @@ def default_repositories(settings: Settings) -> Repositories:
         repos = replace(repos, **firestore_repositories(project))
     else:
         add_default_accounts(repos)  # mock only
+    if host := os.getenv("CHROMA_HOST"):
+        from .chroma import ChromaSearchRepository, model
+        model()  # load it now (the first time: download it), not during somebody's request
+        repos.search = ChromaSearchRepository(host, int(os.getenv("CHROMA_PORT", "8001")))
     repos.cache = CircuitBreakerCache(repos.cache, settings.cache_retry_seconds)
     return repos
