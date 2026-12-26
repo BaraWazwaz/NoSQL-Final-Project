@@ -1,24 +1,25 @@
-"""Chooses the repositories the app runs on. THE place to plug in the real databases."""
+"""Chooses which repository implementations the app runs on. This is the place to plug in a real database."""
 from __future__ import annotations
 
 import os
 
 from ..config import Settings
+from ..seed.mock_accounts import add_default_accounts
 from .abstract import Repositories
 from .circuit_breaker import CircuitBreakerCache
-from ..seed.mock_accounts import add_default_accounts
+from .influx_analytics import InfluxAnalyticsRepository
 from .mock import mock_repositories
 from .redis_cache import RedisCacheRepository
 
 
 def default_repositories(settings: Settings) -> Repositories:
-    """The cache is Redis (REDIS_URL) and analytics are InfluxDB when INFLUXDB_URL is set; the rest is still the in-memory mock. When a teammate delivers, replace the field, e.g.
-    `repos.accounts = FirestoreAccountRepository(...)`.
-    The cache is always wrapped in the circuit breaker."""
+    """Everything is the in-memory mock, except the cache when REDIS_URL is set and analytics when INFLUXDB_URL is set.
+    When a teammate delivers another database, replace its field here, e.g. `repos.accounts = FirestoreAccountRepository()`."""
     repos = mock_repositories()
     add_default_accounts(repos)  # mock only
-    if os.getenv("INFLUXDB_URL"):
-        from .influx_analytics import InfluxAnalyticsRepository
+    if os.environ.get("REDIS_URL"):
+        repos.cache = RedisCacheRepository()
+    if os.environ.get("INFLUXDB_URL"):
         repos.analytics = InfluxAnalyticsRepository()
-    repos.cache = CircuitBreakerCache(RedisCacheRepository(), settings.cache_retry_seconds)
+    repos.cache = CircuitBreakerCache(repos.cache, settings.cache_retry_seconds)  # whatever the cache is, a failure must not break requests
     return repos
