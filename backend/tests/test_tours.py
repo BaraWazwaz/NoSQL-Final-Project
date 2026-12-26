@@ -95,3 +95,23 @@ def test_profiles_by_account_type(world: Api):
     assert w.client.patch(f"/accounts/{w.visitors[0]}", data={"expertise_site_ids": [w.site]}, headers=w.h(w.visitors[0])).status_code == 422
     assert w.client.patch(f"/accounts/{w.visitors[0]}", data={"interests": ["food"], "bio_en": "Hi"}, headers=w.h(w.visitors[0])).json()["interests"] == ["food"]
     assert w.client.patch(f"/accounts/{w.desk}", data={"bio_en": "Hi"}, headers=w.h(w.desk)).status_code == 422
+
+
+def test_tour_listing_is_cached_and_follows_every_seat(world: Api, monkeypatch):
+    w, reads = world, []
+    t = w.make_tour(capacity=3)
+    real = w.c.ctx.r.tours.list
+    monkeypatch.setattr(w.c.ctx.r.tours, "list", lambda *a: reads.append(a) or real(*a))
+
+    def seats(who: str = w.visitors[5], **params):
+        items = w.client.get("/tours", params=params, headers=w.h(who)).json()["items"]
+        return [(i["id"], i["seats_left"], len(i["participants"])) for i in items]
+
+    assert seats() == seats() == [(t, 3, 0)] and len(reads) == 1  # the second answer came from the cache
+    assert seats(name="nothing like this") == [] and len(reads) == 2  # other filters, another entry
+    assert seats(name="nothing like this") == [] and len(reads) == 2  # an empty list is cached too
+    booking = w.book(w.visitors[0], t).json()["id"]
+    assert seats() == [(t, 2, 0)]  # a new booking empties the cached lists
+    assert seats(w.guide) == [(t, 2, 1)]  # same entry, but the guide may see who holds the seat
+    w.client.post(f"/bookings/{booking}/cancel", headers=w.h(w.visitors[0]))
+    assert seats() == [(t, 3, 0)]

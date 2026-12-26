@@ -137,7 +137,9 @@ def seed(c: Container, rng_seed: int = 7) -> dict[str, int]:
         for _ in range(popularity * 6):
             events.append(AnalyticsEvent(listing_type=ltype, listing_id=lid, kind=MetricKind.VIEW,
                                          timestamp=now - timedelta(days=rng.randint(0, 360), hours=rng.randint(0, 23)), value=rng.randint(1, popularity)))
-    r.analytics.record(events)
+    if any(r.analytics.distribution(MetricKind.VIEW, "month", None, None, None).values()):
+        events = []  # InfluxDB kept them from an earlier start while the mock documents were forgotten: do not count everything twice
+    c.analytics.record(events)
 
     # last: search index and the `referenced_at` lists, now that every document is saved
     for s in r.sites.list(None, None, 1000, 0):

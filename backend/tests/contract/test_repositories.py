@@ -17,6 +17,7 @@ from app.models.enums import BookableType, BookingStatus, ListingType, MetricKin
 from app.repositories import mock as M
 from app.repositories.abstract import AnalyticsEvent
 
+from ..influx_testing import empty_influx_analytics
 from ..redis_testing import empty_redis_cache
 
 # Add the real implementations here, next to the mock ones.
@@ -26,7 +27,7 @@ GUESTHOUSES = [M.MockGuestHouseRepository]
 TOURS = [M.MockTourRepository]
 BOOKINGS = [M.MockBookingRepository]
 REVIEWS = [M.MockReviewRepository]
-ANALYTICS = [M.MockAnalyticsRepository]
+ANALYTICS = [M.MockAnalyticsRepository, empty_influx_analytics]
 SEARCH = [M.MockSearchRepository]
 CACHE = [M.MockCacheRepository, empty_redis_cache]
 

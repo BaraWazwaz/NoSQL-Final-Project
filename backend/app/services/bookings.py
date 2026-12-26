@@ -81,6 +81,9 @@ class BookingService:
         except Exception:
             undo()
             raise
+        finally:
+            if data.listing_type == BookableType.TOUR:
+                self.ctx.invalidate_tours()  # seats_left changed
         self.analytics.record(self.analytics.booking_events(booking, +1, now))
         return booking
 
@@ -152,6 +155,7 @@ class BookingService:
         """Give the seat or the nights back."""
         if b.listing.type == BookableType.TOUR:
             self.r.tours.remove_participant(b.listing.id, b.visitor.id)
+            self.ctx.invalidate_tours()
         elif b.listing.room_id:
             self.r.guesthouses.release_dates(b.listing.id, b.listing.room_id, nights(b.window_start, b.window_end))
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Collection
 
 from ..errors import Conflict, Forbidden, Invalid
@@ -7,10 +8,12 @@ from ..models.common import Page
 from ..models.entities import Account, Guide, Tour, TourView
 from ..models.enums import TourStatus
 from ..models.inputs import TourIn
-from .base import Ctx, has_role, load_tour, new_id, page_of
+from .base import TOURS_PREFIX, Ctx, has_role, load_tour, new_id, page_of
 from .bookings import BookingService
 from .references import References, guide_ref, site_ref
 from ..models.enums import Role
+
+TOUR_LIST_TTL = 120
 
 
 class TourService:
@@ -97,5 +100,11 @@ class TourService:
         return load_tour(self.r, id), count
 
     def list(self, site_id, guide_id, statuses, name, newest_first, limit, offset) -> Page[Tour]:
-        self.bookings.expire_due()
-        return page_of(lambda n, o: self.r.tours.list(site_id, guide_id, statuses, name, newest_first, n, o), limit, offset)
+        """Cached, one entry per combination of filters and page. The entry holds the participants: the API hides them per reader.
+        A hit reads no other database, so an unpaid seat that just expired can look taken for up to TOUR_LIST_TTL seconds."""
+        def load() -> dict:
+            self.bookings.expire_due()
+            return page_of(lambda n, o: self.r.tours.list(site_id, guide_id, statuses, name, newest_first, n, o), limit, offset).model_dump(mode="json")
+        filters = [site_id, guide_id, sorted(statuses) if statuses else None, name and name.lower(), newest_first, limit, offset]
+        page, _ = self.ctx.cached(TOURS_PREFIX + json.dumps(filters, ensure_ascii=False), load, TOUR_LIST_TTL)
+        return Page[Tour].model_validate(page)

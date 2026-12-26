@@ -14,6 +14,7 @@ from ..models.enums import Role
 from ..repositories.abstract import Repositories
 
 CATALOG_PREFIX = "catalog:"  # every cached catalogue entry starts with this and is dropped on any catalogue or review write
+TOURS_PREFIX = CATALOG_PREFIX + "tours:"  # tour listings are also dropped when a seat is taken or given back
 
 
 @dataclass
@@ -35,6 +36,9 @@ class Ctx:
 
     def invalidate(self) -> None:
         self.r.cache.delete_prefix(CATALOG_PREFIX)
+
+    def invalidate_tours(self) -> None:
+        self.r.cache.delete_prefix(TOURS_PREFIX)
 
 
 def new_id(prefix: str) -> str:
