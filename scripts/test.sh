@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Start the containers, then run the backend tests, which also use Redis and InfluxDB. Arguments go to pytest.
+# Run the backend tests, including those that talk to the databases in the containers (start.sh or dev.sh first, or they are skipped).
 cd "$(dirname "$0")/.." || exit 1
-./containers/scripts/setup.sh || exit 1
-(cd backend && ./scripts/test.sh "$@")
+./backend/scripts/test.sh "$@"

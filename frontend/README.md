@@ -53,7 +53,9 @@ All scripts inside `frontend/scripts/` are designed to be executed directly from
 | Script | Command | Description |
 | :--- | :--- | :--- |
 | **Setup** | `./scripts/setup.sh` | Installs Node dependencies (`npm install --legacy-peer-deps`). |
-| **Start (Dev)** | `./scripts/start.sh` | Launches the Next.js development server (`npm run dev`). |
-| **Build** | `./scripts/build.sh` | Compiles the production build (`npm run build`). |
+| **Build** | `./scripts/build.sh` | Builds the production version into `.next`. Does nothing when it is built already. |
+| **Start** | `./scripts/start.sh` | Runs the built version (`npm run start`). Refuses to run when it is not built. |
+| **Dev** | `./scripts/dev.sh` | Runs the development server, which updates when a file changes (`npm run dev`). |
+| **Reset** | `./scripts/reset.sh` | Deletes `.next` and builds again. |
 
 * **Local App URL:** `http://localhost:3000`

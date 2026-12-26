@@ -10,15 +10,20 @@ University NoSQL project: visitors discover heritage sites, guides and guesthous
 
 Databases: **Firestore** (accounts, sites, guesthouses with rooms, tours, bookings, reviews), **Redis** (cache), **InfluxDB** (analytics), **ChromaDB** (semantic search and review sentiment).
 
-Run everything from the project root with the scripts in [`scripts/`](scripts):
+Run everything from the project root with the scripts in [`scripts/`](scripts). Every directory has its own `scripts/` with the same names for its part (`backend/scripts`, `frontend/scripts`, `containers/scripts`).
 
 | Script | What it does |
 |---|---|
-| `./scripts/build.sh` | creates the `.env` files, installs the backend and frontend packages, creates the containers that are missing |
-| `./scripts/start.sh` | starts the containers, the backend (http://127.0.0.1:8000/docs) and the frontend (http://localhost:3000) |
+| `./scripts/setup.sh` | installs the backend and frontend packages and the container images, and creates the `.env` files |
+| `./scripts/build.sh` | builds what is not built yet: the containers (empty) and the frontend. What exists is not touched |
+| `./scripts/start.sh` | runs what was built: the containers, the backend (http://127.0.0.1:8000/docs) and the frontend (http://localhost:3000) |
+| `./scripts/dev.sh` | the same in development mode: the backend restarts and the frontend updates when a file changes |
 | `./scripts/stop.sh` | stops the containers (their data stays) |
-| `./scripts/reset.sh` | deletes the containers and their data, creates them again and loads the sample data |
-| `./scripts/test.sh` | starts the containers and runs the backend tests |
+| `./scripts/reset.sh` | deletes the built containers with their data and the built frontend, and builds them again |
+| `./scripts/seed.sh` | loads the sample data into the databases the backend uses |
+| `./scripts/test.sh` | runs the backend tests (those that need the databases are skipped when the containers are not running) |
 | `./scripts/status.sh` | shows which containers, backend and frontend are up |
 
-Without Docker the backend still runs on in-memory mock repositories: `cd backend && ./scripts/setup.sh && ./scripts/start.sh`.
+First time: `setup.sh`, `build.sh`, `dev.sh`, then `seed.sh` in another terminal. `start.sh` and `dev.sh` print the output of the backend and the frontend as they are, each line starting with `[backend]` or `[frontend]`.
+
+Without Docker the backend still runs on in-memory mock repositories: `cd backend && ./scripts/setup.sh && ./scripts/dev.sh`.

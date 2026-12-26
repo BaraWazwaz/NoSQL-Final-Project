@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create the containers (and containers/.env from the example when it is missing), start them, and wait until they are healthy.
+# Prepare the containers: create containers/.env when it is missing and download the images. Starts nothing.
 cd "$(dirname "$0")/.." || exit 1
 [ -s .env ] || cp .env.example .env
-docker compose up -d --wait
+docker compose pull

@@ -11,6 +11,7 @@ Python 3.13+, Poetry 2+, a POSIX shell (Git Bash on Windows).
 cd backend
 ./scripts/setup.sh    # poetry install, copies .env.example to .env
 ./scripts/start.sh    # http://127.0.0.1:8000, interactive docs at /docs
+./scripts/dev.sh      # the same, restarting when a file changes
 ./scripts/test.sh     # all tests
 ./scripts/openapi.sh  # writes openapi.json for a typed frontend client
 ```

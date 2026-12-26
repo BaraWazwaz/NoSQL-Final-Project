@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Which containers run, and whether the backend and the frontend answer.
+# Which containers exist and run, and whether the backend and the frontend answer.
 cd "$(dirname "$0")/.." || exit 1
 ./containers/scripts/status.sh
 curl -s -o /dev/null -w "backend  %{http_code}\n" http://127.0.0.1:8000/docs || echo "backend  down"

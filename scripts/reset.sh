@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# Delete the containers and all their data (Redis, InfluxDB, ChromaDB), create them again and load the sample data. Firestore is not touched.
-# Asks first; ./scripts/reset.sh -y does not.
+# Delete everything that was built (the containers with all their data, and the built frontend) and build it again. Firestore is not touched.
+# Asks first; `-y` does not. The sample data is loaded again with seed.sh.
 cd "$(dirname "$0")/.." || exit 1
 if [ "$1" != "-y" ]; then
-  read -r -p "This wipes all Redis, InfluxDB and ChromaDB data. Continue? (y/N): " answer
+  read -r -p "This deletes all Redis, InfluxDB and ChromaDB data and the built frontend. Continue? (y/N): " answer
   [[ "$answer" =~ ^[Yy]$ ]] || exit 0
 fi
-./containers/scripts/reset.sh -y
-./containers/scripts/setup.sh || exit 1
-(cd backend && ./scripts/seed.sh)
+./containers/scripts/reset.sh -y && ./frontend/scripts/reset.sh
