@@ -134,7 +134,7 @@ def test_the_site_keeps_working_while_the_cache_is_down():
             headers={"X-Account-Id": _admin(repositories)},
         )
         assert s.status_code == 201
-        page = client.get(f"/sites/{s.json()['id']}/page", headers=H)
+        page = client.get(f"/sites/{s.json()['id']}/details", headers=H)
         assert (page.status_code, page.json()["cached"]) == (200, False)
 
 

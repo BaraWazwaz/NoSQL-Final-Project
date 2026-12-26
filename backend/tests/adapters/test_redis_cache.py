@@ -55,7 +55,7 @@ def test_delete_removes_one_key_only(cache):
 
 def test_the_site_page_comes_from_redis_until_an_edit(cache, repositories, world: Api):
     repositories.cache = CircuitBreakerCache(cache)
-    url, headers = f"/sites/{world.site}/page", world.h(world.visitors[0])
+    url, headers = f"/sites/{world.site}/details", world.h(world.visitors[0])
     first, second = (world.client.get(url, headers=headers).json() for _ in range(2))
     assert (first.pop("cached"), second.pop("cached")) == (False, True)
     assert first == second

@@ -7,11 +7,12 @@ from ..models.entities import Review
 from .dependencies import Actor, AppServicesDep
 from .forms import ReviewFormData, ReviewPatchFormData
 
-router = APIRouter(tags=["reviews"])
+router = APIRouter()
 
 
 @router.get(
     "/reviews",
+    tags=["Reviews"],
     response_model=list[Review],
     summary="Newest first; filter by target_id (a tour, site, guide or guesthouse)",
     description="`sentiment_score` is filled only for analysts and admins; everybody else gets null.",
@@ -21,18 +22,24 @@ def list_reviews(services: AppServicesDep, actor: Actor, target_id: str | None =
 
 
 @router.post(
-    "/reviews", response_model=Review, status_code=status.HTTP_201_CREATED, summary="Review something you attended"
+    "/reviews",
+    tags=["Reviews"],
+    response_model=Review,
+    status_code=status.HTTP_201_CREATED,
+    summary="Review something you attended",
 )
 def create_review(body: ReviewFormData, services: AppServicesDep, actor: Actor):
     return _hide(services.reviews.create(body.to_in(), actor), actor)
 
 
-@router.patch("/reviews/{id}", response_model=Review)
+@router.patch("/reviews/{id}", tags=["Reviews"], response_model=Review, summary="Edit your own review")
 def edit_review(id: str, body: ReviewPatchFormData, services: AppServicesDep, actor: Actor):
     return _hide(services.reviews.update(id, body.rating, body.text, actor), actor)
 
 
-@router.delete("/reviews/{id}", status_code=status.HTTP_204_NO_CONTENT, summary="The author, or the desk")
+@router.delete(
+    "/reviews/{id}", tags=["Reviews"], status_code=status.HTTP_204_NO_CONTENT, summary="The author, or the desk"
+)
 def delete_review(id: str, services: AppServicesDep, actor: Actor):
     services.reviews.delete(id, actor)
 

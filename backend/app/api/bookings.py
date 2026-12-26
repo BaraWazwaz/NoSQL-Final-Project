@@ -9,11 +9,12 @@ from ..models.enums import BookingStatus
 from .dependencies import Actor, AppServicesDep
 from .forms import BookingQuery
 
-router = APIRouter(tags=["bookings"])
+router = APIRouter()
 
 
 @router.post(
     "/bookings",
+    tags=["Bookings"],
     response_model=Booking,
     status_code=status.HTTP_201_CREATED,
     summary="Reserve a tour seat or a guesthouse room (all details in the query)",
@@ -31,6 +32,7 @@ def reserve(
 
 @router.get(
     "/bookings",
+    tags=["Bookings"],
     response_model=list[Booking],
     summary="Soonest first. Visitors: their own. Guides: one of their tours. Desk: all, or one of visitor_id, listing_id, status",
 )
@@ -44,18 +46,26 @@ def list_bookings(
     return services.bookings.list_bookings(actor, visitor_id, listing_id, status)
 
 
-@router.get("/bookings/{id}", response_model=Booking)
+@router.get(
+    "/bookings/{id}",
+    tags=["Bookings"],
+    summary="One booking (its visitor, the tour guide or the desk)",
+    response_model=Booking,
+)
 def get_booking(id: str, services: AppServicesDep, actor: Actor):
     return services.bookings.get(id, actor)
 
 
-@router.post("/bookings/{id}/pay", response_model=Booking, summary="Simulated payment: the Pay button")
+@router.post(
+    "/bookings/{id}/pay", tags=["Bookings"], response_model=Booking, summary="Simulated payment: the Pay button"
+)
 def pay(id: str, services: AppServicesDep, actor: Actor):
     return services.bookings.pay(id, actor)
 
 
 @router.post(
     "/bookings/{id}/cancel",
+    tags=["Bookings"],
     response_model=Booking,
     summary="Unbook; `refund_amount` follows the 48-hour rule (desk: always full)",
 )
@@ -65,6 +75,7 @@ def cancel(id: str, services: AppServicesDep, actor: Actor):
 
 @router.post(
     "/bookings/{id}/attend",
+    tags=["Bookings"],
     response_model=Booking,
     summary="Guide: visitor is present on the tour. Desk: guest arrived",
 )

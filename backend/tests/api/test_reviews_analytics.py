@@ -73,7 +73,7 @@ def test_analytics_dashboards(world: Api):
     A = w.h(w.analyst)
     t, b = attended_booking(w, w.visitors[0])
     w.client.get(f"/tours/{t}", headers=w.h(w.visitors[1]))
-    w.client.get(f"/sites/{w.site}/page", headers=w.h(w.visitors[1]))
+    w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[1]))
     w.client.get(f"/guesthouses/{w.house}", headers=w.h(w.visitors[1]))
     review(w, w.visitors[0], b, "SITE", w.site, 5, "Wonderful beautiful place")
     review(w, w.visitors[0], b, "GUIDE", w.guide, 2, "Terrible and boring")
@@ -91,16 +91,16 @@ def test_analytics_dashboards(world: Api):
         1,
         1,
     )  # a tour booking counts for its sites
-    assert q("top?listing_type=GUESTHOUSE").json()[0]["listing_id"] == w.house
-    assert q("top?listing_type=SITE&kind=REVIEW_POSITIVE").json()[0]["listing_id"] == w.site
+    assert q("top-listings?listing_type=GUESTHOUSE").json()[0]["listing_id"] == w.house
+    assert q("top-listings?listing_type=SITE&kind=REVIEW_POSITIVE").json()[0]["listing_id"] == w.site
     months = q("distribution?by=month&kind=BOOKING&listing_type=TOUR").json()
     assert sum(months.values()) == 1 and months[str(w.clock.now().month)] == 1
     assert sum(q("distribution?by=season&kind=BOOKING&listing_type=TOUR").json().values()) == 1
     assert sum(q("distribution?by=weekday&kind=BOOKING&listing_type=TOUR").json().values()) == 1
     assert q(f"timeseries?listing_type=TOUR&listing_id={t}&kind=BOOKING&bucket=month").json()[0]["value"] == 1
-    assert q("ratings?target_type=GUIDE").json() == [{"target_id": w.guide, "count": 1, "average": 2.0}]
+    assert q("top-rated?target_type=GUIDE").json() == [{"target_id": w.guide, "count": 1, "average": 2.0}]
     assert q(f"lead-times?listing_type=TOUR&listing_id={t}").json()["mean_hours"] == 240.0  # the tour is 10 days away
     w.client.post(f"/tours/{t}/cancel", headers=w.h(w.guide))  # cancelling undoes the booking count
     assert q("totals?listing_type=TOUR&listing_id=" + t).json()["BOOKING"] == 0
-    assert w.client.get("/analytics/top?listing_type=SITE", headers=w.h(w.desk)).status_code == 403
-    assert w.client.get("/analytics/top?listing_type=SITE", headers=w.h(w.admin)).status_code == 200
+    assert w.client.get("/analytics/top-listings?listing_type=SITE", headers=w.h(w.desk)).status_code == 403
+    assert w.client.get("/analytics/top-listings?listing_type=SITE", headers=w.h(w.admin)).status_code == 200

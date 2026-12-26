@@ -50,6 +50,19 @@ def create_app(container: AppServices | None = None, settings: Settings | None =
         title="Heritage Tourism Platform API",
         version="0.3.0",
         lifespan=lifespan,
+        openapi_tags=[
+            {"name": "Accounts", "description": "Visitor sign-up, the signed-in account, editing your own profile"},
+            {"name": "Sites", "description": "Browse, search and open heritage sites"},
+            {"name": "Guesthouses", "description": "Browse, search and open guesthouses"},
+            {"name": "Guides", "description": "Public guide profiles"},
+            {"name": "Tours", "description": "Browse tours; guides create and run them"},
+            {"name": "Bookings", "description": "Reserve, pay, cancel, and mark attendance"},
+            {"name": "Reviews", "description": "Read reviews; attended visitors write them"},
+            {"name": "Photos", "description": "Upload an image, then use its url in a form"},
+            {"name": "Analytics", "description": "Analyst and admin dashboards"},
+            {"name": "Admin: catalog", "description": "Create, edit and delete sites, guesthouses, rooms and contacts"},
+            {"name": "Admin: accounts", "description": "Create staff accounts and list accounts"},
+        ],
         swagger_ui_parameters={"persistAuthorization": True},  # the account id stays after a page refresh
         description="Login happens in the frontend: send the signed-in account's id in the `X-Account-Id` header on every call (in /docs: press Authorize once) "
         "(only visitor sign-up works without it). Bodies are form fields; booking details are query parameters. Texts are bilingual (`_ar`, `_en`).",

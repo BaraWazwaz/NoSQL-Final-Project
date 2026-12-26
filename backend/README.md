@@ -101,14 +101,14 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 
 * **Bodies are form fields** (not JSON), so /docs shows one box per field. Bilingual text is two fields (`name_ar`, `name_en`; one is enough), lists are repeated fields (`site_ids=a&site_ids=b`). Formats are checked: emails, phone numbers, URLs, coordinates, lengths. A bad field answers `422 INVALID` naming it.
 * **Text** is `{ "ar", "en" }`. **Money**: integer ILS. **Dates**: ISO 8601 UTC.
-* **Lists** are plain arrays with everything that matches: no pagination. Search returns the 20 best, `/analytics/top` takes `limit`.
+* **Lists** are plain arrays with everything that matches: no pagination. Search returns the 20 best, `/analytics/top-listings` takes `limit`.
 * **Errors** are `{ "error": { "code", "message", "details" } }`: `CAPACITY_EXCEEDED`, `DUPLICATE_BOOKING`, `DUPLICATE_REQUEST`, `BOOKING_EXPIRED`, `INVALID_TRANSITION`, `FORBIDDEN`, `UNAUTHORIZED`, `NOT_FOUND`, `INVALID`, `SERVICE_UNAVAILABLE` (a database is down).
 * **Maps**: places have `location {lat, lng}`; directions: `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`.
 
 | Screen | Call |
 |---|---|
 | For you | `GET /sites/recommended`, `GET /guesthouses/recommended`: best match with the signed-in visitor's `interests` first (`PATCH /accounts/{id}` changes them). Empty when the profile has no interests or nothing fits; `403` for other roles |
-| Sites | `GET /sites?city=` (the start of a word of the city), `/sites/search?q=`, `/sites/{id}`, `/sites/{id}/page` (site, guides, upcoming tours, 5 newest reviews, rating) |
+| Sites | `GET /sites?city=` (the start of a word of the city), `/sites/search?q=`, `/sites/{id}`, `/sites/{id}/details` (site, guides, upcoming tours, 5 newest reviews, rating) |
 | Guesthouses | `GET /guesthouses` (same filters), `/search?q=`, `/{id}`: rooms with free nights, contacts, nearby, rating. There are no room routes for visitors: rooms are read inside the guesthouse |
 | Guides, tours | `GET /guides?site_id=`, `GET /tours?` one of `site_id=`, `guide_id=`, `status=` (soonest first; `from_date=` hides earlier ones), `GET /tours/{id}` |
 | My bookings | `GET /bookings?` one of `visitor_id=` (desk), `listing_id=`, `status=`; soonest first; visitors get their own, unfiltered |
@@ -116,7 +116,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 | Guide | `POST /tours`, `PUT /tours/{id}`, `GET /bookings?listing_id=<own tour>`, `POST /bookings/{id}/attend`, `POST /tours/{id}/start\|complete\|cancel`, `PATCH /accounts/{id}` |
 | Desk | all bookings (`visitor_id`, `status`), `POST /bookings/{id}/cancel`, `DELETE /reviews/{id}`, `POST /bookings/{id}/attend` for guesthouse arrivals |
 | Admin | create accounts (`POST /accounts/guides\|desk\|analysts\|admins`); sites and guesthouses: `POST`, `PUT`, `DELETE`; rooms `POST /guesthouses/{id}/rooms`, `PUT`/`DELETE .../rooms/{room_id}`; contacts `POST .../contacts`, `DELETE .../contacts/{position}` |
-| Analyst | `/analytics/top`, `/totals`, `/timeseries`, `/distribution?by=month\|weekday\|season`, `/ratings`, `/lead-times` |
+| Analyst | `/analytics/top-listings`, `/totals`, `/timeseries`, `/distribution?by=month\|weekday\|season`, `/top-rated`, `/lead-times` |
 | Photos | `POST /photos` (file field `file`, jpg/png/webp, 5 MB) returns `{url, ...}`; send the url in a form's `photo_urls`. The mock stores files in `backend/media/` (git-ignored) and serves them at `/media/` |
 
 ### Booking flow

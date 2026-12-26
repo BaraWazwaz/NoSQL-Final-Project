@@ -9,11 +9,12 @@ from ..models.enums import ListingType, MetricKind, ReviewTarget
 from ..repositories.abstract import LeadTimeStats, RatingRow, SeriesPoint, TopEntry
 from .dependencies import AnalystUser, AppServicesDep
 
-router = APIRouter(prefix="/analytics", tags=["analytics"])
+router = APIRouter(prefix="/analytics")
 
 
 @router.get(
-    "/top",
+    "/top-listings",
+    tags=["Analytics"],
     response_model=list[TopEntry],
     summary="Most viewed / booked / attended listings; kind=REVIEW_POSITIVE or REVIEW_NEGATIVE ranks review sentiment",
 )
@@ -29,7 +30,7 @@ def top(
     return services.context.repositories.analytics.top(listing_type, kind, start, end, limit)
 
 
-@router.get("/totals", summary="Every metric of one listing")
+@router.get("/totals", tags=["Analytics"], summary="Every metric of one listing")
 def totals(
     services: AppServicesDep,
     _: AnalystUser,
@@ -41,7 +42,12 @@ def totals(
     return services.context.repositories.analytics.totals(listing_type, listing_id, start, end)
 
 
-@router.get("/timeseries", response_model=list[SeriesPoint], summary="One metric of one listing per day or month")
+@router.get(
+    "/timeseries",
+    tags=["Analytics"],
+    response_model=list[SeriesPoint],
+    summary="One metric of one listing per day or month",
+)
 def timeseries(
     services: AppServicesDep,
     _: AnalystUser,
@@ -55,7 +61,11 @@ def timeseries(
     return services.context.repositories.analytics.timeseries(listing_type, listing_id, kind, bucket, start, end)
 
 
-@router.get("/distribution", summary="Peak seasons and busiest days: totals per month, weekday (0=Monday) or season")
+@router.get(
+    "/distribution",
+    tags=["Analytics"],
+    summary="Peak seasons and busiest days: totals per month, weekday (0=Monday) or season",
+)
 def distribution(
     services: AppServicesDep,
     _: AnalystUser,
@@ -69,12 +79,15 @@ def distribution(
 
 
 @router.get(
-    "/ratings", response_model=list[RatingRow], summary="Average rating per site, guide, tour or guesthouse, best first"
+    "/top-rated",
+    tags=["Analytics"],
+    response_model=list[RatingRow],
+    summary="Average rating per site, guide, tour or guesthouse, best first",
 )
 def ratings(services: AppServicesDep, _: AnalystUser, target_type: ReviewTarget = ReviewTarget.SITE):
     return services.context.repositories.reviews.rating_ranking(target_type)
 
 
-@router.get("/lead-times", response_model=LeadTimeStats, summary="Hours between booking and visit")
+@router.get("/lead-times", tags=["Analytics"], response_model=LeadTimeStats, summary="Hours between booking and visit")
 def lead_times(services: AppServicesDep, _: AnalystUser, listing_type: ListingType, listing_id: str | None = None):
     return services.context.repositories.analytics.lead_times(listing_type, listing_id)

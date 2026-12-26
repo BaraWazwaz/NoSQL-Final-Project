@@ -8,13 +8,14 @@ from ..errors import Invalid
 from ..models.common import PhotoMeta
 from .dependencies import Actor, AppServicesDep
 
-router = APIRouter(tags=["photos"])
+router = APIRouter()
 TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 MAX_BYTES = 5 * 1024 * 1024
 
 
 @router.post(
     "/photos",
+    tags=["Photos"],
     response_model=PhotoMeta,
     summary="Upload an image (jpg, png, webp, up to 5 MB); put the returned url in a form's photo_urls",
 )

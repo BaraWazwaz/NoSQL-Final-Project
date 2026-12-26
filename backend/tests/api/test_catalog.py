@@ -49,12 +49,12 @@ def test_site_page_has_everything_and_is_cached(world: Api):
     w = world
     w.client.patch(f"/accounts/{w.guide}", data={"expertise_site_ids": [w.site]}, headers=w.h(w.guide))
     t = w.make_tour()
-    page = w.client.get(f"/sites/{w.site}/page", headers=w.h(w.visitors[0])).json()
+    page = w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[0])).json()
     assert [g["id"] for g in page["guides"]] == [w.guide] and [x["id"] for x in page["current_tours"]] == [t]
     assert page["reviews"] == [] and page["cached"] is False
-    assert w.client.get(f"/sites/{w.site}/page", headers=w.h(w.visitors[0])).json()["cached"] is True
+    assert w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[0])).json()["cached"] is True
     w.make_tour()  # a write drops the cached catalogue
-    again = w.client.get(f"/sites/{w.site}/page", headers=w.h(w.visitors[0])).json()
+    again = w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[0])).json()
     assert (again["cached"], len(again["current_tours"])) == (False, 2)
 
 
@@ -176,7 +176,7 @@ def test_nothing_internal_or_private_reaches_the_wrong_reader(world: Api):
         w.client.get(p, headers=V).text
         for p in (
             f"/sites/{w.site}",
-            f"/sites/{w.site}/page",
+            f"/sites/{w.site}/details",
             f"/tours/{t}",
             "/tours",
             f"/guesthouses/{w.house}",
@@ -198,7 +198,7 @@ def test_nothing_internal_or_private_reaches_the_wrong_reader(world: Api):
 
 def test_a_site_edit_or_review_drops_its_cached_page(world: Api):
     w = world
-    page = lambda: w.client.get(f"/sites/{w.site}/page", headers=w.h(w.visitors[0])).json()  # noqa: E731
+    page = lambda: w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[0])).json()  # noqa: E731
     page()
     assert page()["cached"] is True
     body = {"name_en": "Renamed", "description_en": "d", "lat": 1, "lng": 1, "city": "c"}
