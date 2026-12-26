@@ -72,7 +72,7 @@ def test_embedded_copies_follow_edits_and_deletes(world: Api):
     t = w.make_tour()
     w.client.patch(f"/accounts/{w.guide}", data={"expertise_site_ids": [w.site]}, headers=w.h(w.guide))
     b = w.book(w.visitors[0], t).json()
-    assert w.c.ctx.r.sites.get(w.site).referenced_at  # type: ignore[union-attr]  # the site knows who embeds it
+    assert w.c.context.repositories.sites.get(w.site).referenced_at  # type: ignore[union-attr]  # the site knows who embeds it
     assert "referenced_at" not in w.client.get(f"/sites/{w.site}", headers=H).json()
     body = {"name_en": "Nativity Church", "description_en": "An ancient church", "lat": 31.7, "lng": 35.2, "city": "Bethlehem / بيت لحم"}
     assert w.client.put(f"/sites/{w.site}", data=body, headers=H).status_code == 200

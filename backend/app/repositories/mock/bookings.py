@@ -4,12 +4,12 @@ from __future__ import annotations
 from ...errors import InvalidTransition, NotFound
 from ...models.entities import Booking
 from ...models.enums import BookingStatus
-from .. import abstract as A
-from .store import Store, lock, page
+from .. import abstract
+from .store import InMemoryCollection, lock, page
 
 
-class MockBookingRepository(Store[Booking], A.BookingRepository):
-    def list(self, *, visitor_id, listing_id, listing_types, statuses, name, min_price, max_price, starts_from, starts_to,
+class MockBookingRepository(InMemoryCollection[Booking], abstract.BookingRepository):
+    def list_page(self, *, visitor_id, listing_id, listing_types, statuses, name, min_price, max_price, starts_from, starts_to,
              sort, lang, limit, offset):
         rows = [b for b in self.all()
                 if (not visitor_id or b.visitor.id == visitor_id) and (not listing_id or b.listing.id == listing_id)

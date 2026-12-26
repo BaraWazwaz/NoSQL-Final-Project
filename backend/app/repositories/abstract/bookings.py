@@ -18,11 +18,11 @@ class BookingRepository(ABC):
     def get(self, id: str) -> Booking | None: ...
 
     @abstractmethod
-    def save(self, booking: Booking, /) -> None:
+    def insert_or_replace(self, booking: Booking, /) -> None:
         """Insert or replace."""
 
     @abstractmethod
-    def list(
+    def list_page(
         self,
         *,
         visitor_id: str | None,

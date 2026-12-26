@@ -8,7 +8,7 @@ from .config import Settings
 from .repositories.abstract import Repositories
 from .services.accounts import AccountService
 from .services.analytics import AnalyticsService
-from .services.base import Ctx
+from .services.context import ServiceContext
 from .services.bookings import BookingService
 from .services.guesthouses import GuestHouseService
 from .services.references import References
@@ -18,8 +18,8 @@ from .services.tours import TourService
 
 
 @dataclass
-class Container:
-    ctx: Ctx
+class AppServices:
+    context: ServiceContext
     accounts: AccountService
     sites: SiteService
     guesthouses: GuestHouseService
@@ -27,13 +27,13 @@ class Container:
     bookings: BookingService
     reviews: ReviewService
     analytics: AnalyticsService
-    refs: References
+    references: References
 
 
-def build_container(repositories: Repositories, settings: Settings, clock: Clock | None = None) -> Container:
-    ctx = Ctx(settings, clock or Clock(), repositories)
-    refs = References(repositories)
-    analytics = AnalyticsService(ctx)
-    bookings = BookingService(ctx, analytics, refs)
-    return Container(ctx, AccountService(ctx, refs), SiteService(ctx, refs), GuestHouseService(ctx, refs, bookings), TourService(ctx, refs, bookings),
-                     bookings, ReviewService(ctx, analytics, refs), analytics, refs)
+def build_app_services(repositories: Repositories, settings: Settings, clock: Clock | None = None) -> AppServices:
+    context = ServiceContext(settings, clock or Clock(), repositories)
+    references = References(repositories)
+    analytics = AnalyticsService(context)
+    bookings = BookingService(context, analytics, references)
+    return AppServices(context, AccountService(context, references), SiteService(context, references), GuestHouseService(context, references, bookings), TourService(context, references, bookings),
+                     bookings, ReviewService(context, analytics, references), analytics, references)

@@ -4,15 +4,15 @@ from __future__ import annotations
 from pydantic import TypeAdapter
 
 from ...models.entities import Review
-from .. import abstract as A
-from .documents import CALL, Documents, firestore_errors
+from .. import abstract
+from .documents import CALL, FirestoreCollection, firestore_errors
 
 
-class FirestoreReviewRepository(Documents[Review], A.ReviewRepository):
+class FirestoreReviewRepository(FirestoreCollection[Review], abstract.ReviewRepository):
     name, adapter = "reviews", TypeAdapter(Review)
 
-    def list(self, target_type, target_id, sentiment, sort, limit, offset):
-        return self.find(("target_type", "==", target_type or None), ("target_id", "==", target_id or None), ("sentiment", "==", sentiment or None),
+    def list_page(self, target_type, target_id, sentiment, sort, limit, offset):
+        return self.find_documents(("target_type", "==", target_type or None), ("target_id", "==", target_id or None), ("sentiment", "==", sentiment or None),
                          limit=limit, offset=offset, descending=sort in ("newest", "positive"),
                          sort="created_at" if sort in ("newest", "oldest") else lambda r: (r.sentiment_score or 0, r.rating, r.created_at))
 
@@ -30,6 +30,6 @@ class FirestoreReviewRepository(Documents[Review], A.ReviewRepository):
         return len(ratings), (round(sum(ratings) / len(ratings), 2) if ratings else None)
 
     def rating_ranking(self, target_type, limit, offset):
-        rows = [A.RatingRow(target_id=k, count=len(v), average=round(sum(v) / len(v), 2)) for k, v in self.ratings(target_type).items()]
+        rows = [abstract.RatingRow(target_id=k, count=len(v), average=round(sum(v) / len(v), 2)) for k, v in self.ratings(target_type).items()]
         rows.sort(key=lambda r: (-r.average, -r.count, r.target_id))
         return rows[offset:offset + limit]

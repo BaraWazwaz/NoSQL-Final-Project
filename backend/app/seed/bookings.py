@@ -8,7 +8,7 @@ from ..models.entities import Booking, Guide, Site, Tour, Visitor
 from ..models.enums import BookingStatus, TourStatus
 from ..repositories.abstract import Repositories
 from ..services.references import guide_ref, listing_ref, site_ref, visitor_ref
-from . import data as D
+from . import sample_data
 from .places import photo
 
 
@@ -39,12 +39,12 @@ def tour_booking(tour: Tour, n: int, visitor: Visitor, status: BookingStatus, cr
     return booking
 
 
-def save_tours(r: Repositories, rng: random.Random, now: datetime, guides: dict[str, Guide], sites: dict[str, Site],
+def save_tours(repositories: Repositories, rng: random.Random, now: datetime, guides: dict[str, Guide], sites: dict[str, Site],
                visitors: dict[str, Visitor]) -> tuple[list[Tour], list[Booking]]:
     """Writes every tour; returns them with the bookings of their visitors (the bookings are not written yet)."""
     tours: list[Tour] = []
     bookings: list[Booking] = []
-    for id_, gid, site_ids, title, desc, offsets, hours, cap, price in D.TOURS:
+    for id_, gid, site_ids, title, desc, offsets, hours, cap, price in sample_data.TOURS:
         for n, offset in enumerate(offsets):
             tour_id = f"{id_}-{n + 1}" if len(offsets) > 1 else id_
             start = at(now, offset)
@@ -58,15 +58,15 @@ def save_tours(r: Repositories, rng: random.Random, now: datetime, guides: dict[
                 status_of_booking = final_status(offset, i, len(people) - 1, rng)
                 bookings.append(tour_booking(tour, i + 1, visitors[visitor_id], status_of_booking, created, price))
             tours.append(tour)
-            r.tours.save(tour)
+            repositories.tours.insert_or_replace(tour)
     return tours, bookings
 
 
-def past_stays(r: Repositories, rng: random.Random, now: datetime, visitors: dict[str, Visitor]) -> list[Booking]:
+def past_stays(repositories: Repositories, rng: random.Random, now: datetime, visitors: dict[str, Visitor]) -> list[Booking]:
     """The bookings of stays that are over; their nights are not in the room's available_dates any more."""
     bookings = []
-    for id_, house_id, room_kind, _rooms, _guests, visitor_id, offset, nights in D.STAYS:
-        house = r.guesthouses.get(house_id)
+    for id_, house_id, room_kind, _rooms, _guests, visitor_id, offset, nights in sample_data.STAYS:
+        house = repositories.guesthouses.get(house_id)
         assert house, house_id
         room = next(x for x in house.rooms if x.id.startswith(f"{house_id}-{room_kind}-"))
         arrival = at(now, offset, 14)

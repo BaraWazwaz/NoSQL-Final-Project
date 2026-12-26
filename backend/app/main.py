@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from .api import accounts, analytics, bookings, catalog, photos, reviews, tours
 from .api.errors import add_error_handlers
 from .config import Settings
-from .container import Container, build_container
+from .app_services import AppServices, build_app_services
 from .repositories.factory import default_repositories
 from .seed.loader import seed
 
@@ -19,14 +19,14 @@ from .seed.loader import seed
 MEDIA = "media"
 
 
-def create_app(container: Container | None = None, settings: Settings | None = None) -> FastAPI:
-    settings = settings or (container.ctx.settings if container else Settings.from_env())
+def create_app(container: AppServices | None = None, settings: Settings | None = None) -> FastAPI:
+    settings = settings or (container.context.settings if container else Settings.from_env())
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.container = container or build_container(default_repositories(settings), settings)
+        app.state.services = container or build_app_services(default_repositories(settings), settings)
         if settings.seed_on_start:
-            seed(app.state.container)
+            seed(app.state.services)
         yield
 
     app = FastAPI(

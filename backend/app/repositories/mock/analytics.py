@@ -5,12 +5,12 @@ import statistics
 from datetime import datetime, timezone
 
 from ...models.enums import MetricKind
-from .. import abstract as A
+from .. import abstract
 
 
-class MockAnalyticsRepository(A.AnalyticsRepository):
+class MockAnalyticsRepository(abstract.AnalyticsRepository):
     def __init__(self) -> None:
-        self.events: list[A.AnalyticsEvent] = []
+        self.events: list[abstract.AnalyticsEvent] = []
 
     def record(self, events):
         self.events.extend(events)
@@ -32,14 +32,14 @@ class MockAnalyticsRepository(A.AnalyticsRepository):
             t = e.timestamp.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
             t = t if bucket == "day" else t.replace(day=1)
             sums[t] = sums.get(t, 0) + e.value
-        return [A.SeriesPoint(t=t, value=v) for t, v in sorted(sums.items())]
+        return [abstract.SeriesPoint(t=t, value=v) for t, v in sorted(sums.items())]
 
     def top(self, listing_type, kind, start, end, limit, offset):
         sums: dict[str, int] = {}
         for e in self.select(listing_type, None, kind, start, end):
             sums[e.listing_id] = sums.get(e.listing_id, 0) + e.value
         ranked = sorted(((i, v) for i, v in sums.items() if v > 0), key=lambda x: (-x[1], x[0]))
-        return [A.TopEntry(listing_id=i, value=v) for i, v in ranked[offset:offset + limit]]
+        return [abstract.TopEntry(listing_id=i, value=v) for i, v in ranked[offset:offset + limit]]
 
     def distribution(self, kind, by, listing_type, start, end):
         out = {str(k): 0 for k in (range(1, 13) if by == "month" else range(7))}
@@ -51,6 +51,6 @@ class MockAnalyticsRepository(A.AnalyticsRepository):
     def lead_times(self, listing_type, listing_id):
         hours = [e.lead_time_hours for e in self.select(listing_type, listing_id, MetricKind.ATTENDANCE) if e.lead_time_hours is not None]
         if not hours:
-            return A.LeadTimeStats()
-        return A.LeadTimeStats(count=len(hours), mean_hours=round(statistics.fmean(hours), 2), median_hours=round(statistics.median(hours), 2),
+            return abstract.LeadTimeStats()
+        return abstract.LeadTimeStats(count=len(hours), mean_hours=round(statistics.fmean(hours), 2), median_hours=round(statistics.median(hours), 2),
                                min_hours=round(min(hours), 2), max_hours=round(max(hours), 2))

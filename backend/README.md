@@ -24,8 +24,8 @@ Sample data (Arabic and English) loads on every start while `SEED_ON_START=true`
 ```text
 app/
 ├── main.py            # builds the app: CORS, error handlers, routers, seed on start
-├── container.py       # services on top of repositories
-├── api/               # routers, roles (deps.py), form fields (forms.py), error handlers
+├── app_services.py    # all services on top of the repositories
+├── api/               # routers, roles (dependencies.py), form fields (forms.py), error handlers
 ├── services/          # every business rule
 ├── repositories/
 │   ├── abstract/          # THE CONTRACT: one abstract repository per collection, plus cache, analytics, search, photos
@@ -38,7 +38,7 @@ app/
 │   ├── factory.py         # default_repositories(): which implementations the app runs on
 │   └── circuit_breaker.py # circuit breaker around the cache
 ├── models/            # entities, enums
-└── seed/              # data.py (the dataset), loader.py (seed()), places, people, bookings and reviews (one step each), mock_accounts.py (mock only)
+└── seed/              # sample_data.py (the dataset), loader.py (seed()), places, people, bookings and reviews (one step each), default_staff_accounts.py (mock only)
 tests/                 # api/ (the routes on the mocks), adapters/ (Redis and InfluxDB), contract/ (every repository implementation against the mock)
 ```
 
@@ -138,7 +138,7 @@ Booking states: team's *Confirmed* is `PENDING_PAYMENT`, *Completed* is `PAID`, 
 
 ## Sample data and its sources
 
-One dataset (`app/seed/data.py`) is loaded through the repositories into the mock and the real databases alike. Only the three staff accounts (admin, desk, analyst) are mock-only: `app/seed/mock_accounts.py`.
+One dataset (`app/seed/sample_data.py`) is loaded through the repositories into the mock and the real databases alike. Only the three staff accounts (admin, desk, analyst) are mock-only: `app/seed/default_staff_accounts.py`.
 
 * **Sites** are real. Their status was checked against the UNESCO page for the State of Palestine, <https://whc.unesco.org/en/statesparties/ps>: World Heritage properties *Birthplace of Jesus: Church of the Nativity and the Pilgrimage Route* (2012), *Palestine: Land of Olives and Vines, Battir* (2014), *Hebron/Al-Khalil Old Town* (2017, which contains the Ibrahimi Mosque), *Ancient Jericho/Tell es-Sultan* (2023) and *Sebastia* (2026); Tentative List entries *Hisham's Palace/Khirbet al-Mafjar*, *Jabal al-Fureidis/Herodium* and *The Historic City of Nablus*. Sebastia is also described by the Ministry of Tourism and Antiquities at <https://www.travelpalestine.ps/en/Site/59>. `SOURCES` in the data file says which entry rests on which listing.
 * The Old City of Jerusalem is on the UNESCO list under Jordan's nomination, not Palestine's. The Palestinian Museum (Birzeit) and the Burqin church have no list entry: their descriptions come from general knowledge and should be checked before a demo.

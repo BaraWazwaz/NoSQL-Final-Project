@@ -52,8 +52,8 @@ def test_delete_removes_one_key_only(cache):
     assert cache.get("site-page:a") is None and cache.get("site-page:b") == 2
 
 
-def test_the_site_page_comes_from_redis_until_an_edit(cache, repos, world: Api):
-    repos.cache = CircuitBreakerCache(cache)
+def test_the_site_page_comes_from_redis_until_an_edit(cache, repositories, world: Api):
+    repositories.cache = CircuitBreakerCache(cache)
     url, headers = f"/sites/{world.site}/page", world.h(world.visitors[0])
     first, second = (world.client.get(url, headers=headers).json() for _ in range(2))
     assert (first.pop("cached"), second.pop("cached")) == (False, True)
@@ -63,8 +63,8 @@ def test_the_site_page_comes_from_redis_until_an_edit(cache, repos, world: Api):
     assert third["cached"] is False and len(third["current_tours"]) == 1
 
 
-def test_a_repeated_booking_is_refused(cache, repos, world: Api):
-    repos.cache = CircuitBreakerCache(cache)
+def test_a_repeated_booking_is_refused(cache, repositories, world: Api):
+    repositories.cache = CircuitBreakerCache(cache)
     tour = world.make_tour()
     assert world.book(world.visitors[0], tour, key="same-key-1").status_code == 201
     again = world.book(world.visitors[0], tour, key="same-key-1")

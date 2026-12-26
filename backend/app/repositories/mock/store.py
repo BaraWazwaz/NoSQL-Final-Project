@@ -17,7 +17,7 @@ def page(rows: list[T], limit: int, offset: int) -> list[T]:
     return [r.model_copy(deep=True) for r in rows[offset:offset + limit]]
 
 
-class Store(Generic[T]):
+class InMemoryCollection(Generic[T]):
     """id -> entity. Copies go in and out so callers cannot change stored data by accident."""
 
     def __init__(self) -> None:
@@ -27,10 +27,10 @@ class Store(Generic[T]):
         row = self.rows.get(id)
         return row.model_copy(deep=True) if row else None
 
-    def get_many(self, ids: list[str]) -> list[T]:
+    def get_many_by_ids(self, ids: list[str]) -> list[T]:
         return [self.rows[i].model_copy(deep=True) for i in ids if i in self.rows]
 
-    def save(self, entity: T, /) -> None:
+    def insert_or_replace(self, entity: T, /) -> None:
         self.rows[entity.id] = entity.model_copy(deep=True)
 
     def delete(self, id: str) -> None:

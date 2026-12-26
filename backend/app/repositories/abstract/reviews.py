@@ -22,13 +22,13 @@ class ReviewRepository(ABC):
     def get(self, id: str) -> Review | None: ...
 
     @abstractmethod
-    def save(self, review: Review, /) -> None: ...
+    def insert_or_replace(self, review: Review, /) -> None: ...
 
     @abstractmethod
     def delete(self, id: str) -> None: ...
 
     @abstractmethod
-    def list(
+    def list_page(
         self,
         target_type: ReviewTarget | None,
         target_id: str | None,

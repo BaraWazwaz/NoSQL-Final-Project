@@ -7,7 +7,8 @@ from ..models.common import Lang, Page
 from ..models.entities import Account, GuestHouse, NearbyRef, Site, Visitor
 from ..models.enums import ReviewTarget, SearchKind, TourStatus
 from ..models.inputs import PlaceIn
-from .base import SITE_PAGE, Ctx, new_id, page_of
+from .context import SITE_PAGE, ServiceContext
+from .helpers import new_entity_id, paged
 from .references import References, nearby_ref
 
 SITE_PAGE_TTL = 60
@@ -18,7 +19,7 @@ def nearby_of(r, data: PlaceIn, own_id: str) -> tuple[list[NearbyRef], list[Near
     """The admin picks nearby places by id; they are embedded in the order given."""
     def build(repo, ids: list[str], what: str) -> list[NearbyRef]:
         ids = [i for i in dict.fromkeys(ids) if i != own_id]
-        found = {p.id: p for p in repo.get_many(ids)}
+        found = {p.id: p for p in repo.get_many_by_ids(ids)}
         if len(found) != len(ids):
             raise Invalid(f"Unknown {what} in the nearby list")
         return [nearby_ref(found[i]) for i in ids]
@@ -40,52 +41,52 @@ def interests_of(actor: Account) -> str:
 
 
 class SiteService:
-    def __init__(self, ctx: Ctx, refs: References):
-        self.ctx, self.r, self.refs = ctx, ctx.r, refs
+    def __init__(self, context: ServiceContext, references: References):
+        self.context, self.repositories, self.references = context, context.repositories, references
 
     def get(self, id: str) -> Site:
-        if (s := self.r.sites.get(id)) is None:
+        if (s := self.repositories.sites.get(id)) is None:
             raise NotFound(f"Site '{id}' not found")
         return s
 
-    def save(self, site: Site) -> None:
+    def store_and_register(self, site: Site) -> None:
         """Store, index for search, and tell the originals of the embedded copies where they are."""
-        self.r.search.index(SearchKind.SITE, site.id, index_text(site))
-        self.r.sites.save(site)
-        self.refs.register("sites", site)
+        self.repositories.search.index(SearchKind.SITE, site.id, index_text(site))
+        self.repositories.sites.insert_or_replace(site)
+        self.references.register("sites", site)
 
     def create(self, data: PlaceIn) -> Site:
-        id = new_id("site")
-        nearby_sites, nearby_houses = nearby_of(self.r, data, id)
+        id = new_entity_id("site")
+        nearby_sites, nearby_houses = nearby_of(self.repositories, data, id)
         site = Site(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses)
-        self.save(site)
+        self.store_and_register(site)
         return site
 
     def update(self, id: str, data: PlaceIn) -> Site:
         old = self.get(id)
-        nearby_sites, nearby_houses = nearby_of(self.r, data, id)
+        nearby_sites, nearby_houses = nearby_of(self.repositories, data, id)
         site = Site(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites,
                     nearby_guesthouses=nearby_houses, referenced_at=old.referenced_at)
-        self.save(site)
-        self.refs.propagate("sites", site)
-        self.ctx.drop_site_pages(id)
+        self.store_and_register(site)
+        self.references.propagate("sites", site)
+        self.context.forget_cached_site_pages(id)
         return site
 
     def delete(self, id: str) -> None:
         self.get(id)
-        if any(name == "tours" for name, _ in self.refs.holders("sites", id)):
+        if any(name == "tours" for name, _ in self.references.holders("sites", id)):
             raise Conflict("Site is used by a tour")
-        self.refs.forget("sites", id)  # nearby lists and guides' expertise
-        self.r.search.delete(SearchKind.SITE, id)
-        self.r.sites.delete(id)
-        self.ctx.drop_site_pages(id)
+        self.references.forget("sites", id)  # nearby lists and guides' expertise
+        self.repositories.search.delete(SearchKind.SITE, id)
+        self.repositories.sites.delete(id)
+        self.context.forget_cached_site_pages(id)
 
-    def list(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> Page[Site]:
-        return page_of(lambda n, o: self.r.sites.list(city, sort_name_in, n, o), limit, offset)
+    def list_page(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> Page[Site]:
+        return paged(lambda n, o: self.repositories.sites.list_page(city, sort_name_in, n, o), limit, offset)
 
     def search(self, q: str, limit: int, offset: int) -> Page[Site]:
-        ids = self.r.search.search(SearchKind.SITE, q, limit + 1, offset)
-        return Page(items=self.r.sites.get_many(ids[:limit]), limit=limit, offset=offset, next_offset=offset + limit if len(ids) > limit else None)
+        ids = self.repositories.search.search(SearchKind.SITE, q, limit + 1, offset)
+        return Page(items=self.repositories.sites.get_many_by_ids(ids[:limit]), limit=limit, offset=offset, next_offset=offset + limit if len(ids) > limit else None)
 
     def recommended(self, actor: Account, limit: int, offset: int) -> Page[Site]:
         """The sites closest to the visitor's interests, best first; nothing while the profile has no interests."""
@@ -94,16 +95,16 @@ class SiteService:
 
     def page(self, id: str) -> dict[str, Any]:
         """Everything the site screen shows. Cached; the caller counts the view."""
-        page, hit = self.ctx.cached(SITE_PAGE + id, lambda: self._build_page(id), SITE_PAGE_TTL)
+        page, hit = self.context.cache_aside(SITE_PAGE + id, lambda: self._build_page(id), SITE_PAGE_TTL)
         return {**page, "cached": hit}
 
     def _build_page(self, id: str) -> dict[str, Any]:
         site = self.get(id)
-        count, average = self.r.reviews.rating_summary(ReviewTarget.SITE, id)
+        count, average = self.repositories.reviews.rating_summary(ReviewTarget.SITE, id)
         return {
             "site": site.model_dump(mode="json"),
-            "guides": [g.model_dump(mode="json", exclude={"email"}) for g in self.r.accounts.list_guides(id, None, 20, 0)],
-            "current_tours": [t.model_dump(mode="json", exclude={"participants"}) for t in self.r.tours.list(id, None, CURRENT, None, False, 10, 0)],
-            "reviews": [r.model_dump(mode="json", exclude={"sentiment_score"}) for r in self.r.reviews.list(ReviewTarget.SITE, id, None, "newest", 5, 0)],
+            "guides": [g.model_dump(mode="json", exclude={"email"}) for g in self.repositories.accounts.list_guides(id, None, 20, 0)],
+            "current_tours": [t.model_dump(mode="json", exclude={"participants"}) for t in self.repositories.tours.list_page(id, None, CURRENT, None, False, 10, 0)],
+            "reviews": [r.model_dump(mode="json", exclude={"sentiment_score"}) for r in self.repositories.reviews.list_page(ReviewTarget.SITE, id, None, "newest", 5, 0)],
             "rating": {"count": count, "average": average},
         }

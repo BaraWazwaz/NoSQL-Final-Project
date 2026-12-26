@@ -7,13 +7,13 @@ NO_FILTER = {"target_type": None, "target_id": None, "sentiment": None, "sort": 
 
 
 def ids(reviews, **filters):
-    return [r.id for r in reviews.list(**{**NO_FILTER, **filters})]
+    return [r.id for r in reviews.list_page(**{**NO_FILTER, **filters})]
 
 
 def save_three_reviews(reviews):
-    reviews.save(review("r1", "s1", 5, Sentiment.POSITIVE, minutes=1))
-    reviews.save(review("r2", "s1", 1, Sentiment.NEGATIVE, minutes=2))
-    reviews.save(review("r3", "s2", 4, Sentiment.POSITIVE, minutes=3))
+    reviews.insert_or_replace(review("r1", "s1", 5, Sentiment.POSITIVE, minutes=1))
+    reviews.insert_or_replace(review("r2", "s1", 1, Sentiment.NEGATIVE, minutes=2))
+    reviews.insert_or_replace(review("r3", "s2", 4, Sentiment.POSITIVE, minutes=3))
 
 
 def test_ratings_count_average_and_rank_targets_and_forget_deleted_reviews(reviews):

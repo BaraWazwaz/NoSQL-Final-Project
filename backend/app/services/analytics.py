@@ -7,22 +7,22 @@ from typing import Literal
 from ..models.entities import Booking, Review
 from ..models.enums import BookableType, ListingType, MetricKind, ReviewTarget, Sentiment
 from ..repositories.abstract import AnalyticsEvent
-from .base import Ctx
+from .context import ServiceContext
 
 SEASONS = {"winter": (12, 1, 2), "spring": (3, 4, 5), "summer": (6, 7, 8), "autumn": (9, 10, 11)}
 
 
 class AnalyticsService:
-    def __init__(self, ctx: Ctx):
-        self.ctx, self.r = ctx, ctx.r
+    def __init__(self, context: ServiceContext):
+        self.context, self.repositories = context, context.repositories
 
     def view(self, listing_type: ListingType, listing_id: str) -> None:
-        self.r.analytics.record([AnalyticsEvent(listing_type=listing_type, listing_id=listing_id, kind=MetricKind.VIEW, timestamp=self.ctx.now())])
+        self.repositories.analytics.record([AnalyticsEvent(listing_type=listing_type, listing_id=listing_id, kind=MetricKind.VIEW, timestamp=self.context.now())])
 
     def _listings(self, b: Booking) -> list[tuple[ListingType, str]]:
         """A tour booking counts for the tour and for each of its sites."""
         out = [(ListingType(b.listing.type), b.listing.id)]
-        if b.listing.type == BookableType.TOUR and (tour := self.r.tours.get(b.listing.id)):
+        if b.listing.type == BookableType.TOUR and (tour := self.repositories.tours.get(b.listing.id)):
             out += [(ListingType.SITE, s.id) for s in tour.sites]
         return out
 
@@ -43,12 +43,12 @@ class AnalyticsService:
 
     def record(self, events: list[AnalyticsEvent]) -> None:
         if events:
-            self.r.analytics.record(events)
+            self.repositories.analytics.record(events)
 
     def distribution(self, kind: MetricKind, by: Literal["month", "weekday", "season"], listing_type: ListingType | None,
                      start: datetime | None, end: datetime | None) -> dict[str, int]:
         """`season` sums the months: winter Dec-Feb, spring Mar-May, summer Jun-Aug, autumn Sep-Nov."""
-        months = self.r.analytics.distribution(kind, "month" if by == "season" else by, listing_type, start, end)
+        months = self.repositories.analytics.distribution(kind, "month" if by == "season" else by, listing_type, start, end)
         if by != "season":
             return months
         return {name: sum(months[str(m)] for m in ms) for name, ms in SEASONS.items()}

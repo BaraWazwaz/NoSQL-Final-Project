@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.clock import FrozenClock  # noqa: E402
 from app.config import Settings  # noqa: E402
-from app.container import Container, build_container  # noqa: E402
+from app.app_services import AppServices, build_app_services  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models.common import LocalizedText  # noqa: E402
 from app.models.entities import Account, Admin, Analyst, Desk, Guide, Visitor  # noqa: E402
@@ -35,7 +35,7 @@ class Api:
     room: str
     room2: str
 
-    def __init__(self, client: TestClient, container: Container, clock: FrozenClock):
+    def __init__(self, client: TestClient, container: AppServices, clock: FrozenClock):
         self.client, self.c, self.clock, self.n = client, container, clock, 0
 
     def h(self, who: str, **extra: str) -> dict[str, str]:
@@ -43,7 +43,7 @@ class Api:
 
     def account(self, kind: type[Account], name: str) -> str:
         slug = name.lower().replace(" ", "-")
-        self.c.ctx.r.accounts.save(kind(id=f"acc-{slug}", name=LocalizedText(en=name), email=f"{slug}@test.example"))  # type: ignore[call-arg]
+        self.c.context.repositories.accounts.insert_or_replace(kind(id=f"acc-{slug}", name=LocalizedText(en=name), email=f"{slug}@test.example"))  # type: ignore[call-arg]
         return f"acc-{slug}"
 
     def book(self, who: str, listing_id: str, key: str | None = None, **extra: Any):
@@ -77,14 +77,14 @@ class Api:
 
 
 @pytest.fixture()
-def repos() -> Repositories:
+def repositories() -> Repositories:
     return mock_repositories()
 
 
 @pytest.fixture()
-def api(repos: Repositories):
+def api(repositories: Repositories):
     clock = FrozenClock()
-    container = build_container(repos, Settings(seed_on_start=False), clock=clock)
+    container = build_app_services(repositories, Settings(seed_on_start=False), clock=clock)
     with TestClient(create_app(container)) as client:
         yield Api(client, container, clock)
 

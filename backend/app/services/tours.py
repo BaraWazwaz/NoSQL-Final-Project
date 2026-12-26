@@ -7,25 +7,26 @@ from ..models.common import Page
 from ..models.entities import Account, Guide, Tour, TourView
 from ..models.enums import TourStatus
 from ..models.inputs import TourIn
-from .base import Ctx, has_role, load_tour, new_id, page_of
+from .context import ServiceContext
+from .helpers import actor_has_role, get_tour_or_raise, new_entity_id, paged
 from .bookings import BookingService
 from .references import References, guide_ref, site_ref
 from ..models.enums import Role
 
 
 class TourService:
-    def __init__(self, ctx: Ctx, refs: References, bookings: BookingService):
-        self.ctx, self.r, self.refs, self.bookings = ctx, ctx.r, refs, bookings
+    def __init__(self, context: ServiceContext, references: References, bookings: BookingService):
+        self.context, self.repositories, self.references, self.bookings = context, context.repositories, references, bookings
 
     def get(self, id: str) -> Tour:
         self.bookings.expire_due()
-        return load_tour(self.r, id)
+        return get_tour_or_raise(self.repositories, id)
 
     def view(self, t: Tour) -> TourView:
         return TourView(**t.model_dump(), seats_left=max(t.capacity - len(t.participants), 0) if t.status == TourStatus.SCHEDULED else 0)
 
     def _sites(self, site_ids: list[str]):
-        found = {s.id: s for s in self.r.sites.get_many(list(dict.fromkeys(site_ids)))}
+        found = {s.id: s for s in self.repositories.sites.get_many_by_ids(list(dict.fromkeys(site_ids)))}
         if len(found) != len(set(site_ids)):
             raise Invalid("Unknown site in site_ids")
         return [site_ref(found[i]) for i in dict.fromkeys(site_ids)]
@@ -38,17 +39,17 @@ class TourService:
         if not isinstance(guide, Guide):
             raise Forbidden("Only guides create tours")
         self._check(data)
-        if data.starts_at <= self.ctx.now():
+        if data.starts_at <= self.context.now():
             raise Invalid("A tour must start in the future")
-        tour = Tour(id=new_id("tour"), **data.model_dump(exclude={"site_ids"}), guide=guide_ref(guide), sites=self._sites(data.site_ids))
-        self.r.tours.save(tour)
-        self.refs.register("tours", tour)
-        self.ctx.drop_site_pages(*(s.id for s in tour.sites))
+        tour = Tour(id=new_entity_id("tour"), **data.model_dump(exclude={"site_ids"}), guide=guide_ref(guide), sites=self._sites(data.site_ids))
+        self.repositories.tours.insert_or_replace(tour)
+        self.references.register("tours", tour)
+        self.context.forget_cached_site_pages(*(s.id for s in tour.sites))
         return tour
 
     def _own(self, id: str, actor: Account, *, desk_ok: bool = False) -> Tour:
         t = self.get(id)
-        if not (t.guide.id == actor.id or (desk_ok and has_role(actor, Role.DESK))):
+        if not (t.guide.id == actor.id or (desk_ok and actor_has_role(actor, Role.DESK))):
             raise Forbidden("Only the tour's guide can do this")
         return t
 
@@ -63,10 +64,10 @@ class TourService:
             raise Conflict(f"Capacity cannot go below the {len(t.participants)} seats already taken")
         updated = Tour(id=id, **data.model_dump(exclude={"site_ids"}), guide=t.guide, sites=self._sites(data.site_ids), participants=t.participants,
                        status=t.status, referenced_at=t.referenced_at)
-        self.r.tours.save(updated)
-        self.refs.register("tours", updated)
-        self.refs.propagate("tours", updated)
-        self.ctx.drop_site_pages(*(s.id for s in t.sites), *(s.id for s in updated.sites))
+        self.repositories.tours.insert_or_replace(updated)
+        self.references.register("tours", updated)
+        self.references.propagate("tours", updated)
+        self.context.forget_cached_site_pages(*(s.id for s in t.sites), *(s.id for s in updated.sites))
         return updated
 
     def _move(self, id: str, actor: Account, allowed: Collection[TourStatus], to: TourStatus) -> Tour:
@@ -74,8 +75,8 @@ class TourService:
         if t.status not in allowed:
             raise Conflict(f"A {t.status} tour cannot become {to}")
         t.status = to
-        self.r.tours.save(t)
-        self.ctx.drop_site_pages(*(s.id for s in t.sites))
+        self.repositories.tours.insert_or_replace(t)
+        self.context.forget_cached_site_pages(*(s.id for s in t.sites))
         return t
 
     def start(self, id: str, actor: Account) -> Tour:
@@ -91,11 +92,11 @@ class TourService:
         if t.status not in (TourStatus.SCHEDULED, TourStatus.RUNNING):
             raise Conflict(f"A {t.status} tour cannot be cancelled")
         t.status = TourStatus.CANCELLED
-        self.r.tours.save(t)
+        self.repositories.tours.insert_or_replace(t)
         count = self.bookings.cancel_all_for_tour(id)
-        self.ctx.drop_site_pages(*(s.id for s in t.sites))
-        return load_tour(self.r, id), count
+        self.context.forget_cached_site_pages(*(s.id for s in t.sites))
+        return get_tour_or_raise(self.repositories, id), count
 
-    def list(self, site_id, guide_id, statuses, name, newest_first, limit, offset) -> Page[Tour]:
+    def list_page(self, site_id, guide_id, statuses, name, newest_first, limit, offset) -> Page[Tour]:
         self.bookings.expire_due()  # expired holds give their seats back first
-        return page_of(lambda n, o: self.r.tours.list(site_id, guide_id, statuses, name, newest_first, n, o), limit, offset)
+        return paged(lambda n, o: self.repositories.tours.list_page(site_id, guide_id, statuses, name, newest_first, n, o), limit, offset)

@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from ...errors import CapacityExceeded, DuplicateBooking, NotFound
 from ...models.entities import Tour, VisitorRef
-from .. import abstract as A
-from .store import Store, lock, page
+from .. import abstract
+from .store import InMemoryCollection, lock, page
 
 
-class MockTourRepository(Store[Tour], A.TourRepository):
-    def list(self, site_id, guide_id, statuses, name, newest_first, limit, offset):
+class MockTourRepository(InMemoryCollection[Tour], abstract.TourRepository):
+    def list_page(self, site_id, guide_id, statuses, name, newest_first, limit, offset):
         rows = [t for t in self.all() if (not site_id or any(x.id == site_id for x in t.sites)) and (not guide_id or t.guide.id == guide_id)
                 and (statuses is None or t.status in statuses) and (not name or t.title.contains(name))]
         rows.sort(key=lambda t: t.starts_at, reverse=newest_first)

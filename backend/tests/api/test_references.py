@@ -20,16 +20,16 @@ def need(x):
 
 def world():
     r = mock_repositories()
-    r.sites.save(Site(id="s1", name=L("Old"), description=L("d"), location=GEO, city="c", photos=[PhotoMeta(url="/media/a.jpg")]))  # type: ignore[arg-type]
-    r.accounts.save(Guide(id="g1", name=L("G"), email="g@test.example"))
+    r.sites.insert_or_replace(Site(id="s1", name=L("Old"), description=L("d"), location=GEO, city="c", photos=[PhotoMeta(url="/media/a.jpg")]))  # type: ignore[arg-type]
+    r.accounts.insert_or_replace(Guide(id="g1", name=L("G"), email="g@test.example"))
     tour = Tour(id="t1", title=L("T"), description=L("d"), guide=GuideRef(id="g1", name=L("G")), sites=[SiteRef(id="s1", name=L("Old"))],
                 starts_at=NOW, ends_at=NOW + timedelta(hours=1), capacity=3, price_per_person=1,
                 participants=[VisitorRef(id="v1", name=L("V"))])
-    r.tours.save(tour)
-    r.sites.save(need(r.sites.get("s1")).model_copy(update={"nearby_sites": [NearbyRef(id="s1", name=L("Old"))]}))  # a site listing itself, to test lists
-    refs = References(r)
-    refs.register("tours", tour)
-    return r, refs
+    r.tours.insert_or_replace(tour)
+    r.sites.insert_or_replace(need(r.sites.get("s1")).model_copy(update={"nearby_sites": [NearbyRef(id="s1", name=L("Old"))]}))  # a site listing itself, to test lists
+    references = References(r)
+    references.register("tours", tour)
+    return r, references
 
 
 def test_register_tells_the_sources_where_their_copies_are():
@@ -39,11 +39,11 @@ def test_register_tells_the_sources_where_their_copies_are():
 
 
 def test_propagate_rewrites_every_copy():
-    r, refs = world()
+    r, references = world()
     site = need(r.sites.get("s1"))
     site.name = L("New")
-    r.sites.save(site)
-    refs.propagate("sites", site)
+    r.sites.insert_or_replace(site)
+    references.propagate("sites", site)
     assert need(r.tours.get("t1")).sites[0].name.en == "New"
 
 
@@ -62,9 +62,9 @@ def test_copies_of_each_kind():
 
 
 def test_holders_skips_stale_paths_and_forget_removes_copies():
-    r, refs = world()
+    r, references = world()
     r.sites.add_reference("s1", "tours/gone")  # a holder that no longer exists
     r.sites.add_reference("s1", "guesthouses/none")
-    assert [(name, doc.id) for name, doc in refs.holders("sites", "s1")] == [("tours", "t1")]
-    refs.forget("sites", "s1")
+    assert [(name, doc.id) for name, doc in references.holders("sites", "s1")] == [("tours", "t1")]
+    references.forget("sites", "s1")
     assert need(r.tours.get("t1")).sites == []

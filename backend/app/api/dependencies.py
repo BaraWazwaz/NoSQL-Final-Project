@@ -5,32 +5,32 @@ from typing import Annotated
 
 from fastapi import Depends, Header, Query, Request
 
-from ..container import Container
+from ..app_services import AppServices
 from ..errors import Forbidden, Unauthorized
 from ..models.entities import Account
 from ..models.enums import Role
-from ..services.base import has_role
+from ..services.helpers import actor_has_role
 
 
-def get_container(request: Request) -> Container:
-    return request.app.state.container
+def get_app_services(request: Request) -> AppServices:
+    return request.app.state.services
 
 
-C = Annotated[Container, Depends(get_container)]
+AppServicesDep = Annotated[AppServices, Depends(get_app_services)]
 
 
-def require_actor(c: C, x_account_id: Annotated[str | None, Header(description="Id of the signed-in account. Login happens in the frontend; the backend trusts this header.")] = None) -> Account:
+def require_actor(services: AppServicesDep, x_account_id: Annotated[str | None, Header(description="Id of the signed-in account. Login happens in the frontend; the backend trusts this header.")] = None) -> Account:
     """Everything except POST /accounts needs an account: there is no anonymous browsing."""
     if not x_account_id:
         raise Unauthorized("Send the X-Account-Id header")
-    if (account := c.ctx.r.accounts.get(x_account_id)) is None:
+    if (account := services.context.repositories.accounts.get(x_account_id)) is None:
         raise Unauthorized(f"Unknown account '{x_account_id}'")
     return account
 
 
 def require(role: Role):
     def dep(actor: Annotated[Account, Depends(require_actor)]) -> Account:
-        if not has_role(actor, role):
+        if not actor_has_role(actor, role):
             raise Forbidden(f"Requires role {role.value}")
         return actor
     return dep

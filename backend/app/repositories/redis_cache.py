@@ -1,5 +1,5 @@
 """Stores cached answers in Redis, a key-value database kept in memory, so repeated reads skip the slower real database.
-It only stores and returns what it is given: a miss returns None and the caller decides what to do (see Ctx.cached)."""
+It only stores and returns what it is given: a miss returns None and the caller decides what to do (see ServiceContext.cached)."""
 from __future__ import annotations
 
 import json
@@ -22,7 +22,7 @@ class RedisCacheRepository(CacheRepository):
         return None if text is None else json.loads(text)
 
     def set(self, key: str, value: object, ttl_seconds: int) -> None:
-        """Store `value` as JSON; Redis forgets it after `ttl_seconds`."""
+        """InMemoryCollection `value` as JSON; Redis forgets it after `ttl_seconds`."""
         self.redis.set(key, json.dumps(value, ensure_ascii=False), ex=ttl_seconds)
 
     def delete(self, key: str) -> None:

@@ -19,11 +19,11 @@ class AccountRepository(Referable):
         """Exact match."""
 
     @abstractmethod
-    def save(self, account: Account, /) -> None:
+    def insert_or_replace(self, account: Account, /) -> None:
         """Insert or replace."""
 
     @abstractmethod
-    def list(self, role: Role | None, limit: int, offset: int) -> list[Account]: ...
+    def list_page(self, role: Role | None, limit: int, offset: int) -> list[Account]: ...
 
     @abstractmethod
     def list_guides(self, site_id: str | None, name: str | None, limit: int, offset: int) -> list[Guide]:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from .. import abstract as A
+from .. import abstract
 
 
 GOOD = {"wonderful", "beautiful", "loved", "worth", "stunning", "warm", "great", "amazing", "good", "excellent", "rich", "recommend",
@@ -21,7 +21,7 @@ def words(text: str) -> list[str]:
     return re.findall(r"\w+", text.lower())
 
 
-class MockSearchRepository(A.SearchRepository):
+class MockSearchRepository(abstract.SearchRepository):
     """Shared words instead of embeddings, and a small word list instead of an embedding model."""
 
     def __init__(self) -> None:

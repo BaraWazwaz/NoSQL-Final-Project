@@ -57,7 +57,7 @@ class InfluxAnalyticsRepository(AnalyticsRepository):
             raise RepositoryUnavailable("InfluxDB is unreachable") from error
 
     def record(self, events: list[AnalyticsEvent]) -> None:
-        """Store the events. InfluxDB keeps one point per tags-and-time, so a second one would replace the first: everybody who
+        """InMemoryCollection the events. InfluxDB keeps one point per tags-and-time, so a second one would replace the first: everybody who
         attends a tour has the same tags and time, so each event gets its own nanoseconds inside its millisecond."""
         lines = []
         for e in events:

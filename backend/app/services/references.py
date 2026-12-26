@@ -92,19 +92,19 @@ def strip(node: Any, ref_types: tuple[type, ...], id: str) -> None:
 
 
 class References:
-    def __init__(self, repos: Repositories):
-        self.r = repos
+    def __init__(self, repositories: Repositories):
+        self.repositories = repositories
 
     def source_of(self, ref: BaseModel) -> tuple[str, Any] | None:
         """The (collection, document) a copy was made from."""
         if isinstance(ref, (VisitorRef, GuideRef)):
-            return "accounts", self.r.accounts.get(ref.id)
+            return "accounts", self.repositories.accounts.get(ref.id)
         if isinstance(ref, SiteRef):
-            return "sites", self.r.sites.get(ref.id)
+            return "sites", self.repositories.sites.get(ref.id)
         if isinstance(ref, ListingRef):
-            return ("tours", self.r.tours.get(ref.id)) if ref.type == BookableType.TOUR else ("guesthouses", self.r.guesthouses.get(ref.id))
+            return ("tours", self.repositories.tours.get(ref.id)) if ref.type == BookableType.TOUR else ("guesthouses", self.repositories.guesthouses.get(ref.id))
         if isinstance(ref, NearbyRef):
-            return ("sites", self.r.sites.get(ref.id)) if self.r.sites.get(ref.id) else ("guesthouses", self.r.guesthouses.get(ref.id))
+            return ("sites", self.repositories.sites.get(ref.id)) if self.repositories.sites.get(ref.id) else ("guesthouses", self.repositories.guesthouses.get(ref.id))
         return None
 
     def register(self, collection: str, holder: Any) -> None:
@@ -114,16 +114,16 @@ class References:
             if isinstance(node, (VisitorRef, GuideRef, SiteRef, ListingRef, NearbyRef)) and (found := self.source_of(node)):
                 name, doc = found
                 if doc is not None:
-                    self.r.collection(name).add_reference(doc.id, path)
+                    self.repositories.collection(name).add_reference(doc.id, path)
 
     def holders(self, collection: str, id: str) -> list[tuple[str, Any]]:
         """(collection, document) of every document that really holds a copy now."""
-        source = self.r.collection(collection).get(id)
+        source = self.repositories.collection(collection).get(id)
         types = tuple(type(c) for c in copies_of(source))
         out = []
         for path in source.referenced_at if source else []:
             name, holder_id = path.split("/", 1)
-            holder = self.r.collection(name).get(holder_id)
+            holder = self.repositories.collection(name).get(holder_id)
             if holder is not None and any(isinstance(n, types) and n.id == id for n in walk(holder)):  # type: ignore[attr-defined]
                 out.append((name, holder))
         return out
@@ -134,12 +134,12 @@ class References:
         copies = copies_of(source)
         for path in source.referenced_at:
             name, holder_id = path.split("/", 1)
-            if (holder := self.r.collection(name).get(holder_id)) is not None and rewrite(holder, copies):
-                self.r.collection(name).save(holder)
+            if (holder := self.repositories.collection(name).get(holder_id)) is not None and rewrite(holder, copies):
+                self.repositories.collection(name).insert_or_replace(holder)
 
     def forget(self, collection: str, id: str) -> None:
         """The original is being deleted: remove its copies from the lists that hold them."""
-        source = self.r.collection(collection).get(id)
+        source = self.repositories.collection(collection).get(id)
         for name, holder in self.holders(collection, id):
             strip(holder, tuple(type(c) for c in copies_of(source)), id)
-            self.r.collection(name).save(holder)
+            self.repositories.collection(name).insert_or_replace(holder)

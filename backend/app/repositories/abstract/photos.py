@@ -10,5 +10,5 @@ class PhotoRepository(ABC):
     """Object storage (Firestore storage). The mock keeps files in the gitignored `media/` folder."""
 
     @abstractmethod
-    def save(self, filename: str, content: bytes) -> PhotoMeta:
-        """Store the file and return its metadata (`url` is what clients put in <img src>)."""
+    def store_photo(self, filename: str, content: bytes) -> PhotoMeta:
+        """InMemoryCollection the file and return its metadata (`url` is what clients put in <img src>)."""

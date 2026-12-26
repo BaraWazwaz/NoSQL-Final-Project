@@ -5,28 +5,28 @@ from typing import TypeVar
 
 from ...errors import CapacityExceeded, NotFound
 from ...models.entities import GuestHouse, Site
-from .. import abstract as A
-from .store import Store, lock, page
+from .. import abstract
+from .store import InMemoryCollection, lock, page
 
 
-Place_T = TypeVar("Place_T", Site, GuestHouse)
+PlaceType = TypeVar("PlaceType", Site, GuestHouse)
 
 
-class Place(Store[Place_T]):
+class InMemoryPlaces(InMemoryCollection[PlaceType]):
     """Sites and guesthouses answer the same queries."""
 
-    def list(self, city, sort_name_in, limit, offset):
+    def list_page(self, city, sort_name_in, limit, offset):
         rows = [r for r in self.all() if not city or city.casefold() in r.city.casefold()]
         if sort_name_in:
             rows.sort(key=lambda r: (r.name.pick(sort_name_in).casefold(), r.id))
         return page(rows, limit, offset)
 
 
-class MockSiteRepository(Place[Site], A.SiteRepository):
+class MockSiteRepository(InMemoryPlaces[Site], abstract.SiteRepository):
     pass
 
 
-class MockGuestHouseRepository(Place[GuestHouse], A.GuestHouseRepository):
+class MockGuestHouseRepository(InMemoryPlaces[GuestHouse], abstract.GuestHouseRepository):
     def room(self, id: str, room_id: str):
         house = self.rows.get(id)
         room = next((r for r in house.rooms if r.id == room_id), None) if house else None

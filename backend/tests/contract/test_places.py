@@ -11,21 +11,21 @@ def free_days(guesthouses):
 
 
 def test_sites_are_read_by_id_and_listed_by_city_sorted_by_name_and_paged(sites):
-    sites.save(site("s2", "Beta"))
-    sites.save(site("s1", "Alpha"))
-    sites.save(site("s3", "Gamma", city="c2 town"))
+    sites.insert_or_replace(site("s2", "Beta"))
+    sites.insert_or_replace(site("s1", "Alpha"))
+    sites.insert_or_replace(site("s3", "Gamma", city="c2 town"))
 
     assert sites.get("s1").name.en == "Alpha"
     assert sites.get("nope") is None
-    assert [s.id for s in sites.get_many(["s3", "s1", "zzz"])] == ["s3", "s1"]  # the order asked for; unknown ids are skipped
-    assert [s.id for s in sites.list("c1", "en", 10, 0)] == ["s1", "s2"]  # the city text contains the filter
-    assert [s.id for s in sites.list(None, "en", 2, 1)] == ["s2", "s3"]  # offset and limit
-    assert len(sites.list(None, None, 100, 0)) == 3
+    assert [s.id for s in sites.get_many_by_ids(["s3", "s1", "zzz"])] == ["s3", "s1"]  # the order asked for; unknown ids are skipped
+    assert [s.id for s in sites.list_page("c1", "en", 10, 0)] == ["s1", "s2"]  # the city text contains the filter
+    assert [s.id for s in sites.list_page(None, "en", 2, 1)] == ["s2", "s3"]  # offset and limit
+    assert len(sites.list_page(None, None, 100, 0)) == 3
 
 
 def test_a_site_keeps_its_nearby_places_a_reference_once_and_can_be_deleted(sites):
-    sites.save(site("s2", "Beta", near=("s1",)))
-    sites.save(site("s1", "Alpha"))
+    sites.insert_or_replace(site("s2", "Beta", near=("s1",)))
+    sites.insert_or_replace(site("s1", "Alpha"))
 
     sites.add_reference("s1", "tours/t1")
     sites.add_reference("s1", "tours/t1")
@@ -38,7 +38,7 @@ def test_a_site_keeps_its_nearby_places_a_reference_once_and_can_be_deleted(site
 
 
 def test_the_nights_of_a_room_are_taken_and_given_back_all_or_none(guesthouses):
-    guesthouses.save(guesthouse())
+    guesthouses.insert_or_replace(guesthouse())
 
     guesthouses.take_dates("g1", "r1", [night(2), night(3)])
     assert free_days(guesthouses) == [1, 4, 5]
@@ -52,7 +52,7 @@ def test_the_nights_of_a_room_are_taken_and_given_back_all_or_none(guesthouses):
 
 
 def test_guesthouses_are_listed_by_city(guesthouses):
-    guesthouses.save(guesthouse("g1"))
+    guesthouses.insert_or_replace(guesthouse("g1"))
 
-    assert [g.id for g in guesthouses.list("c1", None, 10, 0)] == ["g1"]
-    assert guesthouses.list("elsewhere", None, 10, 0) == []
+    assert [g.id for g in guesthouses.list_page("c1", None, 10, 0)] == ["g1"]
+    assert guesthouses.list_page("elsewhere", None, 10, 0) == []

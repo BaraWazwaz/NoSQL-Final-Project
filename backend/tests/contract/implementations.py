@@ -12,7 +12,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.repositories import mock as M
+from app.repositories import mock
 
 from ..adapters.influx_testing import empty_influx_analytics
 from ..adapters.redis_testing import empty_redis_cache
@@ -22,30 +22,30 @@ def implementation(factory: Callable, name: str):
     return pytest.param(factory, id=name)
 
 
-ACCOUNTS = [implementation(M.MockAccountRepository, "mock")]
-SITES = [implementation(M.MockSiteRepository, "mock")]
-GUESTHOUSES = [implementation(M.MockGuestHouseRepository, "mock")]
-TOURS = [implementation(M.MockTourRepository, "mock")]
-BOOKINGS = [implementation(M.MockBookingRepository, "mock")]
-REVIEWS = [implementation(M.MockReviewRepository, "mock")]
-ANALYTICS = [implementation(M.MockAnalyticsRepository, "mock"), implementation(empty_influx_analytics, "influxdb")]
-SEARCH = [implementation(M.MockSearchRepository, "mock")]
-CACHE = [implementation(M.MockCacheRepository, "mock"), implementation(empty_redis_cache, "redis")]
+ACCOUNTS = [implementation(mock.MockAccountRepository, "mock")]
+SITES = [implementation(mock.MockSiteRepository, "mock")]
+GUESTHOUSES = [implementation(mock.MockGuestHouseRepository, "mock")]
+TOURS = [implementation(mock.MockTourRepository, "mock")]
+BOOKINGS = [implementation(mock.MockBookingRepository, "mock")]
+REVIEWS = [implementation(mock.MockReviewRepository, "mock")]
+ANALYTICS = [implementation(mock.MockAnalyticsRepository, "mock"), implementation(empty_influx_analytics, "influxdb")]
+SEARCH = [implementation(mock.MockSearchRepository, "mock")]
+CACHE = [implementation(mock.MockCacheRepository, "mock"), implementation(empty_redis_cache, "redis")]
 
 if os.getenv("FIRESTORE_EMULATOR_HOST"):
     from google.cloud.firestore import Client
 
-    from app.repositories import firestore as F
+    from app.repositories import firestore
 
     def empty(repository):
         return lambda: repository(Client(project=f"test-{uuid4().hex[:12]}"))  # the emulator gives every project id its own empty database
 
-    ACCOUNTS.append(implementation(empty(F.FirestoreAccountRepository), "firestore"))
-    SITES.append(implementation(empty(F.FirestoreSiteRepository), "firestore"))
-    GUESTHOUSES.append(implementation(empty(F.FirestoreGuestHouseRepository), "firestore"))
-    TOURS.append(implementation(empty(F.FirestoreTourRepository), "firestore"))
-    BOOKINGS.append(implementation(empty(F.FirestoreBookingRepository), "firestore"))
-    REVIEWS.append(implementation(empty(F.FirestoreReviewRepository), "firestore"))
+    ACCOUNTS.append(implementation(empty(firestore.FirestoreAccountRepository), "firestore"))
+    SITES.append(implementation(empty(firestore.FirestoreSiteRepository), "firestore"))
+    GUESTHOUSES.append(implementation(empty(firestore.FirestoreGuestHouseRepository), "firestore"))
+    TOURS.append(implementation(empty(firestore.FirestoreTourRepository), "firestore"))
+    BOOKINGS.append(implementation(empty(firestore.FirestoreBookingRepository), "firestore"))
+    REVIEWS.append(implementation(empty(firestore.FirestoreReviewRepository), "firestore"))
 
 if os.getenv("CHROMA_TEST_PORT"):
     from app.repositories.chroma import ChromaSearchRepository

@@ -16,10 +16,10 @@ class TourRepository(Referable):
     def get(self, id: str) -> Tour | None: ...
 
     @abstractmethod
-    def save(self, tour: Tour, /) -> None: ...
+    def insert_or_replace(self, tour: Tour, /) -> None: ...
 
     @abstractmethod
-    def list(
+    def list_page(
         self,
         site_id: str | None,
         guide_id: str | None,

@@ -6,22 +6,22 @@ from pydantic import TypeAdapter
 
 from ...errors import CapacityExceeded, NotFound
 from ...models.entities import GuestHouse, Room, Site
-from .. import abstract as A
-from .documents import Documents
+from .. import abstract
+from .documents import FirestoreCollection
 
 
-Place_T = TypeVar("Place_T", Site, GuestHouse)
+PlaceType = TypeVar("PlaceType", Site, GuestHouse)
 
 
-class Places(Documents[Place_T]):
+class FirestorePlaces(FirestoreCollection[PlaceType]):
     """Sites and guesthouses answer the same queries."""
 
-    def list(self, city, sort_name_in, limit, offset):
-        return self.find(limit=limit, offset=offset, keep=(lambda p: city.casefold() in p.city.casefold()) if city else None,
+    def list_page(self, city, sort_name_in, limit, offset):
+        return self.find_documents(limit=limit, offset=offset, filter_in_python=(lambda p: city.casefold() in p.city.casefold()) if city else None,
                          sort=(lambda p: (p.name.pick(sort_name_in).casefold(), p.id)) if sort_name_in else None)
 
 
-class FirestoreSiteRepository(Places[Site], A.SiteRepository):
+class FirestoreSiteRepository(FirestorePlaces[Site], abstract.SiteRepository):
     name, adapter = "sites", TypeAdapter(Site)
 
 
@@ -29,7 +29,7 @@ def room_of(house: GuestHouse | None, room_id: str) -> Room | None:
     return next((r for r in house.rooms if r.id == room_id), None) if house else None
 
 
-class FirestoreGuestHouseRepository(Places[GuestHouse], A.GuestHouseRepository):
+class FirestoreGuestHouseRepository(FirestorePlaces[GuestHouse], abstract.GuestHouseRepository):
     name, adapter = "guesthouses", TypeAdapter(GuestHouse)
 
     def take_dates(self, id, room_id, dates):
@@ -40,7 +40,7 @@ class FirestoreGuestHouseRepository(Places[GuestHouse], A.GuestHouseRepository):
                 raise CapacityExceeded("The room is not free on all of these nights")
             room.available_dates = [d for d in room.available_dates if d not in dates]
             return house
-        self.change(id, take)
+        self.update_atomically(id, take)
 
     def release_dates(self, id, room_id, dates):
         def release(house):
@@ -48,4 +48,4 @@ class FirestoreGuestHouseRepository(Places[GuestHouse], A.GuestHouseRepository):
                 return None
             room.available_dates = sorted({*room.available_dates, *dates})
             return house
-        self.change(id, release)
+        self.update_atomically(id, release)

@@ -9,10 +9,10 @@ def site_ref(id):
 
 
 def save_sample_accounts(accounts):
-    accounts.save(Guide(id="g1", name=text("Omar"), email="g1@test.example", expertise=[site_ref("s1"), site_ref("s2")]))
-    accounts.save(Guide(id="g2", name=text("Layla"), email="g2@test.example", expertise=[site_ref("s2")]))
-    accounts.save(Visitor(id="v1", name=text("Sara"), email="v1@test.example", interests=["food"]))
-    accounts.save(Admin(id="a1", name=text("Nour"), email="a1@test.example"))
+    accounts.insert_or_replace(Guide(id="g1", name=text("Omar"), email="g1@test.example", expertise=[site_ref("s1"), site_ref("s2")]))
+    accounts.insert_or_replace(Guide(id="g2", name=text("Layla"), email="g2@test.example", expertise=[site_ref("s2")]))
+    accounts.insert_or_replace(Visitor(id="v1", name=text("Sara"), email="v1@test.example", interests=["food"]))
+    accounts.insert_or_replace(Admin(id="a1", name=text("Nour"), email="a1@test.example"))
 
 
 def test_an_account_is_stored_as_the_class_of_its_role_and_found_by_its_exact_email(accounts):
@@ -36,9 +36,9 @@ def test_an_account_is_stored_as_the_class_of_its_role_and_found_by_its_exact_em
 def test_accounts_are_listed_by_role_and_guides_by_site_and_name(accounts):
     save_sample_accounts(accounts)
 
-    assert [a.id for a in accounts.list("GUIDE", 10, 0)] == ["g1", "g2"]
-    assert [a.id for a in accounts.list("VISITOR", 10, 0)] == ["v1"]
-    assert [a.id for a in accounts.list("GUIDE", 1, 1)] == ["g2"]  # limit and offset
+    assert [a.id for a in accounts.list_page("GUIDE", 10, 0)] == ["g1", "g2"]
+    assert [a.id for a in accounts.list_page("VISITOR", 10, 0)] == ["v1"]
+    assert [a.id for a in accounts.list_page("GUIDE", 1, 1)] == ["g2"]  # limit and offset
     assert [a.id for a in accounts.list_guides("s2", None, 10, 0)] == ["g1", "g2"]
     assert [a.id for a in accounts.list_guides("s1", None, 10, 0)] == ["g1"]
     assert [a.id for a in accounts.list_guides(None, "layl", 10, 0)] == ["g2"]  # "contains", ignoring case

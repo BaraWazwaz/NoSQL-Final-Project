@@ -15,7 +15,7 @@ class CacheRepository(ABC):
 
     @abstractmethod
     def set(self, key: str, value: object, ttl_seconds: int) -> None:
-        """Store a JSON-compatible value for `ttl_seconds`. Used right after a miss, with the answer read from the real database."""
+        """InMemoryCollection a JSON-compatible value for `ttl_seconds`. Used right after a miss, with the answer read from the real database."""
 
     @abstractmethod
     def delete(self, key: str) -> None:

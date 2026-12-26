@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import time
 
-from .. import abstract as A
+from .. import abstract
 from .store import lock
 
 
-class MockCacheRepository(A.CacheRepository):
+class MockCacheRepository(abstract.CacheRepository):
     def __init__(self) -> None:
         self.data: dict[str, tuple[object, float]] = {}
 

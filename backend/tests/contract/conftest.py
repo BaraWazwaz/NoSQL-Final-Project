@@ -1,7 +1,7 @@
 """One fixture per collection, run once for every implementation in implementations.py."""
 import pytest
 
-from . import implementations as I
+from . import implementations
 
 
 def fixture_for(name, implementations):
@@ -11,12 +11,12 @@ def fixture_for(name, implementations):
     return repository
 
 
-accounts = fixture_for("accounts", I.ACCOUNTS)
-sites = fixture_for("sites", I.SITES)
-guesthouses = fixture_for("guesthouses", I.GUESTHOUSES)
-tours = fixture_for("tours", I.TOURS)
-bookings = fixture_for("bookings", I.BOOKINGS)
-reviews = fixture_for("reviews", I.REVIEWS)
-analytics = fixture_for("analytics", I.ANALYTICS)
-search = fixture_for("search", I.SEARCH)
-cache = fixture_for("cache", I.CACHE)
+accounts = fixture_for("accounts", implementations.ACCOUNTS)
+sites = fixture_for("sites", implementations.SITES)
+guesthouses = fixture_for("guesthouses", implementations.GUESTHOUSES)
+tours = fixture_for("tours", implementations.TOURS)
+bookings = fixture_for("bookings", implementations.BOOKINGS)
+reviews = fixture_for("reviews", implementations.REVIEWS)
+analytics = fixture_for("analytics", implementations.ANALYTICS)
+search = fixture_for("search", implementations.SEARCH)
+cache = fixture_for("cache", implementations.CACHE)

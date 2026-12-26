@@ -18,8 +18,8 @@ from fastembed import TextEmbedding
 
 from ..errors import RepositoryUnavailable
 from ..models.enums import SearchKind
-from . import abstract as A
-from .sentiment import score
+from . import abstract
+from .sentiment import sentiment_score
 
 log = logging.getLogger(__name__)
 
@@ -30,26 +30,26 @@ CANDIDATES = 500  # how many of the nearest places are compared word by word
 
 
 @cache
-def model() -> TextEmbedding:
+def load_embedding_model() -> TextEmbedding:
     return TextEmbedding(MODEL, cache_dir=str(Path.home() / ".cache" / "fastembed"))
 
 
-def unit(vectors: np.ndarray) -> np.ndarray:
+def normalized(vectors: np.ndarray) -> np.ndarray:
     return vectors / np.linalg.norm(vectors, axis=-1, keepdims=True)
 
 
 def embed(texts: list[str]) -> np.ndarray:
     """One row of length 1 per text, so a dot product is the cosine similarity."""
-    return unit(np.array(list(model().embed(texts))))
+    return normalized(np.array(list(load_embedding_model().embed(texts))))
 
 
-def words(text: str) -> set[str]:
+def significant_words(text: str) -> set[str]:
     """Words without the differences people ignore when typing Arabic: vowel marks, forms of alef, final teh marbuta, "the"."""
     text = re.sub("[أإآ]", "ا", re.sub("[\u064b-\u0652]", "", text.lower())).replace("ة", "ه")
     return {re.sub("^(وال|بال|لل|ال)", "", word) for word in re.findall(r"\w+", text) if len(word) > 2}
 
 
-class ChromaSearchRepository(A.SearchRepository):
+class ChromaSearchRepository(abstract.SearchRepository):
     """Finds sites and guesthouses by meaning. Each place is stored in ChromaDB as one vector computed here, and a question is
     answered with the places whose vectors are nearest to the question's. It talks to the Chroma server with plain HTTP."""
 
@@ -58,7 +58,7 @@ class ChromaSearchRepository(A.SearchRepository):
         self.url = f"http://{host}:{port}/api/v2/tenants/default_tenant/databases/default_database/collections"
         self.prefix = prefix
 
-    def post(self, path: str, body: dict) -> dict:
+    def post_json(self, path: str, body: dict) -> dict:
         """Send one JSON request to the Chroma server and return its JSON answer. Any failure becomes RepositoryUnavailable (the API answers 503)."""
         request = urllib.request.Request(self.url + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
         try:
@@ -70,28 +70,28 @@ class ChromaSearchRepository(A.SearchRepository):
 
     def collection(self, kind: SearchKind) -> str:
         """The path of the collection of this kind (it is created on first use), e.g. `/<id>`."""
-        found = self.post("", {"name": f"{self.prefix}{kind.lower()}s", "get_or_create": True, "configuration": {"hnsw": {"space": "cosine"}}})
+        found = self.post_json("", {"name": f"{self.prefix}{kind.lower()}s", "get_or_create": True, "configuration": {"hnsw": {"space": "cosine"}}})
         return "/" + found["id"]
 
     def index(self, kind, id, text):
-        """Store or replace the vector of a place; `text` has one entry per language and the vector lies between them."""
-        vector = unit(embed(list(text.values())).mean(axis=0))
-        self.post(self.collection(kind) + "/upsert", {"ids": [id], "embeddings": [vector.tolist()], "documents": ["\n".join(text.values())]})
+        """InMemoryCollection or replace the vector of a place; `text` has one entry per language and the vector lies between them."""
+        vector = normalized(embed(list(text.values())).mean(axis=0))
+        self.post_json(self.collection(kind) + "/upsert", {"ids": [id], "embeddings": [vector.tolist()], "documents": ["\n".join(text.values())]})
 
     def delete(self, kind, id):
         """Remove a place from the index, e.g. when it is deleted."""
-        self.post(self.collection(kind) + "/delete", {"ids": [id]})
+        self.post_json(self.collection(kind) + "/delete", {"ids": [id]})
 
     def search(self, kind, query, limit, offset):
         """The ids of the places that best match `query`, best first, one page. Ranked by meaning, plus a bonus for the share of
         the question's words that the place really contains."""
-        asked = words(query)
-        found = self.post(self.collection(kind) + "/query", {"query_embeddings": [embed([query])[0].tolist()], "n_results": CANDIDATES,
+        asked = significant_words(query)
+        found = self.post_json(self.collection(kind) + "/query", {"query_embeddings": [embed([query])[0].tolist()], "n_results": CANDIDATES,
                                                              "include": ["distances", "documents"]})
-        scores = {id: 1 - distance + WORD_BONUS * len(asked & words(text)) / max(len(asked), 1)
+        scores = {id: 1 - distance + WORD_BONUS * len(asked & significant_words(text)) / max(len(asked), 1)
                   for id, distance, text in zip(found["ids"][0], found["distances"][0], found["documents"][0])}
         return sorted((id for id in scores if scores[id] >= MIN_SIMILARITY), key=lambda id: -scores[id])[offset:offset + limit]
 
     def sentiment(self, text):
         """-1 to +1, from the model in sentiment.py; it does not need ChromaDB, so reviews work while Chroma is down."""
-        return score(text)
+        return sentiment_score(text)

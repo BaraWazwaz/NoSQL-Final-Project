@@ -14,24 +14,24 @@ NO_FILTER = {"visitor_id": None, "listing_id": None, "listing_types": None, "sta
 
 
 def ids(bookings, **filters):
-    return [b.id for b in bookings.list(**{**NO_FILTER, **filters})]
+    return [b.id for b in bookings.list_page(**{**NO_FILTER, **filters})]
 
 
 def save_three_bookings(bookings):
-    bookings.save(booking("b1", "a1", listing="t1", title="Beta", price=50, day=2))
-    bookings.save(booking("b2", "a1", listing="t2", title="Alpha", price=300, day=9))
-    bookings.save(booking("b3", "a2", listing="t3", title="Gamma", price=100, day=5))
+    bookings.insert_or_replace(booking("b1", "a1", listing="t1", title="Beta", price=50, day=2))
+    bookings.insert_or_replace(booking("b2", "a1", listing="t2", title="Alpha", price=300, day=9))
+    bookings.insert_or_replace(booking("b3", "a2", listing="t3", title="Gamma", price=100, day=5))
     bookings.transition("b2", UNPAID, {"status": BookingStatus.PAID})
 
 
 def test_a_booking_changes_status_only_from_the_expected_one(bookings):
-    bookings.save(booking("b1"))
+    bookings.insert_or_replace(booking("b1"))
 
     paid = bookings.transition("b1", UNPAID, {"status": BookingStatus.PAID, "paid_at": NOW})
 
     assert paid.status == BookingStatus.PAID
     assert bookings.get("b1").paid_at == NOW
-    bookings.save(booking("b2", status=BookingStatus.PAID))
+    bookings.insert_or_replace(booking("b2", status=BookingStatus.PAID))
 
     with pytest.raises(InvalidTransition):  # b2 is paid already: nothing changes
         bookings.transition("b2", UNPAID, {"status": BookingStatus.CANCELLED})
@@ -43,8 +43,8 @@ def test_a_booking_changes_status_only_from_the_expected_one(bookings):
 
 
 def test_unpaid_bookings_past_their_time_expire_and_expired_ones_are_not_active(bookings):
-    bookings.save(booking("b1", status=BookingStatus.PAID))
-    bookings.save(booking("b2"))
+    bookings.insert_or_replace(booking("b1", status=BookingStatus.PAID))
+    bookings.insert_or_replace(booking("b2"))
 
     assert bookings.expire_due(NOW) == []
     assert [b.id for b in bookings.expire_due(NOW + timedelta(minutes=21))] == ["b2"]

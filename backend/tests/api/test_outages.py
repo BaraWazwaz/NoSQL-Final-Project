@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.clock import FrozenClock
 from app.config import Settings
-from app.container import build_container
+from app.app_services import build_app_services
 from app.errors import RepositoryUnavailable
 from app.main import create_app
 from app.models.common import LocalizedText
@@ -43,9 +43,9 @@ class FlakyCache(MockCacheRepository):
         return super().claim(key, ttl_seconds)
 
 
-def client_for(repos):
-    repos.accounts.save(Visitor(id="v1", name=LocalizedText(en="V"), email="v@test.example"))
-    c = build_container(repos, Settings(seed_on_start=False), clock=FrozenClock())
+def client_for(repositories):
+    repositories.accounts.insert_or_replace(Visitor(id="v1", name=LocalizedText(en="V"), email="v@test.example"))
+    c = build_app_services(repositories, Settings(seed_on_start=False), clock=FrozenClock())
     return TestClient(create_app(c)), {"X-Account-Id": "v1"}
 
 
@@ -85,14 +85,14 @@ def test_one_failure_below_the_threshold_does_not_open_the_circuit():
 
 def test_bookings_still_work_while_the_cache_is_down():
     # the idempotency key cannot be stored, so the request goes ahead unprotected
-    repos = mock_repositories()
+    repositories = mock_repositories()
     flaky = FlakyCache()
-    repos.cache = CircuitBreakerCache(flaky, retry_seconds=10)
-    client, H = client_for(repos)
+    repositories.cache = CircuitBreakerCache(flaky, retry_seconds=10)
+    client, H = client_for(repositories)
     with client:
-        admin = {"X-Account-Id": _admin(repos)}
+        admin = {"X-Account-Id": _admin(repositories)}
         site = client.post("/sites", data={"name_en": "S", "description_en": "d", "city": "c", "lat": 1, "lng": 1}, headers=admin).json()["id"]
-        repos.accounts.save(Guide(id="g1", name=LocalizedText(en="G"), email="g@test.example"))
+        repositories.accounts.insert_or_replace(Guide(id="g1", name=LocalizedText(en="G"), email="g@test.example"))
         start = FrozenClock().now() + timedelta(days=5)
         tour = client.post("/tours", data={"title_en": "T", "description_en": "d", "site_ids": [site], "starts_at": start.isoformat(),
                                            "ends_at": (start + timedelta(hours=2)).isoformat(), "capacity": 3, "price_per_person": 10},
@@ -103,32 +103,32 @@ def test_bookings_still_work_while_the_cache_is_down():
 
 
 def test_the_site_keeps_working_while_the_cache_is_down():
-    repos = mock_repositories()
+    repositories = mock_repositories()
     flaky = FlakyCache()
-    repos.cache = CircuitBreakerCache(flaky, retry_seconds=10)
-    client, H = client_for(repos)
+    repositories.cache = CircuitBreakerCache(flaky, retry_seconds=10)
+    client, H = client_for(repositories)
     with client:
         flaky.down = True
-        s = client.post("/sites", data={"name_en": "S", "description_en": "d", "city": "c", "lat": 1, "lng": 1}, headers={"X-Account-Id": _admin(repos)})
+        s = client.post("/sites", data={"name_en": "S", "description_en": "d", "city": "c", "lat": 1, "lng": 1}, headers={"X-Account-Id": _admin(repositories)})
         assert s.status_code == 201
         page = client.get(f"/sites/{s.json()['id']}/page", headers=H)
         assert (page.status_code, page.json()["cached"]) == (200, False)
 
 
-def _admin(repos):
-    repos.accounts.save(Admin(id="a1", name=LocalizedText(en="A"), email="a@test.example"))
+def _admin(repositories):
+    repositories.accounts.insert_or_replace(Admin(id="a1", name=LocalizedText(en="A"), email="a@test.example"))
     return "a1"
 
 
 class DownSites(MockSiteRepository):
-    def list(self, *args, **kwargs):
+    def list_page(self, *args, **kwargs):
         raise RepositoryUnavailable("Firestore is unreachable")
 
 
 def test_any_other_database_down_is_a_503():
-    repos = mock_repositories()
-    repos.sites = DownSites()
-    client, H = client_for(repos)
+    repositories = mock_repositories()
+    repositories.sites = DownSites()
+    client, H = client_for(repositories)
     with client:
         r = client.get("/sites", headers=H)
         assert (r.status_code, r.json()["error"]["code"]) == (503, "SERVICE_UNAVAILABLE")

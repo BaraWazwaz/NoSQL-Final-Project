@@ -5,23 +5,23 @@ from typing import cast
 
 from ...models.entities import Account, Guide, account_adapter
 from ...models.enums import Role
-from .. import abstract as A
-from .documents import Documents
+from .. import abstract
+from .documents import FirestoreCollection
 
 
-class FirestoreAccountRepository(Documents[Account], A.AccountRepository):
+class FirestoreAccountRepository(FirestoreCollection[Account], abstract.AccountRepository):
     name, adapter = "accounts", account_adapter
 
-    def dump(self, entity):
-        return super().dump(entity) | ({"site_ids": [s.id for s in entity.expertise]} if isinstance(entity, Guide) else {})
+    def to_stored_document(self, entity):
+        return super().to_stored_document(entity) | ({"site_ids": [s.id for s in entity.expertise]} if isinstance(entity, Guide) else {})
 
     def get_by_email(self, email):
-        return next(iter(self.find(("email", "==", email), limit=1)), None)
+        return next(iter(self.find_documents(("email", "==", email), limit=1)), None)
 
-    def list(self, role, limit, offset):
-        return self.find(("role", "==", role), limit=limit, offset=offset)
+    def list_page(self, role, limit, offset):
+        return self.find_documents(("role", "==", role), limit=limit, offset=offset)
 
     def list_guides(self, site_id, name, limit, offset):
-        guides = self.find(("role", "==", Role.GUIDE), ("site_ids", "array_contains", site_id or None), limit=limit, offset=offset,
-                           keep=(lambda g: g.name.contains(name)) if name else None)
+        guides = self.find_documents(("role", "==", Role.GUIDE), ("site_ids", "array_contains", site_id or None), limit=limit, offset=offset,
+                           filter_in_python=(lambda g: g.name.contains(name)) if name else None)
         return cast(list[Guide], guides)

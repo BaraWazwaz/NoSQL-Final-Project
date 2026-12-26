@@ -16,17 +16,17 @@ class SiteRepository(Referable):
     def get(self, id: str) -> Site | None: ...
 
     @abstractmethod
-    def get_many(self, ids: list[str]) -> list[Site]:
+    def get_many_by_ids(self, ids: list[str]) -> list[Site]:
         """In the order asked; unknown ids are skipped."""
 
     @abstractmethod
-    def save(self, site: Site, /) -> None: ...
+    def insert_or_replace(self, site: Site, /) -> None: ...
 
     @abstractmethod
     def delete(self, id: str) -> None: ...
 
     @abstractmethod
-    def list(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[Site]:
+    def list_page(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[Site]:
         """`city` is a case-insensitive "contains" on the city text. `sort_name_in` sorts by the name in that language; None: by id."""
 
 
@@ -37,16 +37,16 @@ class GuestHouseRepository(Referable):
     def get(self, id: str) -> GuestHouse | None: ...
 
     @abstractmethod
-    def get_many(self, ids: list[str]) -> list[GuestHouse]: ...
+    def get_many_by_ids(self, ids: list[str]) -> list[GuestHouse]: ...
 
     @abstractmethod
-    def save(self, guesthouse: GuestHouse, /) -> None: ...
+    def insert_or_replace(self, guesthouse: GuestHouse, /) -> None: ...
 
     @abstractmethod
     def delete(self, id: str) -> None: ...
 
     @abstractmethod
-    def list(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[GuestHouse]:
+    def list_page(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[GuestHouse]:
         """Same as the site list."""
 
     @abstractmethod
