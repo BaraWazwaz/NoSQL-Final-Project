@@ -33,7 +33,8 @@ def create_app(container: AppServices | None = None, settings: Settings | None =
         title="Heritage Tourism Platform API",
         version="0.3.0",
         lifespan=lifespan,
-        description="Login happens in the frontend: send the signed-in account's id in the `X-Account-Id` header on every call "
+        swagger_ui_parameters={"persistAuthorization": True},  # the account id stays after a page refresh
+        description="Login happens in the frontend: send the signed-in account's id in the `X-Account-Id` header on every call (in /docs: press Authorize once) "
         "(only visitor sign-up works without it). Bodies are form fields; booking details are query parameters. Texts are bilingual (`_ar`, `_en`).",
     )
     app.add_middleware(

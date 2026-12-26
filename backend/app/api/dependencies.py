@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, Header, Query, Request
+from fastapi import Depends, Query, Request, Security
+from fastapi.security import APIKeyHeader
 
 from ..app_services import AppServices
 from ..errors import Forbidden, Unauthorized
@@ -19,14 +20,16 @@ def get_app_services(request: Request) -> AppServices:
 AppServicesDep = Annotated[AppServices, Depends(get_app_services)]
 
 
+account_id_header = APIKeyHeader(
+    name="X-Account-Id",
+    auto_error=False,
+    description="Id of the signed-in account. Login happens in the frontend; the backend trusts this header. "
+    "In /docs press Authorize and enter it once for every request.",
+)
+
+
 def require_actor(
-    services: AppServicesDep,
-    x_account_id: Annotated[
-        str | None,
-        Header(
-            description="Id of the signed-in account. Login happens in the frontend; the backend trusts this header."
-        ),
-    ] = None,
+    services: AppServicesDep, x_account_id: Annotated[str | None, Security(account_id_header)]
 ) -> Account:
     """Everything except POST /accounts needs an account: there is no anonymous browsing."""
     if not x_account_id:
