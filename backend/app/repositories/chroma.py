@@ -1,4 +1,4 @@
-"""The ChromaDB adapter: semantic search, recommendations (a search for the visitor's interests) and review sentiment.
+"""The ChromaDB adapter: semantic search, recommendations (a search for the visitor's interests) and review sentiment (see sentiment.py).
 
 One collection for sites and one for guesthouses, one vector per place. The vectors come from a small multilingual model that runs inside the
 backend, because Chroma's own default model only understands English. Arabic and English texts with the same meaning get similar vectors.
@@ -19,14 +19,12 @@ from fastembed import TextEmbedding
 from ..errors import RepositoryUnavailable
 from ..models.enums import SearchKind
 from . import abstract as A
+from .sentiment import score
 
 log = logging.getLogger(__name__)
 
 MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"  # 384 numbers per text; about 240 MB, downloaded once
 MIN_SIMILARITY = 0.2  # Chroma always returns the nearest places, however far; below this they have nothing to do with the question
-
-POSITIVE = ("This was wonderful, I loved it", "Excellent experience, highly recommended", "كانت تجربة رائعة وأنصح بها", "مكان جميل ومميز")
-NEGATIVE = ("This was terrible, I hated it", "Bad experience, disappointing, not worth it", "كانت تجربة سيئة ولا أنصح بها", "مكان مزدحم ومخيب للآمال")
 
 
 @cache
@@ -41,12 +39,6 @@ def unit(vectors: np.ndarray) -> np.ndarray:
 def embed(texts: list[str]) -> np.ndarray:
     """One row of length 1 per text, so a dot product is the cosine similarity."""
     return unit(np.array(list(model().embed(texts))))
-
-
-@cache
-def mood() -> np.ndarray:
-    """Points from negative to positive reviews."""
-    return embed(list(POSITIVE)).mean(axis=0) - embed(list(NEGATIVE)).mean(axis=0)
 
 
 @contextmanager
@@ -86,4 +78,4 @@ class ChromaSearchRepository(A.SearchRepository):
         return near[offset:]
 
     def sentiment(self, text):
-        return float(np.clip(embed([text])[0] @ mood(), -1, 1))
+        return score(text)  # a model of its own: this works while Chroma is down

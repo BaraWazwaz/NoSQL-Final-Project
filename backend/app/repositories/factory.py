@@ -22,8 +22,9 @@ def default_repositories(settings: Settings) -> Repositories:
     else:
         add_default_accounts(repos)  # mock only
     if host := os.getenv("CHROMA_HOST"):
+        from . import sentiment
         from .chroma import ChromaSearchRepository, model
-        model()  # load it now (the first time: download it), not during somebody's request
+        model(), sentiment.load()  # load them now (the first time: download them), not during somebody's request
         repos.search = ChromaSearchRepository(host, int(os.getenv("CHROMA_PORT", "8001")))
     repos.cache = CircuitBreakerCache(repos.cache, settings.cache_retry_seconds)
     return repos

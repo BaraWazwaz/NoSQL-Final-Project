@@ -324,8 +324,8 @@ class SearchRepository(ABC):
 
     @abstractmethod
     def sentiment(self, text: str) -> float:
-        """Score a review's content from -1 (very negative) to +1 (very positive) with embeddings, e.g. similarity to
-        positive minus similarity to negative anchor sentences. The service turns the score into a label."""
+        """Score a review's content from -1 (very negative) to +1 (very positive) with a pretrained model.
+        The service turns the score into a label."""
 
 
 class PhotoRepository(ABC):

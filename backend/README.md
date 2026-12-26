@@ -29,7 +29,8 @@ app/
 │   ├── abstract.py        # THE CONTRACT: one abstract repository per collection, plus cache, analytics, search
 │   ├── mock.py            # in-memory implementations: used by tests and, for now, by the app
 │   ├── firestore.py       # the Firestore adapter: accounts, sites, guesthouses, tours, bookings, reviews
-│   ├── chroma.py          # the ChromaDB adapter: semantic search, recommendations, review sentiment
+│   ├── chroma.py          # the ChromaDB adapter: semantic search, recommendations
+│   ├── sentiment.py       # review sentiment: a small pretrained model, used by chroma.py
 │   ├── factory.py         # default_repositories(): which implementations the app runs on
 │   └── circuit_breaker.py # circuit breaker around the cache
 ├── models/            # entities, enums
@@ -59,7 +60,7 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 | Khalid | accounts, sites, guesthouses, tours (Firestore) | `take_dates`, `release_dates`, `add_participant` and `remove_participant` are atomic checks. `add_reference` appends to `referenced_at`. Accounts are stored with their `role`; `account_adapter` rebuilds the right class |
 | Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is atomic |
 | Khalid | photos (Firestore object storage) | `save(filename, bytes)` returns a `PhotoMeta` with a public url |
-| Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from embeddings |
+| Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from a pretrained model |
 | Ameer | cache (Redis) | `get`, `set` with TTL, `delete_prefix` (SCAN, never KEYS), `claim` (SET NX EX) |
 | Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times |
 
@@ -77,9 +78,11 @@ No composite indexes are needed: "contains" filters, and filters combined with a
 
 ### ChromaDB
 
-Start the containers and set `CHROMA_HOST=localhost` in `.env`; leave it empty to stay on the mock. The first start downloads the embedding model (about 240 MB) to `~/.cache/fastembed`.
+Start the containers and set `CHROMA_HOST=localhost` in `.env`; leave it empty to stay on the mock. The first start downloads two models: embeddings (about 240 MB, to `~/.cache/fastembed`) and sentiment (about 140 MB, to `~/.cache/huggingface`).
 
 Each site and guesthouse is one vector made from its Arabic and English name and description. A recommendation is a semantic search for the visitor's interests ("hiking, nature"), so it works in both languages and follows profile edits at once. Places less similar than `MIN_SIMILARITY` (0.2) are left out. Places are indexed when they are saved: those stored while the mock was in use are not in Chroma until they are saved again.
+
+Review sentiment comes from `multilingual-sentiment-analysis`, a small DistilBERT. On 50 reviews written for this project it got 42 labels right; it misses some dialect ("ما عجبني المكان" counts as positive).
 
 To run the search contract test on a real server: `CHROMA_TEST_PORT=8001 ./scripts/test.sh tests/contract`.
 
