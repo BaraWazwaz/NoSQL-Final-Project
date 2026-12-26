@@ -5,16 +5,15 @@ backend, because Chroma's own default model only understands English. Arabic and
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
-from contextlib import contextmanager
+import urllib.error
+import urllib.request
 from functools import cache
 from pathlib import Path
 
-import chromadb
-import httpx
 import numpy as np
-from chromadb.errors import ChromaError
 from fastembed import TextEmbedding
 
 from ..errors import RepositoryUnavailable
@@ -50,43 +49,49 @@ def words(text: str) -> set[str]:
     return {re.sub("^(وال|بال|لل|ال)", "", word) for word in re.findall(r"\w+", text) if len(word) > 2}
 
 
-@contextmanager
-def chroma_errors():
-    try:
-        yield
-    except (httpx.TransportError, ValueError, ChromaError) as error:  # the client reports a server it cannot reach as a ValueError
-        log.warning("ChromaDB: %s", error)
-        raise RepositoryUnavailable("ChromaDB is unreachable") from error
-
-
 class ChromaSearchRepository(A.SearchRepository):
-    def __init__(self, host: str, port: int, prefix: str = "") -> None:
-        self.host, self.port, self.prefix = host, port, prefix
-        self.client = None
+    """Finds sites and guesthouses by meaning. Each place is stored in ChromaDB as one vector computed here, and a question is
+    answered with the places whose vectors are nearest to the question's. It talks to the Chroma server with plain HTTP."""
 
-    def collection(self, kind: SearchKind):
-        """Connects on first use: the rest of the site works while Chroma is down."""
-        if self.client is None:
-            self.client = chromadb.HttpClient(host=self.host, port=self.port)
-        return self.client.get_or_create_collection(f"{self.prefix}{kind.lower()}s", embedding_function=None, configuration={"hnsw": {"space": "cosine"}})
+    def __init__(self, host: str, port: int, prefix: str = "") -> None:
+        """`prefix` is put before the collection names, so tests can use collections of their own."""
+        self.url = f"http://{host}:{port}/api/v2/tenants/default_tenant/databases/default_database/collections"
+        self.prefix = prefix
+
+    def post(self, path: str, body: dict) -> dict:
+        """Send one JSON request to the Chroma server and return its JSON answer. Any failure becomes RepositoryUnavailable (the API answers 503)."""
+        request = urllib.request.Request(self.url + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                return json.load(response)
+        except (OSError, urllib.error.HTTPError) as error:  # unreachable, timed out or refused
+            log.warning("ChromaDB: %s", error)
+            raise RepositoryUnavailable("ChromaDB is unreachable") from error
+
+    def collection(self, kind: SearchKind) -> str:
+        """The path of the collection of this kind (it is created on first use), e.g. `/<id>`."""
+        found = self.post("", {"name": f"{self.prefix}{kind.lower()}s", "get_or_create": True, "configuration": {"hnsw": {"space": "cosine"}}})
+        return "/" + found["id"]
 
     def index(self, kind, id, text):
-        vector = unit(embed(list(text.values())).mean(axis=0))  # between the Arabic and the English text
-        with chroma_errors():
-            self.collection(kind).upsert(ids=[id], embeddings=[vector.tolist()], documents=["\n".join(text.values())])
+        """Store or replace the vector of a place; `text` has one entry per language and the vector lies between them."""
+        vector = unit(embed(list(text.values())).mean(axis=0))
+        self.post(self.collection(kind) + "/upsert", {"ids": [id], "embeddings": [vector.tolist()], "documents": ["\n".join(text.values())]})
 
     def delete(self, kind, id):
-        with chroma_errors():
-            self.collection(kind).delete(ids=[id])
+        """Remove a place from the index, e.g. when it is deleted."""
+        self.post(self.collection(kind) + "/delete", {"ids": [id]})
 
     def search(self, kind, query, limit, offset):
-        """By meaning, plus a bonus for the share of the question's words that the place really contains."""
-        vector, asked = embed([query])[0].tolist(), words(query)
-        with chroma_errors():
-            found = self.collection(kind).query(query_embeddings=[vector], n_results=CANDIDATES, include=["distances", "documents"])
+        """The ids of the places that best match `query`, best first, one page. Ranked by meaning, plus a bonus for the share of
+        the question's words that the place really contains."""
+        asked = words(query)
+        found = self.post(self.collection(kind) + "/query", {"query_embeddings": [embed([query])[0].tolist()], "n_results": CANDIDATES,
+                                                             "include": ["distances", "documents"]})
         scores = {id: 1 - distance + WORD_BONUS * len(asked & words(text)) / max(len(asked), 1)
                   for id, distance, text in zip(found["ids"][0], found["distances"][0], found["documents"][0])}
         return sorted((id for id in scores if scores[id] >= MIN_SIMILARITY), key=lambda id: -scores[id])[offset:offset + limit]
 
     def sentiment(self, text):
-        return score(text)  # a model of its own: this works while Chroma is down
+        """-1 to +1, from the model in sentiment.py; it does not need ChromaDB, so reviews work while Chroma is down."""
+        return score(text)

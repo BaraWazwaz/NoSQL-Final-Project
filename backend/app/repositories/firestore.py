@@ -14,7 +14,7 @@ from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from datetime import datetime
 from operator import attrgetter
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, TypeVar, cast
 
 from google.api_core import exceptions as google_errors
 from google.api_core.retry import Retry
@@ -85,8 +85,8 @@ class Documents(Generic[T]):
     @firestore_errors()
     def change(self, id: str, edit: Callable[[T | None], T | None]) -> T | None:
         """Atomic read, `edit` and write of one document: the write only counts if the document is still the one that was read, otherwise
-        everything is done again on the new one. `edit` returns what to store (None: nothing) or raises to give up; it must not have side effects.
-        Not a Firestore transaction on purpose: those lock the document, and when many visitors book the same tour at once they block each other."""
+        everything is done again on the new one. `edit` returns what to store (None: nothing) or raises to give up. Used for bookings, so
+        two visitors never take the last seat."""
         ref = self.collection.document(id)
         for _ in range(100):  # a failed round means that somebody else's write succeeded, so this ends
             snapshot = ref.get(**CALL)
@@ -145,8 +145,9 @@ class FirestoreAccountRepository(Documents[Account], A.AccountRepository):
         return self.find(("role", "==", role), limit=limit, offset=offset)
 
     def list_guides(self, site_id, name, limit, offset):
-        return self.find(("role", "==", Role.GUIDE), ("site_ids", "array_contains", site_id or None), limit=limit, offset=offset,
-                         keep=(lambda g: g.name.contains(name)) if name else None)
+        guides = self.find(("role", "==", Role.GUIDE), ("site_ids", "array_contains", site_id or None), limit=limit, offset=offset,
+                           keep=(lambda g: g.name.contains(name)) if name else None)
+        return cast(list[Guide], guides)
 
 
 Place_T = TypeVar("Place_T", Site, GuestHouse)
@@ -249,7 +250,7 @@ class FirestoreBookingRepository(Documents[Booking], A.BookingRepository):
             if booking.status not in expected:
                 raise InvalidTransition(f"Booking is {booking.status}", status=booking.status)
             return Booking.model_validate({**booking.model_dump(), **changes})
-        return self.change(booking_id, move)
+        return cast(Booking, self.change(booking_id, move))
 
     def expire_due(self, now):
         """Booking by booking: of two requests that find the same one, only one expires it and gives its seat back."""

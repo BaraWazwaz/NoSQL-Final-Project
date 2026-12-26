@@ -28,6 +28,6 @@ def score(text: str) -> float:
     """-1 (very negative) to +1 (very positive)."""
     tokenizer, session = load()
     words = tokenizer.encode(text)
-    logits = session.run(None, {"input_ids": np.array([words.ids]), "attention_mask": np.array([words.attention_mask])})[0][0]
+    logits = np.asarray(session.run(None, {"input_ids": np.array([words.ids]), "attention_mask": np.array([words.attention_mask])})[0])[0]
     probabilities = np.exp(logits - logits.max())
     return float(probabilities / probabilities.sum() @ WEIGHTS)

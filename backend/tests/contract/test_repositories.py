@@ -6,6 +6,7 @@ and run `pytest tests/contract`. The mock one is the reference behaviour. Each f
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -20,15 +21,15 @@ from app.repositories import mock as M
 from app.repositories.abstract import AnalyticsEvent
 
 # Add the real implementations here, next to the mock ones.
-ACCOUNTS = [M.MockAccountRepository]
-SITES = [M.MockSiteRepository]
-GUESTHOUSES = [M.MockGuestHouseRepository]
-TOURS = [M.MockTourRepository]
-BOOKINGS = [M.MockBookingRepository]
-REVIEWS = [M.MockReviewRepository]
-ANALYTICS = [M.MockAnalyticsRepository]
-SEARCH = [M.MockSearchRepository]
-CACHE = [M.MockCacheRepository]
+ACCOUNTS: list[Callable] = [M.MockAccountRepository]
+SITES: list[Callable] = [M.MockSiteRepository]
+GUESTHOUSES: list[Callable] = [M.MockGuestHouseRepository]
+TOURS: list[Callable] = [M.MockTourRepository]
+BOOKINGS: list[Callable] = [M.MockBookingRepository]
+REVIEWS: list[Callable] = [M.MockReviewRepository]
+ANALYTICS: list[Callable] = [M.MockAnalyticsRepository]
+SEARCH: list[Callable] = [M.MockSearchRepository]
+CACHE: list[Callable] = [M.MockCacheRepository]
 
 if os.getenv("FIRESTORE_EMULATOR_HOST"):  # only ever the emulator, never the real project
     from google.cloud.firestore import Client
@@ -45,10 +46,10 @@ if os.getenv("FIRESTORE_EMULATOR_HOST"):  # only ever the emulator, never the re
     BOOKINGS.append(empty(F.FirestoreBookingRepository))
     REVIEWS.append(empty(F.FirestoreReviewRepository))
 
-if port := os.getenv("CHROMA_TEST_PORT"):  # a running Chroma server; the tests use collections of their own
+if os.getenv("CHROMA_TEST_PORT"):  # a running Chroma server; the tests use collections of their own
     from app.repositories.chroma import ChromaSearchRepository
 
-    SEARCH.append(lambda: ChromaSearchRepository("localhost", int(port), prefix=f"test-{uuid4().hex[:12]}-"))
+    SEARCH.append(lambda: ChromaSearchRepository("localhost", int(os.environ["CHROMA_TEST_PORT"]), prefix=f"test-{uuid4().hex[:12]}-"))
 
 NOW = datetime(2026, 6, 1, 9, tzinfo=timezone.utc)
 GEO = {"lat": 1, "lng": 1}
