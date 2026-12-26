@@ -8,6 +8,8 @@ University NoSQL project: visitors discover heritage sites, guides and guesthous
 | [`frontend/`](frontend/README.md) | Next.js app | Yaman |
 | [`containers/`](containers/README.md) | Docker Compose for Redis, InfluxDB and ChromaDB | Ameer, Khalid |
 
+How AI was used in this repository: [`AI_USAGE.md`](AI_USAGE.md).
+
 Databases: **Firestore** (accounts, sites, guesthouses with rooms, tours, bookings, reviews), **Redis** (cache), **InfluxDB** (analytics), **ChromaDB** (semantic search and review sentiment).
 
 Run everything from the project root with the scripts in [`scripts/`](scripts). Every directory has its own `scripts/` with the same names for its part (`backend/scripts`, `frontend/scripts`, `containers/scripts`).
