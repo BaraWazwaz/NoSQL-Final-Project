@@ -1,13 +1,8 @@
-"""Settings from environment variables (and backend/.env)."""
+"""The settings of the app, read from environment variables. The scripts in backend/scripts load backend/.env into them first."""
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-
-try:  # python-dotenv ships with uvicorn[standard]
-    from dotenv import load_dotenv
-except ImportError:  # pragma: no cover
-    load_dotenv = None
 
 
 @dataclass(frozen=True)
@@ -20,8 +15,6 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        if load_dotenv:
-            load_dotenv(override=False)
         e = os.environ.get
         return cls(
             seed_on_start=e("SEED_ON_START", "true").lower() in {"1", "true", "yes"},
