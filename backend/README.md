@@ -15,7 +15,7 @@ cd backend
 ./scripts/openapi.sh  # writes openapi.json for a typed frontend client
 ```
 
-Sample data (Arabic and English) loads on every start while `SEED_ON_START=true`. The same dataset goes into real databases with `./scripts/seed.sh` (it skips if the data is already there).
+Sample data (Arabic and English) loads on every start while `SEED_ON_START=true`. The same dataset goes into real databases with `./scripts/seed.sh` (if the data is already there it only renews the search index).
 
 ## Layout
 
@@ -80,7 +80,7 @@ No composite indexes are needed: "contains" filters, and filters combined with a
 
 Start the containers and set `CHROMA_HOST=localhost` in `.env`; leave it empty to stay on the mock. The first start downloads two models: embeddings (about 240 MB, to `~/.cache/fastembed`) and sentiment (about 140 MB, to `~/.cache/huggingface`).
 
-Each site and guesthouse is one vector made from its Arabic and English name and description. A recommendation is a semantic search for the visitor's interests ("hiking, nature"), so it works in both languages and follows profile edits at once. Places less similar than `MIN_SIMILARITY` (0.2) are left out. Places are indexed when they are saved: those stored while the mock was in use are not in Chroma until they are saved again.
+Each site and guesthouse is one vector made from its Arabic and English name, description, city and services. A search ranks places by meaning, plus a bonus (`WORD_BONUS`) for words of the question that the place really contains, so names and cities are found too. A recommendation is a semantic search for the visitor's interests ("hiking, nature"), so it works in both languages and follows profile edits at once. Places less similar than `MIN_SIMILARITY` (0.2) are left out. Places are indexed when they are saved: `./scripts/seed.sh` indexes everything again, for places stored while the mock was in use or after `index_text` changed.
 
 Review sentiment comes from `multilingual-sentiment-analysis`, a small DistilBERT. On 50 reviews written for this project it got 42 labels right; it misses some dialect ("ما عجبني المكان" counts as positive).
 

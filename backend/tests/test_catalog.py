@@ -28,6 +28,8 @@ def test_semantic_search_stands_in_for_the_vector_database(world: Api):
     assert ids(w.client.get("/sites/search?q=fortress", headers=H)) == [w.site2]
     assert ids(w.client.get("/guesthouses/search?q=olive", headers=H)) == [w.house]
     assert ids(w.client.get("/sites/search?q=olive", headers=H)) == []  # a guesthouse is not a site
+    city = w.client.get(f"/sites/{w.site2}", headers=H).json()["city"]
+    assert w.site2 in ids(w.client.get("/sites/search", params={"q": city}, headers=H))  # the city counts too
 
 
 def test_recommendations_follow_the_visitors_interests(world: Api):

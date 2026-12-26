@@ -6,6 +6,7 @@ backend, because Chroma's own default model only understands English. Arabic and
 from __future__ import annotations
 
 import logging
+import re
 from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
@@ -25,6 +26,8 @@ log = logging.getLogger(__name__)
 
 MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"  # 384 numbers per text; about 240 MB, downloaded once
 MIN_SIMILARITY = 0.2  # Chroma always returns the nearest places, however far; below this they have nothing to do with the question
+WORD_BONUS = 0.2  # added when a place contains every word of the question: the model alone can miss names and short words
+CANDIDATES = 500  # how many of the nearest places are compared word by word
 
 
 @cache
@@ -39,6 +42,12 @@ def unit(vectors: np.ndarray) -> np.ndarray:
 def embed(texts: list[str]) -> np.ndarray:
     """One row of length 1 per text, so a dot product is the cosine similarity."""
     return unit(np.array(list(model().embed(texts))))
+
+
+def words(text: str) -> set[str]:
+    """Words without the differences people ignore when typing Arabic: vowel marks, forms of alef, final teh marbuta, "the"."""
+    text = re.sub("[أإآ]", "ا", re.sub("[\u064b-\u0652]", "", text.lower())).replace("ة", "ه")
+    return {re.sub("^(وال|بال|لل|ال)", "", word) for word in re.findall(r"\w+", text) if len(word) > 2}
 
 
 @contextmanager
@@ -71,11 +80,13 @@ class ChromaSearchRepository(A.SearchRepository):
             self.collection(kind).delete(ids=[id])
 
     def search(self, kind, query, limit, offset):
-        vector = embed([query])[0].tolist()
+        """By meaning, plus a bonus for the share of the question's words that the place really contains."""
+        vector, asked = embed([query])[0].tolist(), words(query)
         with chroma_errors():
-            found = self.collection(kind).query(query_embeddings=[vector], n_results=offset + limit, include=["distances"])
-        near = [id for id, distance in zip(found["ids"][0], found["distances"][0]) if 1 - distance >= MIN_SIMILARITY]
-        return near[offset:]
+            found = self.collection(kind).query(query_embeddings=[vector], n_results=CANDIDATES, include=["distances", "documents"])
+        scores = {id: 1 - distance + WORD_BONUS * len(asked & words(text)) / max(len(asked), 1)
+                  for id, distance, text in zip(found["ids"][0], found["distances"][0], found["documents"][0])}
+        return sorted((id for id in scores if scores[id] >= MIN_SIMILARITY), key=lambda id: -scores[id])[offset:offset + limit]
 
     def sentiment(self, text):
         return score(text)  # a model of its own: this works while Chroma is down

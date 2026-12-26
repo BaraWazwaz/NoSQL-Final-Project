@@ -309,7 +309,7 @@ class AnalyticsRepository(ABC):
 
 
 class SearchRepository(ABC):
-    """ChromaDB + embeddings: one collection for sites, one for guesthouses; the text is the bilingual name and description."""
+    """ChromaDB + embeddings: one collection for sites, one for guesthouses; the text is the bilingual name, description, city and services."""
 
     @abstractmethod
     def index(self, kind: SearchKind, id: str, text: dict[str, str]) -> None:

@@ -26,8 +26,10 @@ def nearby_of(r, data: PlaceIn, own_id: str) -> tuple[list[NearbyRef], list[Near
 
 
 def index_text(place: Site | GuestHouse) -> dict[str, str]:
-    text = {lang: " ".join(filter(None, [getattr(place.name, lang), getattr(place.description, lang)])) for lang in ("ar", "en")}
-    return {k: v for k, v in text.items() if v}
+    """What a search can find a place by, per language: name, description, city and, for a guesthouse, its services."""
+    parts = [place.name, place.description, *(place.services if isinstance(place, GuestHouse) else [])]
+    text = {lang: ". ".join(filter(None, (getattr(part, lang) for part in parts))) for lang in ("ar", "en")}
+    return {k: f"{v}. {place.city}" for k, v in text.items() if v}
 
 
 def interests_of(actor: Account) -> str:

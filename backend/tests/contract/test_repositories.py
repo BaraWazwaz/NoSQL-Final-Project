@@ -285,6 +285,11 @@ def test_search_by_kind_and_sentiment(search):
     assert search.search(SearchKind.SITE, "fortress", 10, 0) == ["s1"]
     assert search.search(SearchKind.GUESTHOUSE, "fortress", 10, 0) == ["g1"]
     assert search.search(SearchKind.SITE, "قلعة", 10, 0) == ["s1"]
+    search.index(SearchKind.SITE, "s3", {"en": "Fortress museum"})
+    both = search.search(SearchKind.SITE, "fortress", 10, 0)
+    assert sorted(both) == ["s1", "s3"]
+    assert [search.search(SearchKind.SITE, "fortress", 1, n) for n in range(3)] == [[both[0]], [both[1]], []]  # pages follow the same order
+    search.delete(SearchKind.SITE, "s3")
     search.delete(SearchKind.SITE, "s1")
     assert search.search(SearchKind.SITE, "fortress", 10, 0) == []
     assert search.sentiment("Wonderful, beautiful, I loved it") > 0.2
