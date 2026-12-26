@@ -11,10 +11,10 @@ Teammates: derive the class you own, implement every method, and put your instan
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -26,7 +26,15 @@ from ..models.enums import BookingStatus, ListingType, MetricKind, ReviewTarget,
 # =============================================================== Firestore
 
 
-class Referable(ABC):
+class Editable(ABC):
+    @abstractmethod
+    def change(self, id: str, edit: Callable[[Any], Any]) -> Any:
+        """ATOMIC read, edit, write: `edit` gets the stored document (None: unknown id) and returns what to store (None: nothing) or raises to
+        give up. Returns what was stored. `edit` may run more than once, so it only computes. Use this and not get + save to edit a document that
+        others change too: a booking takes its seat or nights at any moment, and `save` would write the old list back."""
+
+
+class Referable(Editable):
     """Documents that other documents embed a copy of carry `referenced_at` (see services/references.py)."""
 
     @abstractmethod
@@ -138,7 +146,7 @@ class TourRepository(Referable):
         """ATOMIC. Quietly do nothing if absent."""
 
 
-class BookingRepository(ABC):
+class BookingRepository(Editable):
     """Firestore: `bookings`."""
 
     @abstractmethod
@@ -192,7 +200,7 @@ class RatingRow(BaseModel):
     average: float
 
 
-class ReviewRepository(ABC):
+class ReviewRepository(Editable):
     """Firestore: `reviews`."""
 
     @abstractmethod
@@ -329,11 +337,14 @@ class SearchRepository(ABC):
 
 
 class PhotoRepository(ABC):
-    """Object storage (Firestore storage). The mock keeps files in the gitignored `media/` folder."""
+    """The uploaded files; the API serves them at /media/{filename}. The mock keeps them in the gitignored `media/` folder."""
 
     @abstractmethod
     def save(self, filename: str, content: bytes) -> PhotoMeta:
         """Store the file and return its metadata (`url` is what clients put in <img src>)."""
+
+    @abstractmethod
+    def load(self, filename: str) -> bytes | None: ...
 
 
 @dataclass

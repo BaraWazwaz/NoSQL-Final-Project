@@ -50,8 +50,7 @@ class AccountService:
             changes["expertise"] = self._expertise(patch.expertise_site_ids)
         if unknown := [k for k in changes if k not in type(account).model_fields]:
             raise Invalid(f"A {account.role} account has no field: {', '.join(unknown)}")
-        updated = account.model_copy(update=changes)
-        self.r.accounts.save(updated)
+        updated = self.r.accounts.change(id, lambda stored: stored.model_copy(update=changes))
         if isinstance(updated, (Visitor, Guide)):
             self.refs.propagate("accounts", updated)
             self.refs.register("accounts", updated)

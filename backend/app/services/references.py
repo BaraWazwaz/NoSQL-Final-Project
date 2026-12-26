@@ -129,17 +129,18 @@ class References:
         return out
 
     def propagate(self, collection: str, source: Any) -> None:
-        """After `source` changed, rewrite its copies. Shortcut: read-modify-write of whole holders, so an edit that races
-        with a booking on the same tour can lose that booking's seat; use field-level updates in the real repositories."""
+        """After `source` changed, rewrite its copies, and nothing else in the documents that hold them."""
         copies = copies_of(source)
         for path in source.referenced_at:
             name, holder_id = path.split("/", 1)
-            if (holder := self.r.collection(name).get(holder_id)) is not None and rewrite(holder, copies):
-                self.r.collection(name).save(holder)
+            self.r.collection(name).change(holder_id, lambda holder: holder if holder is not None and rewrite(holder, copies) else None)
 
     def forget(self, collection: str, id: str) -> None:
         """The original is being deleted: remove its copies from the lists that hold them."""
-        source = self.r.collection(collection).get(id)
+        types = tuple(type(c) for c in copies_of(self.r.collection(collection).get(id)))
+
+        def stripped(holder: Any) -> Any:
+            strip(holder, types, id)
+            return holder
         for name, holder in self.holders(collection, id):
-            strip(holder, tuple(type(c) for c in copies_of(source)), id)
-            self.r.collection(name).save(holder)
+            self.r.collection(name).change(holder.id, stripped)

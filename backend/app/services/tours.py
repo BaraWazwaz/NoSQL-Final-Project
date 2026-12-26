@@ -53,30 +53,36 @@ class TourService:
         return t
 
     def update(self, id: str, data: TourIn, actor: Account) -> Tour:
-        t = self._own(id, actor)
+        self._own(id, actor)
         self._check(data)
-        if t.status != TourStatus.SCHEDULED:
-            raise Conflict(f"A {t.status} tour cannot be edited")
-        if t.participants and (data.starts_at != t.starts_at or data.ends_at != t.ends_at):
-            raise Conflict("Cannot move a tour that already has bookings; cancel it and create another")
-        if data.capacity < len(t.participants):
-            raise Conflict(f"Capacity cannot go below the {len(t.participants)} seats already taken")
-        updated = Tour(id=id, **data.model_dump(exclude={"site_ids"}), guide=t.guide, sites=self._sites(data.site_ids), participants=t.participants,
-                       status=t.status, referenced_at=t.referenced_at)
-        self.r.tours.save(updated)
+        sites = self._sites(data.site_ids)
+
+        def edit(t: Tour) -> Tour:
+            if t.status != TourStatus.SCHEDULED:
+                raise Conflict(f"A {t.status} tour cannot be edited")
+            if t.participants and (data.starts_at != t.starts_at or data.ends_at != t.ends_at):
+                raise Conflict("Cannot move a tour that already has bookings; cancel it and create another")
+            if data.capacity < len(t.participants):
+                raise Conflict(f"Capacity cannot go below the {len(t.participants)} seats already taken")
+            return Tour(id=id, **data.model_dump(exclude={"site_ids"}), guide=t.guide, sites=sites, participants=t.participants,
+                        status=t.status, referenced_at=t.referenced_at)
+        updated = self.r.tours.change(id, edit)
         self.refs.register("tours", updated)
         self.refs.propagate("tours", updated)
         self.ctx.invalidate()
         return updated
 
-    def _move(self, id: str, actor: Account, allowed: Collection[TourStatus], to: TourStatus) -> Tour:
-        t = self._own(id, actor)
-        if t.status not in allowed:
-            raise Conflict(f"A {t.status} tour cannot become {to}")
-        t.status = to
-        self.r.tours.save(t)
+    def _move(self, id: str, actor: Account, allowed: Collection[TourStatus], to: TourStatus, *, desk_ok: bool = False) -> Tour:
+        self._own(id, actor, desk_ok=desk_ok)
+
+        def edit(t: Tour) -> Tour:
+            if t.status not in allowed:
+                raise Conflict(f"A {t.status} tour cannot become {to}")
+            t.status = to
+            return t
+        moved = self.r.tours.change(id, edit)
         self.ctx.invalidate()
-        return t
+        return moved
 
     def start(self, id: str, actor: Account) -> Tour:
         """After registering the present visitors (POST /bookings/{id}/attend)."""
@@ -87,11 +93,7 @@ class TourService:
 
     def cancel(self, id: str, actor: Account) -> tuple[Tour, int]:
         """The guide (or the desk) aborts a SCHEDULED or RUNNING tour: every booking is refunded in full."""
-        t = self._own(id, actor, desk_ok=True)
-        if t.status not in (TourStatus.SCHEDULED, TourStatus.RUNNING):
-            raise Conflict(f"A {t.status} tour cannot be cancelled")
-        t.status = TourStatus.CANCELLED
-        self.r.tours.save(t)
+        self._move(id, actor, (TourStatus.SCHEDULED, TourStatus.RUNNING), TourStatus.CANCELLED, desk_ok=True)
         count = self.bookings.cancel_all_for_tour(id)
         self.ctx.invalidate()
         return load_tour(self.r, id), count

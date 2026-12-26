@@ -6,6 +6,8 @@ and run `pytest tests/contract`. The mock one is the reference behaviour. Each f
 from __future__ import annotations
 
 import os
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -29,6 +31,7 @@ REVIEWS = [M.MockReviewRepository]
 ANALYTICS = [M.MockAnalyticsRepository]
 SEARCH = [M.MockSearchRepository]
 CACHE = [M.MockCacheRepository]
+PHOTOS = [lambda: M.MockPhotoRepository(tempfile.mkdtemp())]
 
 if os.getenv("FIRESTORE_EMULATOR_HOST"):  # only ever the emulator, never the real project
     from google.cloud.firestore import Client
@@ -44,6 +47,7 @@ if os.getenv("FIRESTORE_EMULATOR_HOST"):  # only ever the emulator, never the re
     TOURS.append(empty(F.FirestoreTourRepository))
     BOOKINGS.append(empty(F.FirestoreBookingRepository))
     REVIEWS.append(empty(F.FirestoreReviewRepository))
+    PHOTOS.append(empty(F.FirestorePhotoRepository))
 
 if port := os.getenv("CHROMA_TEST_PORT"):  # a running Chroma server; the tests use collections of their own
     from app.repositories.chroma import ChromaSearchRepository
@@ -326,6 +330,28 @@ def test_documents_survive_a_dump_and_a_load():
     assert Tour.model_validate(t.model_dump(mode="json")) == t
 
 
-def test_photo_repository_returns_metadata(tmp_path):
-    photo = M.MockPhotoRepository(str(tmp_path)).save("a.png", b"x")
-    assert isinstance(photo, PhotoMeta) and photo.url.endswith("a.png") and (tmp_path / "a.png").read_bytes() == b"x"
+@pytest.mark.parametrize("make", PHOTOS)
+def test_photos_come_back_as_they_were_stored(make):
+    photos = make()
+    for name, content in (("a.png", b"x"), ("b.png", os.urandom(5 * 1024 * 1024))):  # the largest upload the API accepts
+        photo = photos.save(name, content)
+        assert isinstance(photo, PhotoMeta) and photo.url.endswith(name)
+        assert photos.load(name) == content
+    assert photos.load("c.png") is None
+
+
+@pytest.mark.parametrize("make", TOURS)
+def test_edits_do_not_lose_seats_taken_meanwhile(make):
+    tours = make()
+    tours.save(tour("t1").model_copy(update={"capacity": 10, "participants": []}))
+
+    def rename(n: int) -> None:
+        tours.change("t1", lambda t: t.model_copy(update={"title": L(f"Name {n}")}))
+    with ThreadPoolExecutor(20) as pool:
+        jobs = [pool.submit(tours.add_participant, "t1", VisitorRef(id=f"v{n}", name=L("V"))) for n in range(10)] + [pool.submit(rename, n) for n in range(10)]
+        for job in jobs:
+            job.result()
+    stored = tours.get("t1")
+    assert len(stored.participants) == 10 and stored.title.en.startswith("Name")
+    assert tours.change("t1", lambda t: None) is None and tours.get("t1") == stored  # None: nothing is stored
+    assert tours.change("nope", lambda t: t) is None

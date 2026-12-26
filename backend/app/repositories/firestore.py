@@ -1,4 +1,4 @@
-"""The Firestore adapter: accounts, sites, guesthouses, tours, bookings and reviews. (Photos are files: that is Firebase Storage, not Firestore.)
+"""The Firestore adapter: accounts, sites, guesthouses, tours, bookings, reviews and photos.
 
 One collection per repository, one document per entity: `to_document(entity)` with two changes that make it searchable:
 * datetimes at the top level are stored as Firestore timestamps, so they compare as moments in time and not as text;
@@ -23,7 +23,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 from pydantic import TypeAdapter
 
 from ..errors import CapacityExceeded, DuplicateBooking, InvalidTransition, NotFound, RepositoryUnavailable
-from ..models.common import Entity
+from ..models.common import Entity, PhotoMeta
 from ..models.entities import Account, Booking, Guide, GuestHouse, Review, Room, Site, Tour, account_adapter, to_document
 from ..models.enums import BookingStatus, Role
 from . import abstract as A
@@ -84,8 +84,7 @@ class Documents(Generic[T]):
 
     @firestore_errors()
     def change(self, id: str, edit: Callable[[T | None], T | None]) -> T | None:
-        """Atomic read, `edit` and write of one document: the write only counts if the document is still the one that was read, otherwise
-        everything is done again on the new one. `edit` returns what to store (None: nothing) or raises to give up; it must not have side effects.
+        """The write only counts if the document is still the one that was read, otherwise everything is done again on the new one.
         Not a Firestore transaction on purpose: those lock the document, and when many visitors book the same tour at once they block each other."""
         ref = self.collection.document(id)
         for _ in range(100):  # a failed round means that somebody else's write succeeded, so this ends
@@ -288,9 +287,35 @@ class FirestoreReviewRepository(Documents[Review], A.ReviewRepository):
         return rows[offset:offset + limit]
 
 
+class FirestorePhotoRepository(A.PhotoRepository):
+    """Files in documents of up to 1 MB, "<filename>.0", "<filename>.1"...: Firebase Storage would be the place, but it needs a billing account."""
+    name = "photos"
+    PART = 1_000_000  # bytes; Firestore refuses documents over 1 MiB
+    UPLOAD: dict[str, Any] = {"retry": Retry(timeout=60), "timeout": 60}
+
+    def __init__(self, client: firestore.Client) -> None:
+        self.client, self.collection = client, client.collection(self.name)
+
+    @firestore_errors()
+    def save(self, filename, content):
+        parts = [content[i:i + self.PART] for i in range(0, len(content), self.PART)] or [b""]
+        for n in reversed(range(len(parts))):  # part 0 last: until it is there the photo does not exist
+            self.collection.document(f"{filename}.{n}").set({"content": parts[n], "parts": len(parts)}, **self.UPLOAD)
+        return PhotoMeta(url=f"/media/{filename}")
+
+    @firestore_errors()
+    def load(self, filename):
+        first = self.collection.document(f"{filename}.0").get(**CALL)
+        if not first.exists:
+            return None
+        names = [f"{filename}.{n}" for n in range(1, first.get("parts"))]
+        rest = {s.id: s.get("content") for s in self.client.get_all([self.collection.document(n) for n in names], **self.UPLOAD)} if names else {}
+        return b"".join([first.get("content"), *(rest[n] for n in names)])
+
+
 def firestore_repositories(project: str) -> dict[str, Any]:
     """The fields of `Repositories` that live in Firestore. The client finds GOOGLE_APPLICATION_CREDENTIALS or FIRESTORE_EMULATOR_HOST by itself."""
     client = firestore.Client(project=project)
     return {repository.name: repository(client) for repository in (
         FirestoreAccountRepository, FirestoreSiteRepository, FirestoreGuestHouseRepository, FirestoreTourRepository,
-        FirestoreBookingRepository, FirestoreReviewRepository)}
+        FirestoreBookingRepository, FirestoreReviewRepository, FirestorePhotoRepository)}

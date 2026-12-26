@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from ..errors import Conflict, Invalid, NotFound
 from ..models.common import Lang, Page
 from ..models.entities import Account, Contact, GuestHouse, GuestHouseView, RatingSummary, Room
@@ -32,6 +34,16 @@ class GuestHouseService:
         self.refs.register("guesthouses", g)
         self.ctx.invalidate()
 
+    def edit(self, id: str, change: Callable[[GuestHouse], GuestHouse]) -> GuestHouse:
+        """Change the stored guesthouse in one step, so that nights booked at the same moment stay booked."""
+        def edit(g: GuestHouse | None) -> GuestHouse:
+            if g is None:
+                raise NotFound(f"Guesthouse '{id}' not found")
+            return change(g)
+        edited = self.r.guesthouses.change(id, edit)
+        self.ctx.invalidate()
+        return edited
+
     def create(self, data: GuestHouseIn) -> GuestHouse:
         id = new_id("gh")
         nearby_sites, nearby_houses = nearby_of(self.r, data, id)
@@ -41,11 +53,12 @@ class GuestHouseService:
 
     def update(self, id: str, data: GuestHouseIn) -> GuestHouse:
         """Main details only: rooms and contacts keep their own calls."""
-        old = self.get(id)
+        self.get(id)
         nearby_sites, nearby_houses = nearby_of(self.r, data, id)
-        g = GuestHouse(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), contacts=old.contacts, rooms=old.rooms,
-                       nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses, referenced_at=old.referenced_at)
-        self.save(g)
+        new = GuestHouse(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses)
+        self.r.search.index(SearchKind.GUESTHOUSE, id, index_text(new))
+        g = self.edit(id, lambda old: new.model_copy(update={"contacts": old.contacts, "rooms": old.rooms, "referenced_at": old.referenced_at}))
+        self.refs.register("guesthouses", g)
         self.refs.propagate("guesthouses", g)
         return g
 
@@ -82,38 +95,30 @@ class GuestHouseService:
         return Room(id=id, **data.model_dump(exclude={"available_from", "available_to"}), available_dates=free)
 
     def add_room(self, id: str, data: RoomIn) -> GuestHouse:
-        g = self.get(id)
-        g.rooms.append(self.room_from(data, new_id("room")))
-        self.save(g)
-        return g
+        room = self.room_from(data, new_id("room"))
+        return self.edit(id, lambda g: g.model_copy(update={"rooms": [*g.rooms, room]}))
 
     def update_room(self, id: str, room_id: str, data: RoomIn) -> GuestHouse:
-        g = self.get(id)
-        if not any(r.id == room_id for r in g.rooms):
-            raise NotFound(f"Room '{room_id}' not found")
-        room = self.room_from(data, room_id, self.held_nights(id, room_id))  # booked nights stay taken
-        g.rooms = [room if r.id == room_id else r for r in g.rooms]
-        self.save(g)
-        return g
+        def edit(g: GuestHouse) -> GuestHouse:
+            if not any(r.id == room_id for r in g.rooms):
+                raise NotFound(f"Room '{room_id}' not found")
+            room = self.room_from(data, room_id, self.held_nights(id, room_id))  # booked nights stay taken
+            return g.model_copy(update={"rooms": [room if r.id == room_id else r for r in g.rooms]})
+        return self.edit(id, edit)
 
     def delete_room(self, id: str, room_id: str) -> GuestHouse:
-        g = self.get(id)
-        if self.held_nights(id, room_id):
-            raise Conflict("The room has active bookings")
-        g.rooms = [r for r in g.rooms if r.id != room_id]
-        self.save(g)
-        return g
+        def edit(g: GuestHouse) -> GuestHouse:
+            if self.held_nights(id, room_id):
+                raise Conflict("The room has active bookings")
+            return g.model_copy(update={"rooms": [r for r in g.rooms if r.id != room_id]})
+        return self.edit(id, edit)
 
     def add_contact(self, id: str, contact: Contact) -> GuestHouse:
-        g = self.get(id)
-        g.contacts.append(contact)
-        self.save(g)
-        return g
+        return self.edit(id, lambda g: g.model_copy(update={"contacts": [*g.contacts, contact]}))
 
     def delete_contact(self, id: str, position: int) -> GuestHouse:
-        g = self.get(id)
-        if not 0 <= position < len(g.contacts):
-            raise NotFound("No contact at that position")
-        del g.contacts[position]
-        self.save(g)
-        return g
+        def edit(g: GuestHouse) -> GuestHouse:
+            if not 0 <= position < len(g.contacts):
+                raise NotFound("No contact at that position")
+            return g.model_copy(update={"contacts": [c for i, c in enumerate(g.contacts) if i != position]})
+        return self.edit(id, edit)

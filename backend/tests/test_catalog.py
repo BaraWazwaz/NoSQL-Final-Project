@@ -134,6 +134,11 @@ def test_photo_upload(world: Api, tmp_path, monkeypatch):
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
     r = w.client.post("/photos", files={"file": ("a.png", png, "image/png")}, headers=w.h(w.admin))
     assert r.status_code == 200 and r.json()["url"].startswith("/media/")
+    photo = w.client.get(r.json()["url"])  # no account: <img src> sends none
+    assert photo.content == png and photo.headers["content-type"] == "image/png"
+    (tmp_path / "secret.png").write_bytes(b"x")
+    for name in ("0" * 32 + ".png", "..%5Csecret.png", "..%2Fsecret.png", "secret.png"):
+        assert w.client.get(f"/media/{name}").status_code == 404
     assert w.client.post("/photos", files={"file": ("a.txt", b"hi", "text/plain")}, headers=w.h(w.admin)).status_code == 422
     assert w.client.post("/photos", files={"file": ("a.png", png, "image/png")}).status_code == 401
 

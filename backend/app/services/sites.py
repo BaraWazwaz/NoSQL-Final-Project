@@ -63,11 +63,12 @@ class SiteService:
         return site
 
     def update(self, id: str, data: PlaceIn) -> Site:
-        old = self.get(id)
+        self.get(id)
         nearby_sites, nearby_houses = nearby_of(self.r, data, id)
-        site = Site(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites,
-                    nearby_guesthouses=nearby_houses, referenced_at=old.referenced_at)
-        self.save(site)
+        new = Site(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses)
+        self.r.search.index(SearchKind.SITE, id, index_text(new))
+        site = self.r.sites.change(id, lambda old: new.model_copy(update={"referenced_at": old.referenced_at if old else []}))
+        self.refs.register("sites", site)
         self.refs.propagate("sites", site)
         self.ctx.invalidate()
         return site

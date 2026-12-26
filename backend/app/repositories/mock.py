@@ -46,6 +46,12 @@ class Store(Generic[T]):
     def all(self) -> list[T]:
         return sorted(self.rows.values(), key=lambda r: r.id)
 
+    def change(self, id, edit):
+        with lock:
+            if (changed := edit(self.get(id))) is not None:
+                self.save(changed)
+            return changed
+
     def add_reference(self, id: str, path: str) -> None:
         with lock:
             doc = self.rows.get(id)
@@ -307,7 +313,7 @@ class MockSearchRepository(A.SearchRepository):
 
 
 class MockPhotoRepository(A.PhotoRepository):
-    """Keeps files in a folder that git ignores and that the app serves at /media."""
+    """Keeps files in a folder that git ignores."""
 
     def __init__(self, folder: str | Path = "media") -> None:
         self.folder = Path(folder)
@@ -316,6 +322,10 @@ class MockPhotoRepository(A.PhotoRepository):
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / filename).write_bytes(content)
         return PhotoMeta(url=f"/media/{filename}")
+
+    def load(self, filename):
+        file = self.folder / filename
+        return file.read_bytes() if file.is_file() else None
 
 
 def mock_repositories() -> A.Repositories:
