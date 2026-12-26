@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from collections.abc import Collection
 
 from ..errors import Conflict, Forbidden, Invalid
@@ -8,12 +7,10 @@ from ..models.common import Page
 from ..models.entities import Account, Guide, Tour, TourView
 from ..models.enums import TourStatus
 from ..models.inputs import TourIn
-from .base import TOURS_PREFIX, Ctx, has_role, load_tour, new_id, page_of
+from .base import Ctx, has_role, load_tour, new_id, page_of
 from .bookings import BookingService
 from .references import References, guide_ref, site_ref
 from ..models.enums import Role
-
-TOUR_LIST_TTL = 120
 
 
 class TourService:
@@ -46,7 +43,7 @@ class TourService:
         tour = Tour(id=new_id("tour"), **data.model_dump(exclude={"site_ids"}), guide=guide_ref(guide), sites=self._sites(data.site_ids))
         self.r.tours.save(tour)
         self.refs.register("tours", tour)
-        self.ctx.invalidate()
+        self.ctx.drop_site_pages(*(s.id for s in tour.sites))
         return tour
 
     def _own(self, id: str, actor: Account, *, desk_ok: bool = False) -> Tour:
@@ -69,7 +66,7 @@ class TourService:
         self.r.tours.save(updated)
         self.refs.register("tours", updated)
         self.refs.propagate("tours", updated)
-        self.ctx.invalidate()
+        self.ctx.drop_site_pages(*(s.id for s in t.sites), *(s.id for s in updated.sites))
         return updated
 
     def _move(self, id: str, actor: Account, allowed: Collection[TourStatus], to: TourStatus) -> Tour:
@@ -78,7 +75,7 @@ class TourService:
             raise Conflict(f"A {t.status} tour cannot become {to}")
         t.status = to
         self.r.tours.save(t)
-        self.ctx.invalidate()
+        self.ctx.drop_site_pages(*(s.id for s in t.sites))
         return t
 
     def start(self, id: str, actor: Account) -> Tour:
@@ -96,15 +93,9 @@ class TourService:
         t.status = TourStatus.CANCELLED
         self.r.tours.save(t)
         count = self.bookings.cancel_all_for_tour(id)
-        self.ctx.invalidate()
+        self.ctx.drop_site_pages(*(s.id for s in t.sites))
         return load_tour(self.r, id), count
 
     def list(self, site_id, guide_id, statuses, name, newest_first, limit, offset) -> Page[Tour]:
-        """Cached, one entry per combination of filters and page. The entry holds the participants: the API hides them per reader.
-        A hit reads no other database, so an unpaid seat that just expired can look taken for up to TOUR_LIST_TTL seconds."""
-        def load() -> dict:
-            self.bookings.expire_due()
-            return page_of(lambda n, o: self.r.tours.list(site_id, guide_id, statuses, name, newest_first, n, o), limit, offset).model_dump(mode="json")
-        filters = [site_id, guide_id, sorted(statuses) if statuses else None, name and name.lower(), newest_first, limit, offset]
-        page, _ = self.ctx.cached(TOURS_PREFIX + json.dumps(filters, ensure_ascii=False), load, TOUR_LIST_TTL)
-        return Page[Tour].model_validate(page)
+        self.bookings.expire_due()  # expired holds give their seats back first
+        return page_of(lambda n, o: self.r.tours.list(site_id, guide_id, statuses, name, newest_first, n, o), limit, offset)

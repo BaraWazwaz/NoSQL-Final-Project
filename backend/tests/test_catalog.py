@@ -138,3 +138,22 @@ def test_nothing_internal_or_private_reaches_the_wrong_reader(world: Api):
     assert len(w.client.get(f"/tours/{t}", headers=w.h(w.desk)).json()["participants"]) == 1
     assert w.client.get(f"/tours/{t}", headers=w.h(w.guide2)).json()["participants"] == []  # another guide neither
     assert "referenced_at" not in w.client.get("/accounts/me", headers=w.h(w.guide)).text
+
+
+def test_a_site_edit_or_review_drops_its_cached_page(world: Api):
+    w = world
+    page = lambda: w.client.get(f"/sites/{w.site}/page", headers=w.h(w.visitors[0])).json()  # noqa: E731
+    page()
+    assert page()["cached"] is True
+    body = {"name_en": "Renamed", "description_en": "d", "lat": 1, "lng": 1, "city": "c"}
+    w.client.put(f"/sites/{w.site}", data=body, headers=w.h(w.admin))
+    fresh = page()
+    assert (fresh["cached"], fresh["site"]["name"]["en"]) == (False, "Renamed")
+    assert page()["cached"] is True
+    t = w.make_tour()
+    b = w.book(w.visitors[0], t).json()
+    w.pay(b["id"], w.visitors[0])
+    w.client.post(f"/bookings/{b['id']}/attend", headers=w.h(w.guide))
+    page()
+    w.client.post("/reviews", data={"booking_id": b["id"], "target_type": "SITE", "target_id": w.site, "rating": 5, "text": "Wonderful"}, headers=w.h(w.visitors[0]))
+    assert len(page()["reviews"]) == 1

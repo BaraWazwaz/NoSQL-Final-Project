@@ -55,5 +55,4 @@ class AccountService:
         if isinstance(updated, (Visitor, Guide)):
             self.refs.propagate("accounts", updated)
             self.refs.register("accounts", updated)
-        self.ctx.invalidate()
         return updated

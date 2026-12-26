@@ -34,9 +34,9 @@ class FlakyCache(MockCacheRepository):
         self._check()
         return super().set(key, value, ttl_seconds)
 
-    def delete_prefix(self, prefix):
+    def delete(self, key):
         self._check()
-        return super().delete_prefix(prefix)
+        return super().delete(key)
 
     def claim(self, key, ttl_seconds):
         self._check()

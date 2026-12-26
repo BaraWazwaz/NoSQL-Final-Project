@@ -30,7 +30,6 @@ class GuestHouseService:
         self.r.search.index(SearchKind.GUESTHOUSE, g.id, index_text(g))
         self.r.guesthouses.save(g)
         self.refs.register("guesthouses", g)
-        self.ctx.invalidate()
 
     def create(self, data: GuestHouseIn) -> GuestHouse:
         id = new_id("gh")
@@ -56,7 +55,6 @@ class GuestHouseService:
         self.refs.forget("guesthouses", id)
         self.r.search.delete(SearchKind.GUESTHOUSE, id)
         self.r.guesthouses.delete(id)
-        self.ctx.invalidate()
 
     def list(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> Page[GuestHouse]:
         return page_of(lambda n, o: self.r.guesthouses.list(city, sort_name_in, n, o), limit, offset)

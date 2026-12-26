@@ -7,7 +7,7 @@ from ..models.common import Lang, Page
 from ..models.entities import GuestHouse, NearbyRef, Site
 from ..models.enums import ReviewTarget, SearchKind, TourStatus
 from ..models.inputs import PlaceIn
-from .base import CATALOG_PREFIX, Ctx, new_id, page_of
+from .base import SITE_PAGE, Ctx, new_id, page_of
 from .references import References, nearby_ref
 
 SITE_PAGE_TTL = 60
@@ -50,7 +50,6 @@ class SiteService:
         nearby_sites, nearby_houses = nearby_of(self.r, data, id)
         site = Site(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses)
         self.save(site)
-        self.ctx.invalidate()
         return site
 
     def update(self, id: str, data: PlaceIn) -> Site:
@@ -60,7 +59,7 @@ class SiteService:
                     nearby_guesthouses=nearby_houses, referenced_at=old.referenced_at)
         self.save(site)
         self.refs.propagate("sites", site)
-        self.ctx.invalidate()
+        self.ctx.drop_site_pages(id)
         return site
 
     def delete(self, id: str) -> None:
@@ -70,7 +69,7 @@ class SiteService:
         self.refs.forget("sites", id)  # nearby lists and guides' expertise
         self.r.search.delete(SearchKind.SITE, id)
         self.r.sites.delete(id)
-        self.ctx.invalidate()
+        self.ctx.drop_site_pages(id)
 
     def list(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> Page[Site]:
         return page_of(lambda n, o: self.r.sites.list(city, sort_name_in, n, o), limit, offset)
@@ -81,7 +80,7 @@ class SiteService:
 
     def page(self, id: str) -> dict[str, Any]:
         """Everything the site screen shows. Cached; the caller counts the view."""
-        page, hit = self.ctx.cached(f"{CATALOG_PREFIX}site:{id}", lambda: self._build_page(id), SITE_PAGE_TTL)
+        page, hit = self.ctx.cached(SITE_PAGE + id, lambda: self._build_page(id), SITE_PAGE_TTL)
         return {**page, "cached": hit}
 
     def _build_page(self, id: str) -> dict[str, Any]:

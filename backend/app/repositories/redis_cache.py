@@ -1,55 +1,34 @@
-"""The Redis implementation of CacheRepository.
-
-It only talks to Redis: a lookup returns the cached value, or None on a miss. It never reads Firestore;
-the caller does that and then calls `set` (see `Ctx.cached` in services/base.py).
-Connection errors are not caught here: CircuitBreakerCache turns them into misses.
-"""
+"""Stores cached answers in Redis, a key-value database kept in memory, so repeated reads skip the slower real database.
+It only stores and returns what it is given: a miss returns None and the caller decides what to do (see Ctx.cached)."""
 from __future__ import annotations
 
 import json
 import os
-import re
 
 import redis
-from redis.backoff import NoBackoff
-from redis.retry import Retry
 
 from .abstract import CacheRepository
-
-DELETE_BATCH = 500
 
 
 class RedisCacheRepository(CacheRepository):
     def __init__(self, url: str | None = None):
-        self.redis = redis.Redis.from_url(
-            url or os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
-            decode_responses=True,  # str instead of bytes
-            socket_connect_timeout=1,  # fail fast: a dead cache must not slow the site down
-            socket_timeout=1,
-            retry=Retry(NoBackoff(), 0),  # the circuit breaker decides when to try again
-        )
+        """Connect to `url`, by default REDIS_URL. It fails after one second, so a dead Redis cannot make the site wait."""
+        self.redis = redis.Redis.from_url(url or os.environ.get("REDIS_URL", "redis://localhost:6379/0"), decode_responses=True,
+                                          socket_connect_timeout=1, socket_timeout=1, retry=None)
 
     def get(self, key: str) -> object | None:
+        """The value stored under `key`, or None on a miss."""
         text = self.redis.get(key)
         return None if text is None else json.loads(text)
 
     def set(self, key: str, value: object, ttl_seconds: int) -> None:
+        """Store `value` as JSON; Redis forgets it after `ttl_seconds`."""
         self.redis.set(key, json.dumps(value, ensure_ascii=False), ex=ttl_seconds)
 
-    def claim(self, key: str, ttl_seconds: int) -> bool:
-        # nx=True: only set the key if it does not exist. Redis does this in one atomic step,
-        # so when two equal requests arrive together exactly one of them gets True.
-        return bool(self.redis.set(key, 1, nx=True, ex=ttl_seconds))
+    def delete(self, key: str) -> None:
+        """Remove `key`, e.g. after a write made its cached answer out of date."""
+        self.redis.delete(key)
 
-    def delete_prefix(self, prefix: str) -> None:
-        # SCAN walks the keys in small steps; KEYS would block Redis until it has read all of them.
-        # The prefix can contain text sent by a client, so * ? [ ] \ are escaped to mean themselves.
-        pattern = re.sub(r"([*?\[\]\\])", r"\\\1", prefix) + "*"
-        batch: list[str] = []
-        for key in self.redis.scan_iter(match=pattern, count=DELETE_BATCH):
-            batch.append(key)
-            if len(batch) == DELETE_BATCH:
-                self.redis.delete(*batch)
-                batch = []
-        if batch:
-            self.redis.delete(*batch)
+    def claim(self, key: str, ttl_seconds: int) -> bool:
+        """Set `key` only if it does not exist yet (NX); Redis does this in one step, so of two equal requests that arrive together exactly one gets True."""
+        return bool(self.redis.set(key, 1, nx=True, ex=ttl_seconds))

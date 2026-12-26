@@ -278,19 +278,19 @@ def cache(request):
     return request.param()
 
 
-def test_cache_set_get_and_prefix_delete(cache):
-    cache.set("catalog:a", {"x": 1}, 60)
+def test_cache_set_get_and_delete(cache):
+    cache.set("site-page:a", {"x": 1}, 60)
     cache.set("other:b", 2, 60)
-    assert cache.get("catalog:a") == {"x": 1} and cache.get("nope") is None
-    cache.delete_prefix("catalog:")
-    assert cache.get("catalog:a") is None and cache.get("other:b") == 2
+    assert cache.get("site-page:a") == {"x": 1} and cache.get("nope") is None
+    cache.delete("site-page:a")
+    assert cache.get("site-page:a") is None and cache.get("other:b") == 2
 
 
 def test_cache_claim_is_set_if_absent(cache):
     assert cache.claim("idem:a", 60) is True
     assert cache.claim("idem:a", 60) is False
     assert cache.claim("idem:b", 60) is True
-    cache.delete_prefix("idem:a")
+    cache.delete("idem:a")
     assert cache.claim("idem:a", 60) is True  # a released key can be used again
 
 

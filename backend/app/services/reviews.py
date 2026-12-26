@@ -48,8 +48,13 @@ class ReviewService:
         self.r.reviews.save(review)
         self.refs.register("reviews", review)
         self.analytics.record(self.analytics.review_events(review, +1, self.ctx.now()))
-        self.ctx.invalidate()
+        self.drop_page(review)
         return review
+
+    def drop_page(self, review: Review) -> None:
+        """A site's page shows its latest reviews: delete the cached page when one of them changes."""
+        if review.target_type == ReviewTarget.SITE:
+            self.ctx.drop_site_pages(review.target_id)
 
     def get(self, id: str) -> Review:
         if (r := self.r.reviews.get(id)) is None:
@@ -70,7 +75,7 @@ class ReviewService:
         self.r.reviews.save(review)
         if old.sentiment != review.sentiment:
             self.analytics.record(self.analytics.review_events(old, -1, self.ctx.now()) + self.analytics.review_events(review, +1, self.ctx.now()))
-        self.ctx.invalidate()
+        self.drop_page(review)
         return review
 
     def delete(self, id: str, actor: Account) -> None:
@@ -79,7 +84,7 @@ class ReviewService:
             raise Forbidden("Only the author or the desk can delete a review")
         self.r.reviews.delete(id)
         self.analytics.record(self.analytics.review_events(review, -1, self.ctx.now()))
-        self.ctx.invalidate()
+        self.drop_page(review)
 
     def list(self, actor: Account, target_type, target_id, sentiment, sort, limit, offset) -> Page[Review]:
         """Only analysts and admins get the numeric score."""

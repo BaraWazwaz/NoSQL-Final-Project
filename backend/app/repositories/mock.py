@@ -216,9 +216,8 @@ class MockCacheRepository(A.CacheRepository):
             self.set(key, 1, ttl_seconds)
             return True
 
-    def delete_prefix(self, prefix):
-        for key in [k for k in self.data if k.startswith(prefix)]:
-            del self.data[key]
+    def delete(self, key):
+        self.data.pop(key, None)
 
 
 class MockAnalyticsRepository(A.AnalyticsRepository):

@@ -150,7 +150,6 @@ def seed(c: Container, rng_seed: int = 7) -> dict[str, int]:
                              ("tours", tours), ("bookings", bookings), ("reviews", reviews)):
         for doc in docs:
             c.refs.register(collection, doc)
-    c.ctx.invalidate()
     return {"sites": len(sites), "tours": len(tours), "bookings": len(bookings), "reviews": len(reviews), "analytics_events": len(events)}
 
 

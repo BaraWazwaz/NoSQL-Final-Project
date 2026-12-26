@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from concurrent.futures import ThreadPoolExecutor
+import threading
 
 import pytest
 import redis
@@ -34,25 +34,22 @@ def test_an_empty_list_is_a_hit_not_a_miss(cache):
 
 
 def test_claim_expires_and_only_one_of_many_wins(cache):
-    with ThreadPoolExecutor(20) as pool:
-        results = list(pool.map(lambda _: cache.claim("idem:a", 60), range(20)))
+    results: list[bool] = []
+    threads = [threading.Thread(target=lambda: results.append(cache.claim("idem:a", 60))) for _ in range(20)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
     assert results.count(True) == 1
     assert 0 < cache.redis.ttl("idem:a") <= 60
 
 
-def test_delete_prefix_with_more_keys_than_one_batch(cache):
-    cache.redis.mset({f"catalog:{i}": 1 for i in range(1200)})
-    cache.set("idem:x", 1, 60)
-    cache.delete_prefix("catalog:")
-    assert cache.redis.keys("*") == ["idem:x"]
-
-
-@pytest.mark.parametrize("prefix", ["idem:*", "idem:?", "idem:[ab]"])
-def test_delete_prefix_takes_wildcards_literally(cache, prefix):
-    cache.set("idem:a", 1, 60)
-    cache.set(prefix, 1, 60)
-    cache.delete_prefix(prefix)
-    assert cache.get("idem:a") == 1 and cache.get(prefix) is None
+def test_delete_removes_one_key_only(cache):
+    cache.set("site-page:a", 1, 60)
+    cache.set("site-page:b", 2, 60)
+    cache.delete("site-page:a")
+    cache.delete("site-page:missing")  # nothing happens
+    assert cache.get("site-page:a") is None and cache.get("site-page:b") == 2
 
 
 def test_the_site_page_comes_from_redis_until_an_edit(cache, repos, world: Api):
@@ -61,7 +58,7 @@ def test_the_site_page_comes_from_redis_until_an_edit(cache, repos, world: Api):
     first, second = (world.client.get(url, headers=headers).json() for _ in range(2))
     assert (first.pop("cached"), second.pop("cached")) == (False, True)
     assert first == second
-    world.make_tour()  # any catalogue write empties the cached pages
+    world.make_tour()  # a new tour on this site deletes its cached page
     third = world.client.get(url, headers=headers).json()
     assert third["cached"] is False and len(third["current_tours"]) == 1
 

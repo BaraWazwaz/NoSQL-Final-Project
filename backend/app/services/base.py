@@ -13,8 +13,7 @@ from ..models.entities import Account, Tour
 from ..models.enums import Role
 from ..repositories.abstract import Repositories
 
-CATALOG_PREFIX = "catalog:"  # every cached catalogue entry starts with this and is dropped on any catalogue or review write
-TOURS_PREFIX = CATALOG_PREFIX + "tours:"  # tour listings are also dropped when a seat is taken or given back
+SITE_PAGE = "site-page:"  # the cache key of a site page is this followed by the site id
 
 
 @dataclass
@@ -27,18 +26,18 @@ class Ctx:
         return self.clock.now()
 
     def cached(self, key: str, factory, ttl: int) -> tuple[Any, bool]:
-        """Cache-aside. The cache never raises (CircuitBreakerCache), so a down cache just means computing every time."""
+        """Cache-aside read: return the cached value; on a miss compute it with `factory`, store it for `ttl` seconds and return it.
+        Returns (value, True if it came from the cache). The cache never raises (CircuitBreakerCache), so a down cache means computing every time."""
         if (hit := self.r.cache.get(key)) is not None:
             return hit, True
         value = factory()
         self.r.cache.set(key, value, ttl)
         return value, False
 
-    def invalidate(self) -> None:
-        self.r.cache.delete_prefix(CATALOG_PREFIX)
-
-    def invalidate_tours(self) -> None:
-        self.r.cache.delete_prefix(TOURS_PREFIX)
+    def drop_site_pages(self, *site_ids: str) -> None:
+        """After a write that changes what these sites' pages show: delete their cached pages so the next read rebuilds them."""
+        for id in site_ids:
+            self.r.cache.delete(SITE_PAGE + id)
 
 
 def new_id(prefix: str) -> str:
