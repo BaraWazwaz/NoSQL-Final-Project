@@ -8,19 +8,9 @@ from app.models.enums import TourStatus
 
 from .samples import text, tour
 
-NO_FILTER = {
-    "site_id": None,
-    "guide_id": None,
-    "statuses": None,
-    "name": None,
-    "newest_first": False,
-    "limit": 10,
-    "offset": 0,
-}
 
-
-def ids(tours, **filters):
-    return [t.id for t in tours.list_page(**{**NO_FILTER, **filters})]
+def ids(tours, site_id=None, guide_id=None, status=None, starting_after=None):
+    return [t.id for t in tours.list_tours(site_id, guide_id, status, starting_after)]
 
 
 def visitor(id):
@@ -33,13 +23,14 @@ def save_three_tours(tours):
     tours.insert_or_replace(tour("t3", status=TourStatus.COMPLETED, day=-4))
 
 
-def test_tours_are_listed_by_start_time_and_paged(tours):
+def test_tours_are_listed_soonest_first_with_one_filter(tours):
     save_three_tours(tours)
 
     assert ids(tours) == ["t3", "t1", "t2"]
-    assert ids(tours, newest_first=True) == ["t2", "t1", "t3"]
-    assert ids(tours, limit=1, offset=1) == ["t1"]
-    assert ids(tours, limit=10, offset=3) == []
+    assert ids(tours, site_id="s2") == ["t2"]
+    assert ids(tours, guide_id="g2") == ["t2"]
+    assert ids(tours, status=TourStatus.COMPLETED) == ["t3"]
+    assert ids(tours, starting_after=tour("x", day=0).starts_at) == ["t1", "t2"]
 
 
 def test_seats_are_one_per_visitor_never_more_than_the_capacity_and_given_back(tours):
@@ -59,12 +50,3 @@ def test_seats_are_one_per_visitor_never_more_than_the_capacity_and_given_back(t
 
     with pytest.raises(NotFound):
         tours.add_participant("unknown-tour", visitor("a"))
-
-
-def test_tours_are_filtered_by_site_guide_status_and_name(tours):
-    save_three_tours(tours)
-
-    assert ids(tours, site_id="s2") == ["t2"]
-    assert ids(tours, guide_id="g1") == ["t3", "t1"]
-    assert ids(tours, statuses=[TourStatus.COMPLETED]) == ["t3"]
-    assert ids(tours, name="hik") == ["t2"]

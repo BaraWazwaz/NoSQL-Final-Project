@@ -46,7 +46,7 @@ def test_only_analysts_and_admins_see_the_sentiment_score(world: Api):
     w = world
     t, b = attended_booking(w, w.visitors[0])
     review(w, w.visitors[0], b, "TOUR", t, 5, "Wonderful and beautiful")
-    score = lambda who: w.client.get("/reviews", headers=w.h(who)).json()["items"][0]["sentiment_score"]  # noqa: E731
+    score = lambda who: w.client.get("/reviews", headers=w.h(who)).json()[0]["sentiment_score"]  # noqa: E731
     assert [score(x) for x in (w.visitors[1], w.guide, w.desk)] == [None, None, None]
     assert score(w.analyst) > 0 and score(w.admin) > 0
 
@@ -59,12 +59,10 @@ def test_review_lists_sorts_and_deletes(world: Api):
     w.clock.advance(hours=1)
     review(w, w.visitors[1], b2, "TOUR", t2, 1, "Terrible and boring")
     H = w.h(w.visitors[2])
-    get = lambda q: [x["sentiment"] for x in w.client.get(f"/reviews?{q}", headers=H).json()["items"]]  # noqa: E731
-    assert get("sort=newest") == ["NEGATIVE", "POSITIVE"] and get("sort=oldest") == ["POSITIVE", "NEGATIVE"]
-    assert get("sort=positive") == ["POSITIVE", "NEGATIVE"] and get("sort=negative") == ["NEGATIVE", "POSITIVE"]
-    assert get("sentiment=NEGATIVE") == ["NEGATIVE"] and get("sentiment=NEUTRAL") == []
-    assert len(w.client.get(f"/reviews?target_type=TOUR&target_id={t}", headers=H).json()["items"]) == 1
-    rid = w.client.get("/reviews?sentiment=NEGATIVE", headers=H).json()["items"][0]["id"]
+    get = lambda q: [x["sentiment"] for x in w.client.get(f"/reviews{q}", headers=H).json()]  # noqa: E731
+    assert get("") == ["NEGATIVE", "POSITIVE"]  # newest first
+    assert get(f"?target_id={t}") == ["POSITIVE"]
+    rid = w.client.get(f"/reviews?target_id={t2}", headers=H).json()[0]["id"]
     assert w.client.delete(f"/reviews/{rid}", headers=H).status_code == 403
     assert w.client.delete(f"/reviews/{rid}", headers=w.h(w.desk)).status_code == 204
     assert len(get("")) == 1

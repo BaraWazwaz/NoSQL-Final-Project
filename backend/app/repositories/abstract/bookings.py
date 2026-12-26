@@ -5,9 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Collection
 from datetime import datetime
-from typing import Literal
 
-from ...models.common import Lang
 from ...models.entities import Booking
 from ...models.enums import BookingStatus
 
@@ -23,25 +21,10 @@ class BookingRepository(ABC):
         """Insert or replace."""
 
     @abstractmethod
-    def list_page(
-        self,
-        *,
-        visitor_id: str | None,
-        listing_id: str | None,
-        listing_types: Collection[str] | None,
-        statuses: Collection[BookingStatus] | None,
-        name: str | None,
-        min_price: int | None,
-        max_price: int | None,
-        starts_from: datetime | None,
-        starts_to: datetime | None,
-        sort: Literal["newest", "oldest", "name"],
-        lang: Lang,
-        limit: int,
-        offset: int,
+    def list_bookings(
+        self, visitor_id: str | None, listing_id: str | None, status: BookingStatus | None
     ) -> list[Booking]:
-        """Filters are ANDed. `name` matches listing.title; the prices bound total_invoice_ils; `starts_*` bound window_start;
-        "newest" is by created_at; "name" sorts listing.title in `lang`."""
+        """Soonest first (by window_start). The callers pass at most one of the three filters."""
 
     @abstractmethod
     def active_for_listing(self, listing_id: str) -> list[Booking]:

@@ -82,7 +82,7 @@ The contract tests also run on Firestore when `FIRESTORE_EMULATOR_HOST` is set. 
 
 The atomic methods write only if the document has not changed since it was read, and try again if it has. Transactions were tried first: on the emulator, 20 visitors after 5 seats blocked each other and nobody got one.
 
-Queries are simple: Firestore only applies the equality, "one of" and "array contains" filters. The repository then filters by name, sorts and pages the result in Python, so no composite index is needed. That is fine for hundreds of documents; for many thousands move the sorting and paging into Firestore with indexes.
+Queries are simple: filtering and sorting happen inside Firestore, one filter at a time plus one sort (tours and bookings by start, reviews by `created_at`). Each such pair needs a composite index; `TODO.md` lists them. City search uses a `city_prefixes` array stored with every site and guesthouse. Lists are not paginated.
 
 ### ChromaDB
 
@@ -101,18 +101,18 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 
 * **Bodies are form fields** (not JSON), so /docs shows one box per field. Bilingual text is two fields (`name_ar`, `name_en`; one is enough), lists are repeated fields (`site_ids=a&site_ids=b`). Formats are checked: emails, phone numbers, URLs, coordinates, lengths. A bad field answers `422 INVALID` naming it.
 * **Text** is `{ "ar", "en" }`. **Money**: integer ILS. **Dates**: ISO 8601 UTC.
-* **Lists** take `limit` (1-100, default 20) and `offset` and return `{items, limit, offset, next_offset}`.
+* **Lists** are plain arrays with everything that matches: no pagination. Search returns the 20 best, `/analytics/top` takes `limit`.
 * **Errors** are `{ "error": { "code", "message", "details" } }`: `CAPACITY_EXCEEDED`, `DUPLICATE_BOOKING`, `DUPLICATE_REQUEST`, `BOOKING_EXPIRED`, `INVALID_TRANSITION`, `FORBIDDEN`, `UNAUTHORIZED`, `NOT_FOUND`, `INVALID`, `SERVICE_UNAVAILABLE` (a database is down).
 * **Maps**: places have `location {lat, lng}`; directions: `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`.
 
 | Screen | Call |
 |---|---|
 | For you | `GET /sites/recommended`, `GET /guesthouses/recommended`: best match with the signed-in visitor's `interests` first (`PATCH /accounts/{id}` changes them). Empty when the profile has no interests or nothing fits; `403` for other roles |
-| Sites | `GET /sites?city=&sort=name&lang=ar`, `/sites/search?q=`, `/sites/{id}`, `/sites/{id}/page` (site, guides, current tours, reviews, rating) |
+| Sites | `GET /sites?city=` (the start of a word of the city), `/sites/search?q=`, `/sites/{id}`, `/sites/{id}/page` (site, guides, upcoming tours, 5 newest reviews, rating) |
 | Guesthouses | `GET /guesthouses` (same filters), `/search?q=`, `/{id}`: rooms with free nights, contacts, nearby, rating. There are no room routes for visitors: rooms are read inside the guesthouse |
-| Guides, tours | `GET /guides?name=&site_id=`, `GET /tours?name=&site_id=&guide_id=&status=&newest_first=`, `GET /tours/{id}` |
-| My bookings | `GET /bookings?listing_type=&status=&name=&min_price=&max_price=&starts_from=&starts_to=&sort=newest\|oldest\|name` |
-| Reviews | `GET /reviews?target_type=&target_id=&sentiment=&sort=newest\|oldest\|positive\|negative`, `POST /reviews`, `PATCH`/`DELETE /reviews/{id}` |
+| Guides, tours | `GET /guides?site_id=`, `GET /tours?` one of `site_id=`, `guide_id=`, `status=` (soonest first; `from_date=` hides earlier ones), `GET /tours/{id}` |
+| My bookings | `GET /bookings?` one of `visitor_id=` (desk), `listing_id=`, `status=`; soonest first; visitors get their own, unfiltered |
+| Reviews | `GET /reviews?target_id=` (newest first), `POST /reviews`, `PATCH`/`DELETE /reviews/{id}` |
 | Guide | `POST /tours`, `PUT /tours/{id}`, `GET /bookings?listing_id=<own tour>`, `POST /bookings/{id}/attend`, `POST /tours/{id}/start\|complete\|cancel`, `PATCH /accounts/{id}` |
 | Desk | all bookings (`visitor_id`, `status`), `POST /bookings/{id}/cancel`, `DELETE /reviews/{id}`, `POST /bookings/{id}/attend` for guesthouse arrivals |
 | Admin | create accounts (`POST /accounts/guides\|desk\|analysts\|admins`); sites and guesthouses: `POST`, `PUT`, `DELETE`; rooms `POST /guesthouses/{id}/rooms`, `PUT`/`DELETE .../rooms/{room_id}`; contacts `POST .../contacts`, `DELETE .../contacts/{position}` |

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Collection
+from datetime import datetime
 
 from ...models.entities import Tour, VisitorRef
 from ...models.enums import TourStatus
@@ -20,17 +20,15 @@ class TourRepository(Referable):
     def insert_or_replace(self, tour: Tour, /) -> None: ...
 
     @abstractmethod
-    def list_page(
+    def list_tours(
         self,
         site_id: str | None,
         guide_id: str | None,
-        statuses: Collection[TourStatus] | None,
-        name: str | None,
-        newest_first: bool,
-        limit: int,
-        offset: int,
+        status: TourStatus | None,
+        starting_after: datetime | None,
     ) -> list[Tour]:
-        """Filters are ANDed; `site_id` matches tours whose `sites` contain it. Sorted by starts_at."""
+        """Soonest first (by starts_at). `site_id` matches tours whose `sites` contain it. The callers pass at most one of
+        `site_id`, `guide_id` and `status`; `starting_after` only keeps tours that start at or after it."""
 
     @abstractmethod
     def add_participant(self, id: str, visitor: VisitorRef) -> None:

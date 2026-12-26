@@ -2,12 +2,11 @@ from __future__ import annotations
 
 from ..tracing import traced
 from ..errors import Conflict, Invalid, NotFound
-from ..models.common import Lang, Page
 from ..models.entities import Account, Contact, GuestHouse, GuestHouseView, RatingSummary, Room
 from ..models.enums import ReviewTarget, SearchKind
 from ..models.inputs import GuestHouseIn, RoomIn
 from .context import ServiceContext
-from .helpers import new_entity_id, nights_between, nights_of_stay, paged
+from .helpers import new_entity_id, nights_between, nights_of_stay, SEARCH_CAP
 from .bookings import BookingService
 from .references import References
 from .sites import index_text, interests_of, nearby_of
@@ -76,28 +75,18 @@ class GuestHouseService:
         self.repositories.search.delete(SearchKind.GUESTHOUSE, id)
         self.repositories.guesthouses.delete(id)
 
-    def list_page(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> Page[GuestHouse]:
-        return paged(lambda n, o: self.repositories.guesthouses.list_page(city, sort_name_in, n, o), limit, offset)
+    def list_by_city(self, city: str | None) -> list[GuestHouse]:
+        return self.repositories.guesthouses.list_by_city(city)
 
-    def search(self, q: str, limit: int, offset: int) -> Page[GuestHouse]:
-        ids = self.repositories.search.search(SearchKind.GUESTHOUSE, q, limit + 1, offset)
-        return Page(
-            items=self.repositories.guesthouses.get_many_by_ids(ids[:limit]),
-            limit=limit,
-            offset=offset,
-            next_offset=offset + limit if len(ids) > limit else None,
-        )
+    def search(self, q: str) -> list[GuestHouse]:
+        ids = self.repositories.search.search(SearchKind.GUESTHOUSE, q, SEARCH_CAP)
+        return self.repositories.guesthouses.get_many_by_ids(ids)
 
-    def recommended(self, actor: Account, limit: int, offset: int) -> Page[GuestHouse]:
-        """Same as the recommended sites."""
+    def recommended(self, actor: Account) -> list[GuestHouse]:
+        """The closest to the visitor's interests, best first; nothing while the profile has no interests."""
         interests = interests_of(actor)
-        return (
-            self.search(interests, limit, offset)
-            if interests
-            else Page(items=[], limit=limit, offset=offset, next_offset=None)
-        )
+        return self.search(interests) if interests else []
 
-    # ---- rooms and contacts (admin)
     def held_nights(self, id: str, room_id: str) -> set:
         """Nights of this room that active bookings hold."""
         return {

@@ -10,19 +10,16 @@ expiring puts them back.
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from datetime import datetime, timedelta
-from typing import Literal
 
 from ..tracing import traced
 from ..errors import AppError, BookingExpired, Conflict, DuplicateRequest, Forbidden, Invalid, NotFound
-from ..models.common import Lang, Page
 from ..models.entities import Account, Booking, Visitor
 from ..models.enums import BookableType, BookingStatus, Role, TourStatus
 from ..models.inputs import BookingRequest
 from .analytics import AnalyticsService
 from .context import ServiceContext
-from .helpers import actor_has_role, get_tour_or_raise, new_entity_id, nights_of_stay, paged
+from .helpers import actor_has_role, get_tour_or_raise, new_entity_id, nights_of_stay
 from .references import References, listing_ref, visitor_ref
 
 ACTIVE = (BookingStatus.PENDING_PAYMENT, BookingStatus.PAID)
@@ -125,25 +122,11 @@ class BookingService:
         tour = self.repositories.tours.get(b.listing.id) if b.listing.type == BookableType.TOUR else None
         return actor.role == Role.GUIDE and tour is not None and tour.guide.id == actor.id
 
-    def list_page(
-        self,
-        actor: Account,
-        *,
-        visitor_id: str | None,
-        listing_id: str | None,
-        listing_types: Collection[str] | None,
-        statuses: Collection[BookingStatus] | None,
-        name: str | None,
-        min_price: int | None,
-        max_price: int | None,
-        starts_from: datetime | None,
-        starts_to: datetime | None,
-        sort: Literal["newest", "oldest", "name"],
-        lang: Lang,
-        limit: int,
-        offset: int,
-    ) -> Page[Booking]:
-        """Visitors see their own; guides the bookings of one of their tours (listing_id); the desk everything."""
+    def list_bookings(
+        self, actor: Account, visitor_id: str | None, listing_id: str | None, status: BookingStatus | None
+    ):
+        """Soonest first. Visitors see their own; guides the bookings of one of their tours (listing_id); the desk everything.
+        One filter at a time once the role is applied (the database keeps one index per filter)."""
         self.expire_due()
         if actor.role == Role.VISITOR:
             visitor_id = actor.id
@@ -153,25 +136,9 @@ class BookingService:
                 raise Forbidden("Guides list the bookings of one of their own tours: pass its listing_id")
         elif not actor_has_role(actor, Role.DESK):
             raise Forbidden("This role has no bookings")
-        return paged(
-            lambda n, o: self.repositories.bookings.list_page(
-                visitor_id=visitor_id,
-                listing_id=listing_id,
-                listing_types=listing_types,
-                statuses=statuses,
-                name=name,
-                min_price=min_price,
-                max_price=max_price,
-                starts_from=starts_from,
-                starts_to=starts_to,
-                sort=sort,
-                lang=lang,
-                limit=n,
-                offset=o,
-            ),
-            limit,
-            offset,
-        )
+        if sum(f is not None for f in (visitor_id, listing_id, status)) > 1:
+            raise Invalid("Filter bookings by one of visitor_id, listing_id and status at a time (visitors: none)")
+        return self.repositories.bookings.list_bookings(visitor_id, listing_id, status)
 
     # ------------------------------------------------------------- transitions
     def pay(self, id: str, actor: Account) -> Booking:

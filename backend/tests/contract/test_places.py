@@ -11,7 +11,7 @@ def free_days(guesthouses):
     return [d.day for d in guesthouses.get("g1").rooms[0].available_dates]
 
 
-def test_sites_are_read_by_id_and_listed_by_city_sorted_by_name_and_paged(sites):
+def test_sites_are_read_by_id_and_listed_by_the_start_of_a_city_word(sites):
     sites.insert_or_replace(site("s2", "Beta"))
     sites.insert_or_replace(site("s1", "Alpha"))
     sites.insert_or_replace(site("s3", "Gamma", city="c2 town"))
@@ -22,9 +22,11 @@ def test_sites_are_read_by_id_and_listed_by_city_sorted_by_name_and_paged(sites)
         "s3",
         "s1",
     ]  # the order asked for; unknown ids are skipped
-    assert [s.id for s in sites.list_page("c1", "en", 10, 0)] == ["s1", "s2"]  # the city text contains the filter
-    assert [s.id for s in sites.list_page(None, "en", 2, 1)] == ["s2", "s3"]  # offset and limit
-    assert len(sites.list_page(None, None, 100, 0)) == 3
+    assert [s.id for s in sites.list_by_city(None)] == ["s1", "s2", "s3"]  # in id order
+    assert [s.id for s in sites.list_by_city("c1")] == ["s1", "s2"]
+    assert [s.id for s in sites.list_by_city("C")] == ["s1", "s2", "s3"]  # the start of a word, in any case
+    assert [s.id for s in sites.list_by_city("town")] == ["s3"]  # any word of the city, not only the first
+    assert sites.list_by_city("1") == []  # the middle of a word is not enough
 
 
 def test_a_site_keeps_its_nearby_places_a_reference_once_and_can_be_deleted(sites):
@@ -58,5 +60,5 @@ def test_the_nights_of_a_room_are_taken_and_given_back_all_or_none(guesthouses):
 def test_guesthouses_are_listed_by_city(guesthouses):
     guesthouses.insert_or_replace(guesthouse("g1"))
 
-    assert [g.id for g in guesthouses.list_page("c1", None, 10, 0)] == ["g1"]
-    assert guesthouses.list_page("elsewhere", None, 10, 0) == []
+    assert [g.id for g in guesthouses.list_by_city("c1")] == ["g1"]
+    assert guesthouses.list_by_city("elsewhere") == []

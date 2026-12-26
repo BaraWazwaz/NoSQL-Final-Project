@@ -84,13 +84,13 @@ class MockSearchRepository(abstract.SearchRepository):
     def delete(self, kind, id):
         self.docs.pop((kind, id), None)
 
-    def search(self, kind, query, limit, offset):
+    def search(self, kind, query, limit):
         wanted = set(words(query))
         hits = sorted(
             ((len(wanted & found), id) for (k, id), found in self.docs.items() if k == kind and wanted & found),
             key=lambda h: (-h[0], h[1]),
         )
-        return [id for _, id in hits[offset : offset + limit]]
+        return [id for _, id in hits[:limit]]
 
     def sentiment(self, text):
         ws, score = words(text), 0

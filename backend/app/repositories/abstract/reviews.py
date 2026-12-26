@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Literal
 from pydantic import BaseModel
 
 from ...models.entities import Review
-from ...models.enums import ReviewTarget, Sentiment
+from ...models.enums import ReviewTarget
 
 
 class RatingRow(BaseModel):
@@ -29,23 +28,15 @@ class ReviewRepository(ABC):
     def delete(self, id: str) -> None: ...
 
     @abstractmethod
-    def list_page(
-        self,
-        target_type: ReviewTarget | None,
-        target_id: str | None,
-        sentiment: Sentiment | None,
-        sort: Literal["newest", "oldest", "positive", "negative"],
-        limit: int,
-        offset: int,
-    ) -> list[Review]:
-        """ "newest/oldest" by created_at; "positive" by sentiment_score descending then rating descending, "negative" the reverse."""
+    def list_reviews(self, target_id: str | None) -> list[Review]:
+        """Newest first (by created_at). With `target_id`, only the reviews of that tour, site, guide or guesthouse."""
 
     @abstractmethod
     def rating_summary(self, target_type: ReviewTarget, target_id: str) -> tuple[int, float | None]:
         """(number of reviews, average rating or None)."""
 
     @abstractmethod
-    def rating_ranking(self, target_type: ReviewTarget, limit: int, offset: int) -> list[RatingRow]:
+    def rating_ranking(self, target_type: ReviewTarget) -> list[RatingRow]:
         """Average rating per target of one type, best first (ties: more reviews first, then id)."""
 
 

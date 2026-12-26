@@ -144,7 +144,7 @@ def _admin(repositories):
 
 
 class DownSites(MockSiteRepository):
-    def list_page(self, *args, **kwargs):
+    def list_by_city(self, *args, **kwargs):
         raise RepositoryUnavailable("Firestore is unreachable")
 
 

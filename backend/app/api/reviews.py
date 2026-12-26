@@ -1,13 +1,10 @@
 from __future__ import annotations
 
-from typing import Literal
 
 from fastapi import APIRouter, status
 
-from ..models.common import Page
 from ..models.entities import Review
-from ..models.enums import ReviewTarget, Sentiment
-from .dependencies import Actor, AppServicesDep, Paging
+from .dependencies import Actor, AppServicesDep
 from .forms import ReviewFormData, ReviewPatchFormData
 
 router = APIRouter(tags=["reviews"])
@@ -15,20 +12,12 @@ router = APIRouter(tags=["reviews"])
 
 @router.get(
     "/reviews",
-    response_model=Page[Review],
-    summary="Filter by target and sentiment; sort newest, oldest, positive, negative",
+    response_model=list[Review],
+    summary="Newest first; filter by target_id (a tour, site, guide or guesthouse)",
     description="`sentiment_score` is filled only for analysts and admins; everybody else gets null.",
 )
-def list_reviews(
-    services: AppServicesDep,
-    actor: Actor,
-    page: Paging,
-    target_type: ReviewTarget | None = None,
-    target_id: str | None = None,
-    sentiment: Sentiment | None = None,
-    sort: Literal["newest", "oldest", "positive", "negative"] = "newest",
-):
-    return services.reviews.list_page(actor, target_type, target_id, sentiment, sort, page.limit, page.offset)
+def list_reviews(services: AppServicesDep, actor: Actor, target_id: str | None = None):
+    return services.reviews.list_reviews(actor, target_id)
 
 
 @router.post(

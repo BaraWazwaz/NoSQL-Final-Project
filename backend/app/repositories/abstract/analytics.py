@@ -72,7 +72,6 @@ class AnalyticsRepository(ABC):
         start: datetime | None,
         end: datetime | None,
         limit: int,
-        offset: int,
     ) -> list[TopEntry]:
         """Listings by summed value, highest first (ties by id); entries <= 0 are left out."""
 

@@ -4,16 +4,14 @@ from ..conftest import Api
 
 
 def ids(r):
-    return [x["id"] for x in r.json()["items"]]
+    return [x["id"] for x in r.json()]
 
 
 def test_browse_sites_and_guesthouses(world: Api):
     w = world
     H = w.h(w.visitors[0])
     assert sorted(ids(w.client.get("/sites", headers=H))) == sorted([w.site, w.site2])
-    assert ids(w.client.get("/sites?sort=name&lang=en", headers=H)) == [w.site, w.site2]  # Church..., Herodion
-    assert ids(w.client.get("/sites?sort=name&lang=ar", headers=H)) == [w.site2, w.site]  # الهيروديون before كنيسة
-    assert len(ids(w.client.get("/sites?city=bethle", headers=H))) == 2  # a part of the city, either language
+    assert len(ids(w.client.get("/sites?city=bethle", headers=H))) == 2  # the start of a city word, either language
     assert len(ids(w.client.get("/sites?city=بيت", headers=H))) == 2
     assert ids(w.client.get("/sites?city=other", headers=H)) == []
     assert ids(w.client.get("/guesthouses?city=Bethlehem", headers=H)) == [w.house]

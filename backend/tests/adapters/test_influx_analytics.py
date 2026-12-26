@@ -63,7 +63,7 @@ def test_every_answer_equals_the_mock(influx):
         for start, end in ranges:
             assert influx.totals(lt, "l1", start, end) == mock.totals(lt, "l1", start, end)
             for kind in (MetricKind.VIEW, MetricKind.BOOKING):
-                assert influx.top(lt, kind, start, end, 3, 1) == mock.top(lt, kind, start, end, 3, 1)
+                assert influx.top(lt, kind, start, end, 3) == mock.top(lt, kind, start, end, 3)
                 for bucket in ("day", "month"):
                     assert influx.timeseries(lt, "l1", kind, bucket, start, end) == mock.timeseries(
                         lt, "l1", kind, bucket, start, end

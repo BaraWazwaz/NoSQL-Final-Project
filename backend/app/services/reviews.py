@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from ..tracing import traced
 from ..errors import Conflict, Forbidden, NotFound
-from ..models.common import Page
 from ..models.entities import Account, Booking, Review
 from ..models.enums import BookableType, BookingStatus, ReviewTarget, Role, Sentiment
 from ..models.inputs import ReviewIn
 from .analytics import AnalyticsService
 from .context import ServiceContext
-from .helpers import actor_has_role, get_tour_or_raise, paged
+from .helpers import actor_has_role, get_tour_or_raise
 from .references import References
 
 NEUTRAL_BAND = 0.2  # scores between -0.2 and +0.2 are NEUTRAL
@@ -115,14 +114,10 @@ class ReviewService:
         self.analytics.record(self.analytics.review_events(review, -1, self.context.now()))
         self.drop_page(review)
 
-    def list_page(self, actor: Account, target_type, target_id, sentiment, sort, limit, offset) -> Page[Review]:
-        """Only analysts and admins get the numeric score."""
-        page = paged(
-            lambda n, o: self.repositories.reviews.list_page(target_type, target_id, sentiment, sort, n, o),
-            limit,
-            offset,
-        )
+    def list_reviews(self, actor: Account, target_id: str | None) -> list[Review]:
+        """Newest first. Only analysts and admins get the numeric score."""
+        reviews = self.repositories.reviews.list_reviews(target_id)
         if not actor_has_role(actor, Role.ANALYST):
-            for r in page.items:
+            for r in reviews:
                 r.sentiment_score = None
-        return page
+        return reviews

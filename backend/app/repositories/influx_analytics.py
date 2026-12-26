@@ -134,13 +134,13 @@ class InfluxAnalyticsRepository(AnalyticsRepository):
             (SeriesPoint(t=datetime.fromisoformat(r["_time"]), value=int(r["_value"])) for r in rows), key=lambda p: p.t
         )
 
-    def top(self, listing_type, kind, start, end, limit, offset):
+    def top(self, listing_type, kind, start, end, limit):
         """The listings with the highest sum of one kind of event, highest first (ties by id), for a ranking."""
         # `sort` has one direction for all its columns, so sorting by the negative sum gives "highest first, ties by id"
         rows = self.query(
             f"""@events |> group(columns: ["listing_id"]) |> sum() |> group() |> filter(fn: (r) => r._value > 0)
             |> map(fn: (r) => ({{listing_id: r.listing_id, _value: r._value, negative: -r._value}}))
-            |> sort(columns: ["negative", "listing_id"]) |> limit(n: {int(limit)}, offset: {int(offset)})""",
+            |> sort(columns: ["negative", "listing_id"]) |> limit(n: {int(limit)})""",
             start,
             end,
             listing_type=listing_type,

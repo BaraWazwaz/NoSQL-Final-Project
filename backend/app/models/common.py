@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Generic, Literal, TypeVar
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -8,7 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 FORBID_UNKNOWN = ConfigDict(extra="forbid")
 
 Lang = Literal["ar", "en"]
-T = TypeVar("T")
 
 
 class LocalizedText(BaseModel):
@@ -50,12 +49,3 @@ class PhotoMeta(BaseModel):
 
 class Entity(BaseModel):
     id: str
-
-
-class Page(BaseModel, Generic[T]):
-    """Every list endpoint returns this. Ask for the next page with `offset=next_offset`."""
-
-    items: list[T]
-    limit: int
-    offset: int
-    next_offset: int | None = Field(description="null on the last page")

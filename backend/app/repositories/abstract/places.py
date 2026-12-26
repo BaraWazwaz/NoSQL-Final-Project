@@ -5,7 +5,6 @@ from __future__ import annotations
 from abc import abstractmethod
 from datetime import datetime
 
-from ...models.common import Lang
 from ...models.entities import GuestHouse, Site
 from .base import Referable
 
@@ -27,8 +26,8 @@ class SiteRepository(Referable):
     def delete(self, id: str) -> None: ...
 
     @abstractmethod
-    def list_page(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[Site]:
-        """`city` is a case-insensitive "contains" on the city text. `sort_name_in` sorts by the name in that language; None: by id."""
+    def list_by_city(self, city: str | None) -> list[Site]:
+        """Sites in id order. With `city`, only those where a word of the city text starts with it (case ignored)."""
 
 
 class GuestHouseRepository(Referable):
@@ -47,7 +46,7 @@ class GuestHouseRepository(Referable):
     def delete(self, id: str) -> None: ...
 
     @abstractmethod
-    def list_page(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> list[GuestHouse]:
+    def list_by_city(self, city: str | None) -> list[GuestHouse]:
         """Same as the site list."""
 
     @abstractmethod

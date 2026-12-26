@@ -4,16 +4,14 @@ from typing import Any
 
 from ..tracing import traced
 from ..errors import Conflict, Forbidden, Invalid, NotFound
-from ..models.common import Lang, Page
 from ..models.entities import Account, GuestHouse, NearbyRef, Site, Visitor
 from ..models.enums import ReviewTarget, SearchKind, TourStatus
 from ..models.inputs import PlaceIn
 from .context import SITE_PAGE, ServiceContext
-from .helpers import new_entity_id, paged
+from .helpers import new_entity_id, SEARCH_CAP
 from .references import References, nearby_ref
 
 SITE_PAGE_TTL = 60
-CURRENT = (TourStatus.SCHEDULED, TourStatus.RUNNING)
 
 
 def nearby_of(r, data: PlaceIn, own_id: str) -> tuple[list[NearbyRef], list[NearbyRef]]:
@@ -100,26 +98,17 @@ class SiteService:
         self.repositories.sites.delete(id)
         self.context.forget_cached_site_pages(id)
 
-    def list_page(self, city: str | None, sort_name_in: Lang | None, limit: int, offset: int) -> Page[Site]:
-        return paged(lambda n, o: self.repositories.sites.list_page(city, sort_name_in, n, o), limit, offset)
+    def list_by_city(self, city: str | None) -> list[Site]:
+        return self.repositories.sites.list_by_city(city)
 
-    def search(self, q: str, limit: int, offset: int) -> Page[Site]:
-        ids = self.repositories.search.search(SearchKind.SITE, q, limit + 1, offset)
-        return Page(
-            items=self.repositories.sites.get_many_by_ids(ids[:limit]),
-            limit=limit,
-            offset=offset,
-            next_offset=offset + limit if len(ids) > limit else None,
-        )
+    def search(self, q: str) -> list[Site]:
+        ids = self.repositories.search.search(SearchKind.SITE, q, SEARCH_CAP)
+        return self.repositories.sites.get_many_by_ids(ids)
 
-    def recommended(self, actor: Account, limit: int, offset: int) -> Page[Site]:
-        """The sites closest to the visitor's interests, best first; nothing while the profile has no interests."""
+    def recommended(self, actor: Account) -> list[Site]:
+        """The closest to the visitor's interests, best first; nothing while the profile has no interests."""
         interests = interests_of(actor)
-        return (
-            self.search(interests, limit, offset)
-            if interests
-            else Page(items=[], limit=limit, offset=offset, next_offset=None)
-        )
+        return self.search(interests) if interests else []
 
     def page(self, id: str) -> dict[str, Any]:
         """Everything the site screen shows. Cached; the caller counts the view."""
@@ -132,16 +121,16 @@ class SiteService:
         return {
             "site": site.model_dump(mode="json"),
             "guides": [
-                g.model_dump(mode="json", exclude={"email"})
-                for g in self.repositories.accounts.list_guides(id, None, 20, 0)
+                g.model_dump(mode="json", exclude={"email"}) for g in self.repositories.accounts.list_guides(id)
             ],
             "current_tours": [
                 t.model_dump(mode="json", exclude={"participants"})
-                for t in self.repositories.tours.list_page(id, None, CURRENT, None, False, 10, 0)
+                for t in self.repositories.tours.list_tours(id, None, None, self.context.now())
+                if t.status == TourStatus.SCHEDULED
             ],
             "reviews": [
                 r.model_dump(mode="json", exclude={"sentiment_score"})
-                for r in self.repositories.reviews.list_page(ReviewTarget.SITE, id, None, "newest", 5, 0)
+                for r in self.repositories.reviews.list_reviews(id)[:5]
             ],
             "rating": {"count": count, "average": average},
         }

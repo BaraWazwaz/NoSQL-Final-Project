@@ -128,12 +128,18 @@ class FirestoreCollection(Generic[T]):
         return query
 
     @firestore_errors()
-    def find_documents(self, *filters: tuple[str, str, Any], limit: int | None = None) -> list[T]:
-        """Every document that passes the filters (equal, one of, array contains), in id order.
-        Sorting, "contains" and paging are done by the repository on the result: they need an index made by hand in Firebase."""
-        if any(op == "in" and value is not None and not value for _, op, value in filters):
-            return []  # "one of nothing" matches nothing; Firestore refuses the question
+    def find_documents(
+        self,
+        *filters: tuple[str, str, Any],
+        order_by: str | None = None,
+        descending: bool = False,
+        limit: int | None = None,
+    ) -> list[T]:
+        """Every document that passes the filters (equal, array contains, or a range on the `order_by` field), sorted by the
+        database; by id when `order_by` is not given. A filter together with `order_by` needs a composite index (see TODO.md)."""
         query = self.where(*filters)
+        if order_by:
+            query = query.order_by(order_by, direction="DESCENDING" if descending else "ASCENDING")
         if limit is not None:
             query = query.limit(limit)
         return [self.from_stored_document(snapshot) for snapshot in query.get(**CALL)]

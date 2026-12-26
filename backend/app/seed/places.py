@@ -95,7 +95,7 @@ def link_nearby(repositories: Repositories) -> None:
 def index_places(services: AppServices) -> None:
     """Puts every stored place in the search index (again)."""
     repositories = services.context.repositories
-    for s in repositories.sites.list_page(None, None, 1000, 0):
+    for s in repositories.sites.list_by_city(None):
         repositories.search.index(SearchKind.SITE, s.id, index_text(s))
-    for g in repositories.guesthouses.list_page(None, None, 1000, 0):
+    for g in repositories.guesthouses.list_by_city(None):
         repositories.search.index(SearchKind.GUESTHOUSE, g.id, index_text(g))

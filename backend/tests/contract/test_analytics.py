@@ -55,10 +55,10 @@ def test_series_and_rankings_follow_the_events(analytics):
 
     assert [(point.t.month, point.value) for point in series] == [(1, 2), (7, 5)]
 
-    top = analytics.top(SITE, MetricKind.VIEW, None, None, 10, 0)
+    top = analytics.top(SITE, MetricKind.VIEW, None, None, 10)
 
     assert [(entry.listing_id, entry.value) for entry in top] == [("s1", 7), ("s2", 1)]
-    assert analytics.top(SITE, MetricKind.REVIEW_POSITIVE, None, None, 10, 0) == []
+    assert analytics.top(SITE, MetricKind.REVIEW_POSITIVE, None, None, 10) == []
 
 
 def test_a_distribution_has_every_month_and_every_weekday(analytics):

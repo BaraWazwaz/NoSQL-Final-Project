@@ -6,7 +6,6 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
 from ..errors import NotFound
-from ..models.common import Page
 from ..models.entities import Account, Tour
 from ..models.enums import Role
 from ..repositories.abstract import Repositories
@@ -16,18 +15,13 @@ def new_entity_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
 
 
+SEARCH_CAP = 20  # how many places a semantic search returns at most
+
+
 def actor_has_role(actor: Account | None, role: Role) -> bool:
     """ADMIN holds every DESK and ANALYST power."""
     return actor is not None and (
         actor.role == role or (actor.role == Role.ADMIN and role in (Role.DESK, Role.ANALYST))
-    )
-
-
-def paged(fetch, limit: int, offset: int) -> Page:
-    """`fetch(limit, offset)` is a repository call. Ask for one extra row to know whether another page exists."""
-    rows = fetch(limit + 1, offset)
-    return Page(
-        items=rows[:limit], limit=limit, offset=offset, next_offset=offset + limit if len(rows) > limit else None
     )
 
 

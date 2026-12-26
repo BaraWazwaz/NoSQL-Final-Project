@@ -43,12 +43,12 @@ class MockAnalyticsRepository(abstract.AnalyticsRepository):
             sums[t] = sums.get(t, 0) + e.value
         return [abstract.SeriesPoint(t=t, value=v) for t, v in sorted(sums.items())]
 
-    def top(self, listing_type, kind, start, end, limit, offset):
+    def top(self, listing_type, kind, start, end, limit):
         sums: dict[str, int] = {}
         for e in self.select(listing_type, None, kind, start, end):
             sums[e.listing_id] = sums.get(e.listing_id, 0) + e.value
         ranked = sorted(((i, v) for i, v in sums.items() if v > 0), key=lambda x: (-x[1], x[0]))
-        return [abstract.TopEntry(listing_id=i, value=v) for i, v in ranked[offset : offset + limit]]
+        return [abstract.TopEntry(listing_id=i, value=v) for i, v in ranked[:limit]]
 
     def distribution(self, kind, by, listing_type, start, end):
         out = {str(k): 0 for k in (range(1, 13) if by == "month" else range(7))}

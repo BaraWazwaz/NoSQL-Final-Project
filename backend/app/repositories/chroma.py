@@ -103,8 +103,8 @@ class ChromaSearchRepository(abstract.SearchRepository):
         """Remove a place from the index, e.g. when it is deleted."""
         self.post_json(self.collection(kind) + "/delete", {"ids": [id]})
 
-    def search(self, kind, query, limit, offset):
-        """The ids of the places that best match `query`, best first, one page. Ranked by meaning, plus a bonus for the share of
+    def search(self, kind, query, limit):
+        """The ids of the places that best match `query`, best first, the first `limit`. Ranked by meaning, plus a bonus for the share of
         the question's words that the place really contains."""
         asked = significant_words(query)
         found = self.post_json(
@@ -119,9 +119,7 @@ class ChromaSearchRepository(abstract.SearchRepository):
             id: 1 - distance + WORD_BONUS * len(asked & significant_words(text)) / max(len(asked), 1)
             for id, distance, text in zip(found["ids"][0], found["distances"][0], found["documents"][0])
         }
-        return sorted((id for id in scores if scores[id] >= MIN_SIMILARITY), key=lambda id: -scores[id])[
-            offset : offset + limit
-        ]
+        return sorted((id for id in scores if scores[id] >= MIN_SIMILARITY), key=lambda id: -scores[id])[:limit]
 
     def sentiment(self, text):
         """-1 to +1, from the model in sentiment.py; it does not need ChromaDB, so reviews work while Chroma is down."""

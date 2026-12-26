@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from ..models.enums import ListingType, MetricKind, ReviewTarget
 from ..repositories.abstract import LeadTimeStats, RatingRow, SeriesPoint, TopEntry
-from .dependencies import AnalystUser, AppServicesDep, Paging
+from .dependencies import AnalystUser, AppServicesDep
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -20,13 +20,13 @@ router = APIRouter(prefix="/analytics", tags=["analytics"])
 def top(
     services: AppServicesDep,
     _: AnalystUser,
-    page: Paging,
     listing_type: ListingType,
     kind: MetricKind = MetricKind.VIEW,
     start: datetime | None = None,
     end: datetime | None = None,
+    limit: Annotated[int, Query(ge=1, le=100, description="How many of the best")] = 10,
 ):
-    return services.context.repositories.analytics.top(listing_type, kind, start, end, page.limit, page.offset)
+    return services.context.repositories.analytics.top(listing_type, kind, start, end, limit)
 
 
 @router.get("/totals", summary="Every metric of one listing")
@@ -71,8 +71,8 @@ def distribution(
 @router.get(
     "/ratings", response_model=list[RatingRow], summary="Average rating per site, guide, tour or guesthouse, best first"
 )
-def ratings(services: AppServicesDep, _: AnalystUser, page: Paging, target_type: ReviewTarget = ReviewTarget.SITE):
-    return services.context.repositories.reviews.rating_ranking(target_type, page.limit, page.offset)
+def ratings(services: AppServicesDep, _: AnalystUser, target_type: ReviewTarget = ReviewTarget.SITE):
+    return services.context.repositories.reviews.rating_ranking(target_type)
 
 
 @router.get("/lead-times", response_model=LeadTimeStats, summary="Hours between booking and visit")

@@ -4,7 +4,7 @@ Teammates: derive the class you own, implement every method, and put your instan
 (see factory.py). `mock/` is the reference behaviour; `tests/contract/` checks yours against it.
 
 * Entities in, entities out (pydantic models from app/models). Datetimes are timezone-aware UTC.
-* `limit` / `offset` are always honoured by the database. Lists need a stable order (Firestore: by document id).
+* Lists are not paginated: a method returns everything that matches, in the order its docstring says (otherwise by id).
 * When your database is unreachable raise `RepositoryUnavailable("<database name>")`.
 * "name" filters are case-insensitive "contains" in either language.
 """

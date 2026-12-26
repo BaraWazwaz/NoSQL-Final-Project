@@ -5,7 +5,7 @@ from __future__ import annotations
 from ...tracing import traced
 from ...models.entities import Account, Guide
 from .. import abstract
-from .store import InMemoryCollection, page
+from .store import InMemoryCollection, copies
 
 
 @traced
@@ -13,15 +13,11 @@ class MockAccountRepository(InMemoryCollection[Account], abstract.AccountReposit
     def get_by_email(self, email):
         return next((a.model_copy(deep=True) for a in self.rows.values() if a.email == email), None)
 
-    def list_page(self, role, limit, offset):
-        return page([a for a in self.all() if role is None or a.role == role], limit, offset)
+    def list_by_role(self, role):
+        return copies([a for a in self.all() if role is None or a.role == role])
 
-    def list_guides(self, site_id, name, limit, offset):
-        guides = [
-            a
-            for a in self.all()
-            if isinstance(a, Guide)
-            and (not site_id or any(s.id == site_id for s in a.expertise))
-            and (not name or a.name.contains(name))
-        ]
-        return page(guides, limit, offset)
+    def list_guides(self, site_id):
+        guides = [a for a in self.all() if isinstance(a, Guide)]
+        if site_id:
+            guides = [guide for guide in guides if any(site.id == site_id for site in guide.expertise)]
+        return copies(guides)

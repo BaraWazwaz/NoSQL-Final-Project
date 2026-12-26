@@ -1,4 +1,4 @@
-"""The storage every in-memory collection shares: a dict of entities, one lock, paging."""
+"""The storage every in-memory collection shares: a dict of entities and one lock."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ T = TypeVar("T", bound=Entity)
 lock = threading.Lock()  # the atomic operations (seats, room dates, booking transitions) must not interleave
 
 
-def page(rows: list[T], limit: int, offset: int) -> list[T]:
-    return [r.model_copy(deep=True) for r in rows[offset : offset + limit]]
+def copies(rows: list[T]) -> list[T]:
+    return [row.model_copy(deep=True) for row in rows]
 
 
 @traced

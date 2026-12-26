@@ -18,7 +18,7 @@ class SearchRepository(ABC):
     def delete(self, kind: SearchKind, id: str) -> None: ...
 
     @abstractmethod
-    def search(self, kind: SearchKind, query: str, limit: int, offset: int) -> list[str]:
+    def search(self, kind: SearchKind, query: str, limit: int) -> list[str]:
         """Ids of the closest documents of one kind, best first; Arabic and English queries must both work."""
 
     @abstractmethod

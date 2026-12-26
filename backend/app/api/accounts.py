@@ -2,11 +2,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, status
 
-from ..models.common import Page
 from ..models.entities import Account, Guide
 from ..models.enums import Role
-from ..services.helpers import paged
-from .dependencies import Actor, Admin, AppServicesDep, Desk, Paging
+from .dependencies import Actor, Admin, AppServicesDep, Desk
 from .forms import GuideFormData, ProfileFormData, StaffFormData, VisitorFormData
 
 router = APIRouter(tags=["accounts"])
@@ -58,9 +56,9 @@ def me(actor: Actor):
     return actor
 
 
-@router.get("/accounts", response_model=Page[Account], summary="Desk and admin: list accounts, optionally of one role")
-def list_accounts(services: AppServicesDep, _: Desk, page: Paging, role: Role | None = None):
-    return paged(lambda n, o: services.context.repositories.accounts.list_page(role, n, o), page.limit, page.offset)
+@router.get("/accounts", response_model=list[Account], summary="Desk and admin: list accounts, optionally of one role")
+def list_accounts(services: AppServicesDep, _: Desk, role: Role | None = None):
+    return services.context.repositories.accounts.list_by_role(role)
 
 
 @router.patch("/accounts/{id}", response_model=Account, summary="Edit your own profile")
@@ -70,14 +68,12 @@ def patch_account(id: str, body: ProfileFormData, services: AppServicesDep, acto
 
 @router.get(
     "/guides",
-    response_model=Page[Guide],
-    response_model_exclude={"items": {"__all__": {"email"}}},
-    summary="Guides, filtered by name or by a site they know",
+    response_model=list[Guide],
+    response_model_exclude={"__all__": {"email"}},
+    summary="Guides, optionally those who know one site",
 )
-def list_guides(services: AppServicesDep, _: Actor, page: Paging, name: str | None = None, site_id: str | None = None):
-    return paged(
-        lambda n, o: services.context.repositories.accounts.list_guides(site_id, name, n, o), page.limit, page.offset
-    )
+def list_guides(services: AppServicesDep, _: Actor, site_id: str | None = None):
+    return services.context.repositories.accounts.list_guides(site_id)
 
 
 @router.get(

@@ -24,8 +24,9 @@ class AccountRepository(Referable):
         """Insert or replace."""
 
     @abstractmethod
-    def list_page(self, role: Role | None, limit: int, offset: int) -> list[Account]: ...
+    def list_by_role(self, role: Role | None) -> list[Account]:
+        """Every account of this role, or of every role when `role` is None."""
 
     @abstractmethod
-    def list_guides(self, site_id: str | None, name: str | None, limit: int, offset: int) -> list[Guide]:
-        """Guides whose `expertise` contains this site and whose name contains `name`."""
+    def list_guides(self, site_id: str | None) -> list[Guide]:
+        """Guides whose `expertise` contains this site; every guide when `site_id` is None."""

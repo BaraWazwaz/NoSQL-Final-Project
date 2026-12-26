@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from typing import Annotated
+from datetime import datetime
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, status
 
-from ..models.common import Page
 from ..models.entities import Account, Tour, TourView
 from ..models.enums import ListingType, Role, TourStatus
-from .dependencies import Actor, AppServicesDep, Paging
+from .dependencies import Actor, AppServicesDep
 from .forms import TourFormData
 
 router = APIRouter(tags=["tours"])
@@ -21,20 +20,20 @@ def seen_by(view: TourView, actor: Account) -> TourView:
 
 
 @router.get(
-    "/tours", response_model=Page[TourView], summary="Filter by name, site, guide, status; newest first optional"
+    "/tours",
+    response_model=list[TourView],
+    summary="Soonest first; filter by one of site_id, guide_id, status; from_date hides earlier tours",
 )
 def list_tours(
     services: AppServicesDep,
     actor: Actor,
-    page: Paging,
-    name: Annotated[str | None, Query(max_length=100)] = None,
     site_id: str | None = None,
     guide_id: str | None = None,
-    status: Annotated[list[TourStatus] | None, Query()] = None,
-    newest_first: bool = False,
+    status: TourStatus | None = None,
+    from_date: datetime | None = None,
 ):
-    found = services.tours.list_page(site_id, guide_id, status, name, newest_first, page.limit, page.offset)
-    return {**found.model_dump(), "items": [seen_by(services.tours.view(t), actor) for t in found.items]}
+    tours = services.tours.list_tours(site_id, guide_id, status, from_date)
+    return [seen_by(services.tours.view(t), actor) for t in tours]
 
 
 @router.get("/tours/{id}", response_model=TourView, summary="Detail; counts as a view")

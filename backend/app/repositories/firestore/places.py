@@ -9,7 +9,7 @@ from ...tracing import traced
 from ...errors import CapacityExceeded, NotFound
 from ...models.entities import GuestHouse, Room, Site
 from .. import abstract
-from ..paging import slice_page
+from ..word_prefix import prefixes_of
 from .documents import FirestoreCollection
 
 
@@ -20,13 +20,12 @@ PlaceType = TypeVar("PlaceType", Site, GuestHouse)
 class FirestorePlaces(FirestoreCollection[PlaceType]):
     """Sites and guesthouses answer the same queries."""
 
-    def list_page(self, city, sort_name_in, limit, offset):
-        places = self.find_documents()
-        if city:
-            places = [place for place in places if city.casefold() in place.city.casefold()]
-        if sort_name_in:
-            places.sort(key=lambda place: (place.name.pick(sort_name_in).casefold(), place.id))
-        return slice_page(places, limit, offset)
+    def to_stored_document(self, entity):
+        return super().to_stored_document(entity) | {"city_prefixes": prefixes_of(entity.city)}
+
+    def list_by_city(self, city):
+        typed = city.casefold().strip() if city else None
+        return self.find_documents(("city_prefixes", "array_contains", typed or None))
 
 
 @traced

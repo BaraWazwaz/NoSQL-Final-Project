@@ -10,25 +10,10 @@ from app.models.enums import BookingStatus
 from .samples import NOW, booking
 
 UNPAID = [BookingStatus.PENDING_PAYMENT]
-NO_FILTER = {
-    "visitor_id": None,
-    "listing_id": None,
-    "listing_types": None,
-    "statuses": None,
-    "name": None,
-    "min_price": None,
-    "max_price": None,
-    "starts_from": None,
-    "starts_to": None,
-    "sort": "newest",
-    "lang": "en",
-    "limit": 10,
-    "offset": 0,
-}
 
 
-def ids(bookings, **filters):
-    return [b.id for b in bookings.list_page(**{**NO_FILTER, **filters})]
+def ids(bookings, visitor_id=None, listing_id=None, status=None):
+    return [b.id for b in bookings.list_bookings(visitor_id, listing_id, status)]
 
 
 def save_three_bookings(bookings):
@@ -71,28 +56,10 @@ def test_unpaid_bookings_past_their_time_expire_and_expired_ones_are_not_active(
     assert not bookings.exists_for_listing("t9")
 
 
-def test_bookings_are_filtered_by_price_and_dates_and_paged(bookings):
+def test_bookings_are_listed_soonest_first_with_one_filter(bookings):
     save_three_bookings(bookings)
 
-    assert ids(bookings, min_price=100) == ["b3", "b2"]
-    assert ids(bookings, max_price=100) == ["b3", "b1"]
-    assert ids(bookings, starts_from=NOW + timedelta(days=4), starts_to=NOW + timedelta(days=6)) == ["b3"]
-    assert ids(bookings, limit=1, offset=2) == ["b1"]
-
-
-def test_bookings_are_sorted_newest_oldest_or_by_name(bookings):
-    save_three_bookings(bookings)
-
-    assert ids(bookings) == ["b3", "b2", "b1"]  # by the start of the booked window
-    assert ids(bookings, sort="oldest") == ["b1", "b2", "b3"]
-    assert ids(bookings, sort="name") == ["b2", "b1", "b3"]
-
-
-def test_bookings_are_filtered_by_who_what_and_status(bookings):
-    save_three_bookings(bookings)
-
-    assert ids(bookings, visitor_id="a1") == ["b2", "b1"]
+    assert ids(bookings) == ["b1", "b3", "b2"]  # by the start of the booked window
+    assert ids(bookings, visitor_id="a1") == ["b1", "b2"]
     assert ids(bookings, listing_id="t3") == ["b3"]
-    assert ids(bookings, listing_types=["GUESTHOUSE"]) == []
-    assert ids(bookings, statuses=[BookingStatus.PAID]) == ["b2"]
-    assert ids(bookings, name="alp") == ["b2"]
+    assert ids(bookings, status=BookingStatus.PAID) == ["b2"]

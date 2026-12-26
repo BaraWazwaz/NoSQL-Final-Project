@@ -8,7 +8,8 @@ from ...tracing import traced
 from ...errors import CapacityExceeded, NotFound
 from ...models.entities import GuestHouse, Site
 from .. import abstract
-from .store import InMemoryCollection, lock, page
+from ..word_prefix import some_word_starts_with
+from .store import InMemoryCollection, copies, lock
 
 
 PlaceType = TypeVar("PlaceType", Site, GuestHouse)
@@ -18,11 +19,11 @@ PlaceType = TypeVar("PlaceType", Site, GuestHouse)
 class InMemoryPlaces(InMemoryCollection[PlaceType]):
     """Sites and guesthouses answer the same queries."""
 
-    def list_page(self, city, sort_name_in, limit, offset):
-        rows = [r for r in self.all() if not city or city.casefold() in r.city.casefold()]
-        if sort_name_in:
-            rows.sort(key=lambda r: (r.name.pick(sort_name_in).casefold(), r.id))
-        return page(rows, limit, offset)
+    def list_by_city(self, city):
+        rows = self.all()
+        if city:
+            rows = [row for row in rows if some_word_starts_with(row.city, city)]
+        return copies(rows)
 
 
 @traced

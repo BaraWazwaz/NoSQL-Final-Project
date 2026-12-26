@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, status
 
-from ..models.common import Lang, Page
 from ..models.entities import Booking
-from ..models.enums import BookableType, BookingStatus
-from .dependencies import Actor, AppServicesDep, Paging
+from ..models.enums import BookingStatus
+from .dependencies import Actor, AppServicesDep
 from .forms import BookingQuery
 
 router = APIRouter(tags=["bookings"])
@@ -33,43 +31,17 @@ def reserve(
 
 @router.get(
     "/bookings",
-    response_model=Page[Booking],
-    summary="Visitors: their own. Guides: one of their tours. Desk: all, filter by visitor_id",
+    response_model=list[Booking],
+    summary="Soonest first. Visitors: their own. Guides: one of their tours. Desk: all, or one of visitor_id, listing_id, status",
 )
 def list_bookings(
     services: AppServicesDep,
     actor: Actor,
-    page: Paging,
     visitor_id: str | None = None,
     listing_id: str | None = None,
-    listing_type: Annotated[
-        list[BookableType] | None, Query(description="Repeat to include tours and guesthouses")
-    ] = None,
-    status: Annotated[list[BookingStatus] | None, Query()] = None,
-    name: Annotated[str | None, Query(max_length=100)] = None,
-    min_price: Annotated[int | None, Query(ge=0)] = None,
-    max_price: Annotated[int | None, Query(ge=0)] = None,
-    starts_from: datetime | None = None,
-    starts_to: datetime | None = None,
-    sort: Literal["newest", "oldest", "name"] = "newest",
-    lang: Lang = "ar",
+    status: BookingStatus | None = None,
 ):
-    return services.bookings.list_page(
-        actor,
-        visitor_id=visitor_id,
-        listing_id=listing_id,
-        listing_types=listing_type,
-        statuses=status,
-        name=name,
-        min_price=min_price,
-        max_price=max_price,
-        starts_from=starts_from,
-        starts_to=starts_to,
-        sort=sort,
-        lang=lang,
-        limit=page.limit,
-        offset=page.offset,
-    )
+    return services.bookings.list_bookings(actor, visitor_id, listing_id, status)
 
 
 @router.get("/bookings/{id}", response_model=Booking)

@@ -4,40 +4,38 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from ..models.common import Lang, Page
 from ..models.entities import GuestHouse, GuestHouseView, Site
 from ..models.enums import ListingType
-from .dependencies import Actor, Admin, AppServicesDep, Paging
+from .dependencies import Actor, Admin, AppServicesDep
 from .forms import ContactFormData, GuestHouseFormData, RoomFormData, SiteFormData
 
 router = APIRouter(tags=["catalog"])
 admin: list = ["catalog (admin)"]
 
-City = Annotated[str | None, Query(max_length=80, description="Part of the city name, Arabic or English")]
-Sort = Annotated[str | None, Query(pattern="^name$", description="`name`: sort by name in `lang`")]
+City = Annotated[
+    str | None, Query(max_length=80, description="The start of a word of the city name, Arabic or English")
+]
 Search = Annotated[str, Query(min_length=1, max_length=200, description="What the visitor typed, Arabic or English")]
 
 
 # ---------------------------------------------------------------- sites
-@router.get("/sites", response_model=Page[Site], summary="All sites; filter by city; sort by name")
-def list_sites(
-    services: AppServicesDep, _: Actor, page: Paging, city: City = None, sort: Sort = None, lang: Lang = "ar"
-):
-    return services.sites.list_page(city, lang if sort == "name" else None, page.limit, page.offset)
+@router.get("/sites", response_model=list[Site], summary="All sites; filter by city")
+def list_sites(services: AppServicesDep, _: Actor, city: City = None):
+    return services.sites.list_by_city(city)
 
 
-@router.get("/sites/search", response_model=Page[Site], summary="Semantic search")
-def search_sites(q: Search, services: AppServicesDep, _: Actor, page: Paging):
-    return services.sites.search(q, page.limit, page.offset)
+@router.get("/sites/search", response_model=list[Site], summary="Semantic search")
+def search_sites(q: Search, services: AppServicesDep, _: Actor):
+    return services.sites.search(q)
 
 
 @router.get(
     "/sites/recommended",
-    response_model=Page[Site],
+    response_model=list[Site],
     summary="For the signed-in visitor: sites that match their interests, best first",
 )
-def recommended_sites(services: AppServicesDep, actor: Actor, page: Paging):
-    return services.sites.recommended(actor, page.limit, page.offset)
+def recommended_sites(services: AppServicesDep, actor: Actor):
+    return services.sites.recommended(actor)
 
 
 @router.get("/sites/{id}", response_model=Site)
@@ -68,25 +66,23 @@ def delete_site(id: str, services: AppServicesDep, _: Admin):
 
 
 # ---------------------------------------------------------------- guesthouses (rooms are read inside the guesthouse)
-@router.get("/guesthouses", response_model=Page[GuestHouse], summary="All guesthouses; filter by city; sort by name")
-def list_guesthouses(
-    services: AppServicesDep, _: Actor, page: Paging, city: City = None, sort: Sort = None, lang: Lang = "ar"
-):
-    return services.guesthouses.list_page(city, lang if sort == "name" else None, page.limit, page.offset)
+@router.get("/guesthouses", response_model=list[GuestHouse], summary="All guesthouses; filter by city")
+def list_guesthouses(services: AppServicesDep, _: Actor, city: City = None):
+    return services.guesthouses.list_by_city(city)
 
 
-@router.get("/guesthouses/search", response_model=Page[GuestHouse], summary="Semantic search")
-def search_guesthouses(q: Search, services: AppServicesDep, _: Actor, page: Paging):
-    return services.guesthouses.search(q, page.limit, page.offset)
+@router.get("/guesthouses/search", response_model=list[GuestHouse], summary="Semantic search")
+def search_guesthouses(q: Search, services: AppServicesDep, _: Actor):
+    return services.guesthouses.search(q)
 
 
 @router.get(
     "/guesthouses/recommended",
-    response_model=Page[GuestHouse],
+    response_model=list[GuestHouse],
     summary="For the signed-in visitor: guesthouses that match their interests, best first",
 )
-def recommended_guesthouses(services: AppServicesDep, actor: Actor, page: Paging):
-    return services.guesthouses.recommended(actor, page.limit, page.offset)
+def recommended_guesthouses(services: AppServicesDep, actor: Actor):
+    return services.guesthouses.recommended(actor)
 
 
 @router.get(

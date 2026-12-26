@@ -11,7 +11,6 @@ from ...errors import InvalidTransition, NotFound
 from ...models.entities import Booking
 from ...models.enums import BookingStatus
 from .. import abstract
-from ..paging import slice_page
 from .documents import FirestoreCollection
 
 
@@ -19,44 +18,13 @@ from .documents import FirestoreCollection
 class FirestoreBookingRepository(FirestoreCollection[Booking], abstract.BookingRepository):
     name, adapter = "bookings", TypeAdapter(Booking)
 
-    def list_page(
-        self,
-        *,
-        visitor_id,
-        listing_id,
-        listing_types,
-        statuses,
-        name,
-        min_price,
-        max_price,
-        starts_from,
-        starts_to,
-        sort,
-        lang,
-        limit,
-        offset,
-    ):
-        bookings = self.find_documents(
-            ("visitor.id", "==", visitor_id or None),
-            ("listing.id", "==", listing_id or None),
-            ("listing.type", "in", listing_types),
-            ("status", "in", statuses),
+    def list_bookings(self, visitor_id, listing_id, status):
+        return self.find_documents(
+            ("visitor.id", "==", visitor_id),
+            ("listing.id", "==", listing_id),
+            ("status", "==", status),
+            order_by="window_start",
         )
-        if name:
-            bookings = [b for b in bookings if b.listing.title.contains(name)]
-        if min_price is not None:
-            bookings = [b for b in bookings if b.total_invoice_ils >= min_price]
-        if max_price is not None:
-            bookings = [b for b in bookings if b.total_invoice_ils <= max_price]
-        if starts_from:
-            bookings = [b for b in bookings if b.window_start >= starts_from]
-        if starts_to:
-            bookings = [b for b in bookings if b.window_start <= starts_to]
-        if sort == "name":
-            bookings.sort(key=lambda b: (b.listing.title.pick(lang).casefold(), b.id))
-        else:
-            bookings.sort(key=lambda b: b.created_at, reverse=sort == "newest")
-        return slice_page(bookings, limit, offset)
 
     def active_for_listing(self, listing_id):
         return self.find_documents(

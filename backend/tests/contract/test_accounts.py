@@ -36,15 +36,14 @@ def test_an_account_is_stored_as_the_class_of_its_role_and_found_by_its_exact_em
     assert accounts.get_by_email("none@test.example") is None
 
 
-def test_accounts_are_listed_by_role_and_guides_by_site_and_name(accounts):
+def test_accounts_are_listed_by_role_and_guides_by_site(accounts):
     save_sample_accounts(accounts)
 
-    assert [a.id for a in accounts.list_page("GUIDE", 10, 0)] == ["g1", "g2"]
-    assert [a.id for a in accounts.list_page("VISITOR", 10, 0)] == ["v1"]
-    assert [a.id for a in accounts.list_page("GUIDE", 1, 1)] == ["g2"]  # limit and offset
-    assert [a.id for a in accounts.list_guides("s2", None, 10, 0)] == ["g1", "g2"]
-    assert [a.id for a in accounts.list_guides("s1", None, 10, 0)] == ["g1"]
-    assert [a.id for a in accounts.list_guides(None, "layl", 10, 0)] == ["g2"]  # "contains", ignoring case
+    assert [a.id for a in accounts.list_by_role("GUIDE")] == ["g1", "g2"]
+    assert [a.id for a in accounts.list_by_role("VISITOR")] == ["v1"]
+    assert [a.id for a in accounts.list_guides("s2")] == ["g1", "g2"]
+    assert [a.id for a in accounts.list_guides("s1")] == ["g1"]
+    assert [a.id for a in accounts.list_guides(None)] == ["g1", "g2"]
 
 
 def test_a_reference_is_added_once_and_an_account_can_be_deleted(accounts):

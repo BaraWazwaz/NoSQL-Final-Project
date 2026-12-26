@@ -29,7 +29,7 @@ def seed(services: AppServices, rng_seed: int = 7) -> dict[str, int]:
     save_sites(repositories)
     save_guesthouses(repositories, now)
     link_nearby(repositories)
-    sites = {s.id: s for s in repositories.sites.list_page(None, None, 1000, 0)}
+    sites = {s.id: s for s in repositories.sites.list_by_city(None)}
 
     guides = save_guides(repositories, sites)
     visitors = save_visitors(repositories)
@@ -49,8 +49,8 @@ def seed(services: AppServices, rng_seed: int = 7) -> dict[str, int]:
     # last: search index and the `referenced_at` lists, now that every document is saved
     index_places(services)
     documents = (
-        ("sites", repositories.sites.list_page(None, None, 1000, 0)),
-        ("guesthouses", repositories.guesthouses.list_page(None, None, 1000, 0)),
+        ("sites", repositories.sites.list_by_city(None)),
+        ("guesthouses", repositories.guesthouses.list_by_city(None)),
         ("accounts", list(guides.values())),
         ("tours", tours),
         ("bookings", bookings),

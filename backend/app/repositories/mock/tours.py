@@ -6,23 +6,22 @@ from ...tracing import traced
 from ...errors import CapacityExceeded, DuplicateBooking, NotFound
 from ...models.entities import Tour, VisitorRef
 from .. import abstract
-from .store import InMemoryCollection, lock, page
+from .store import InMemoryCollection, copies, lock
 
 
 @traced
 class MockTourRepository(InMemoryCollection[Tour], abstract.TourRepository):
-    def list_page(self, site_id, guide_id, statuses, name, newest_first, limit, offset):
+    def list_tours(self, site_id, guide_id, status, starting_after):
         rows = self.all()
         if site_id:
             rows = [t for t in rows if any(site.id == site_id for site in t.sites)]
         if guide_id:
             rows = [t for t in rows if t.guide.id == guide_id]
-        if statuses is not None:
-            rows = [t for t in rows if t.status in statuses]
-        if name:
-            rows = [t for t in rows if t.title.contains(name)]
-        rows.sort(key=lambda t: t.starts_at, reverse=newest_first)
-        return page(rows, limit, offset)
+        if status:
+            rows = [t for t in rows if t.status == status]
+        if starting_after:
+            rows = [t for t in rows if t.starts_at >= starting_after]
+        return copies(sorted(rows, key=lambda t: t.starts_at))
 
     def add_participant(self, id, visitor: VisitorRef):
         with lock:

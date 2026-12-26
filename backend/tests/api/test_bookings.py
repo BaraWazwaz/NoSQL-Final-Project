@@ -45,7 +45,7 @@ def test_idempotency_key_makes_a_repeat_a_duplicate(world: Api):
     assert w.book(w.visitors[0], t, key="same-key-1").status_code == 201
     again = w.book(w.visitors[0], t, key="same-key-1")
     assert (again.status_code, again.json()["error"]["code"]) == (409, "DUPLICATE_REQUEST")
-    assert len(w.client.get("/bookings", headers=w.h(w.visitors[0])).json()["items"]) == 1
+    assert len(w.client.get("/bookings", headers=w.h(w.visitors[0])).json()) == 1
     assert w.book(w.visitors[1], t, key="same-key-1").status_code == 201  # keys belong to the account
 
 
@@ -138,38 +138,17 @@ def test_guesthouse_arrival_is_reported_by_the_desk(world: Api):
     assert w.client.post(f"/bookings/{b['id']}/attend", headers=w.h(w.desk)).json()["status"] == "ATTENDED"
 
 
-def test_my_bookings_filters_and_sorts(world: Api):
+def test_bookings_are_listed_soonest_first_and_visible_only_to_their_owner(world: Api):
     w = world
     v = w.visitors[0]
-    t1, t2 = w.make_tour(days=3, price=50), w.make_tour(days=6, price=300)
+    t1, t2 = w.make_tour(days=6, price=300), w.make_tour(days=3, price=50)
     w.book(v, t1)
-    w.clock.advance(minutes=1)  # distinct created_at so the sort is meaningful
     b2 = w.book(v, t2).json()
     w.pay(b2["id"], v)
-    w.stay(v, days_ahead=4)
-    get = lambda q: w.client.get(f"/bookings?{q}", headers=w.h(v)).json()["items"]  # noqa: E731
-    assert len(get("")) == 3
-    assert len(get("listing_type=TOUR")) == 2 and len(get("listing_type=GUESTHOUSE")) == 1
-    assert len(get("listing_type=TOUR&listing_type=GUESTHOUSE")) == 3
-    assert [b["id"] for b in get("status=PAID")] == [b2["id"]]
-    assert len(get("min_price=100")) == 2 and len(get("max_price=100")) == 1
-    assert len(get("name=olive")) == 1
-    assert [b["listing"]["id"] for b in get("sort=oldest&listing_type=TOUR")] == [t1, t2]
-    assert [b["listing"]["id"] for b in get("sort=newest&listing_type=TOUR")] == [t2, t1]
-    start = (w.clock.now() + timedelta(days=5)).isoformat().replace("+", "%2B")
-    assert [b["listing"]["id"] for b in get(f"listing_type=TOUR&starts_from={start}")] == [t2]
-    assert (
-        w.client.get("/bookings", headers=w.h(w.visitors[1])).json()["items"] == []
-    )  # other people's bookings are invisible
-    assert len(w.client.get(f"/bookings?visitor_id={v}", headers=w.h(w.desk)).json()["items"]) == 3
-    assert len(w.client.get("/bookings?status=PAID", headers=w.h(w.desk)).json()["items"]) == 1
-
-
-def test_pagination(world: Api):
-    w = world
-    for _ in range(6):
-        w.make_tour()
-    p = w.client.get("/tours?limit=4", headers=w.h(w.visitors[0])).json()
-    assert (len(p["items"]), p["next_offset"]) == (4, 4)
-    p = w.client.get("/tours?limit=4&offset=4", headers=w.h(w.visitors[0])).json()
-    assert (len(p["items"]), p["next_offset"]) == (2, None)
+    get = lambda who, q="": w.client.get(f"/bookings{q}", headers=w.h(who))  # noqa: E731
+    assert [b["listing"]["id"] for b in get(v).json()] == [t2, t1]
+    assert get(w.visitors[1]).json() == []  # other people's bookings are invisible
+    assert [b["id"] for b in get(w.desk, "?status=PAID").json()] == [b2["id"]]
+    assert len(get(w.desk, f"?visitor_id={v}").json()) == 2
+    assert get(v, "?status=PAID").status_code == 422  # one filter at a time, and a visitor already has one
+    assert get(w.desk, f"?visitor_id={v}&status=PAID").status_code == 422

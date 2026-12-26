@@ -7,7 +7,6 @@ from pydantic import TypeAdapter
 from ...tracing import traced
 from ...models.entities import Review
 from .. import abstract
-from ..paging import slice_page
 from .documents import CALL, FirestoreCollection
 
 
@@ -15,20 +14,8 @@ from .documents import CALL, FirestoreCollection
 class FirestoreReviewRepository(FirestoreCollection[Review], abstract.ReviewRepository):
     name, adapter = "reviews", TypeAdapter(Review)
 
-    def list_page(self, target_type, target_id, sentiment, sort, limit, offset):
-        reviews = self.find_documents(
-            ("target_type", "==", target_type or None),
-            ("target_id", "==", target_id or None),
-            ("sentiment", "==", sentiment or None),
-        )
-        if sort in ("newest", "oldest"):
-            reviews.sort(key=lambda review: review.created_at, reverse=sort == "newest")
-        else:
-            reviews.sort(
-                key=lambda review: (review.sentiment_score or 0, review.rating, review.created_at),
-                reverse=sort == "positive",
-            )
-        return slice_page(reviews, limit, offset)
+    def list_reviews(self, target_id):
+        return self.find_documents(("target_id", "==", target_id), order_by="created_at", descending=True)
 
     def ratings(self, target_type, target_id=None) -> dict[str, list[int]]:
         """target id -> its ratings. Only these two fields are read."""
@@ -44,10 +31,10 @@ class FirestoreReviewRepository(FirestoreCollection[Review], abstract.ReviewRepo
         ratings = self.ratings(target_type, target_id).get(target_id, [])
         return len(ratings), (round(sum(ratings) / len(ratings), 2) if ratings else None)
 
-    def rating_ranking(self, target_type, limit, offset):
+    def rating_ranking(self, target_type):
         rows = [
             abstract.RatingRow(target_id=k, count=len(v), average=round(sum(v) / len(v), 2))
             for k, v in self.ratings(target_type).items()
         ]
         rows.sort(key=lambda r: (-r.average, -r.count, r.target_id))
-        return rows[offset : offset + limit]
+        return rows

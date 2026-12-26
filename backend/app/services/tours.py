@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 from collections.abc import Collection
+from datetime import datetime
 
 from ..tracing import traced
 from ..errors import Conflict, Forbidden, Invalid
-from ..models.common import Page
 from ..models.entities import Account, Guide, Tour, TourView
 from ..models.enums import TourStatus
 from ..models.inputs import TourIn
 from .context import ServiceContext
-from .helpers import actor_has_role, get_tour_or_raise, new_entity_id, paged
+from .helpers import actor_has_role, get_tour_or_raise, new_entity_id
 from .bookings import BookingService
 from .references import References, guide_ref, site_ref
 from ..models.enums import Role
@@ -119,10 +119,11 @@ class TourService:
         self.context.forget_cached_site_pages(*(s.id for s in t.sites))
         return get_tour_or_raise(self.repositories, id), count
 
-    def list_page(self, site_id, guide_id, statuses, name, newest_first, limit, offset) -> Page[Tour]:
+    def list_tours(
+        self, site_id: str | None, guide_id: str | None, status: TourStatus | None, starting_after: datetime | None
+    ) -> list[Tour]:
+        """Soonest first. One of site, guide and status at a time (the database keeps one index per combination)."""
+        if sum(f is not None for f in (site_id, guide_id, status)) > 1:
+            raise Invalid("Filter tours by one of site_id, guide_id and status at a time")
         self.bookings.expire_due()  # expired holds give their seats back first
-        return paged(
-            lambda n, o: self.repositories.tours.list_page(site_id, guide_id, statuses, name, newest_first, n, o),
-            limit,
-            offset,
-        )
+        return self.repositories.tours.list_tours(site_id, guide_id, status, starting_after)

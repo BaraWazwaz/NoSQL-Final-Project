@@ -14,26 +14,25 @@ def index_sample_places(search):
 def test_a_search_finds_places_of_its_kind_in_either_language(search):
     index_sample_places(search)
 
-    assert search.search(SITE, "fortress", 10, 0) == ["s1"]
-    assert search.search(SearchKind.GUESTHOUSE, "fortress", 10, 0) == ["g1"]
+    assert search.search(SITE, "fortress", 10) == ["s1"]
+    assert search.search(SearchKind.GUESTHOUSE, "fortress", 10) == ["g1"]
 
-    assert search.search(SITE, "قلعة", 10, 0) == ["s1"]
+    assert search.search(SITE, "قلعة", 10) == ["s1"]
 
 
-def test_search_pages_follow_the_whole_result_and_a_deleted_place_is_not_found(search):
+def test_search_is_limited_and_a_deleted_place_is_not_found(search):
     index_sample_places(search)
     search.index(SITE, "s3", {"en": "Fortress museum"})
 
-    everything = search.search(SITE, "fortress", 10, 0)
-    pages = [search.search(SITE, "fortress", 1, offset) for offset in range(3)]
+    everything = search.search(SITE, "fortress", 10)
 
     assert sorted(everything) == ["s1", "s3"]
-    assert pages == [[everything[0]], [everything[1]], []]
+    assert len(search.search(SITE, "fortress", 1)) == 1
 
     search.delete(SITE, "s1")
     search.delete(SITE, "s3")
 
-    assert search.search(SITE, "fortress", 10, 0) == []
+    assert search.search(SITE, "fortress", 10) == []
 
 
 def test_sentiment_is_positive_for_praise_and_negative_for_complaints(search):
