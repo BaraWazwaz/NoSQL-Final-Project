@@ -1,4 +1,5 @@
 """Accounts of every role."""
+
 from __future__ import annotations
 
 from abc import abstractmethod

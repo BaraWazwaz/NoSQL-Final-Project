@@ -1,4 +1,5 @@
 """Sites and guesthouses in memory."""
+
 from __future__ import annotations
 
 from typing import TypeVar

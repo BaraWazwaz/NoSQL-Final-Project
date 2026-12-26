@@ -1,4 +1,5 @@
 """Small functions the services share: ids, roles, pages, tours and nights."""
+
 from __future__ import annotations
 
 import uuid
@@ -17,13 +18,17 @@ def new_entity_id(prefix: str) -> str:
 
 def actor_has_role(actor: Account | None, role: Role) -> bool:
     """ADMIN holds every DESK and ANALYST power."""
-    return actor is not None and (actor.role == role or (actor.role == Role.ADMIN and role in (Role.DESK, Role.ANALYST)))
+    return actor is not None and (
+        actor.role == role or (actor.role == Role.ADMIN and role in (Role.DESK, Role.ANALYST))
+    )
 
 
 def paged(fetch, limit: int, offset: int) -> Page:
     """`fetch(limit, offset)` is a repository call. Ask for one extra row to know whether another page exists."""
     rows = fetch(limit + 1, offset)
-    return Page(items=rows[:limit], limit=limit, offset=offset, next_offset=offset + limit if len(rows) > limit else None)
+    return Page(
+        items=rows[:limit], limit=limit, offset=offset, next_offset=offset + limit if len(rows) > limit else None
+    )
 
 
 def get_tour_or_raise(r: Repositories, id: str) -> Tour:

@@ -1,5 +1,6 @@
 """Stores cached answers in Redis, a key-value database kept in memory, so repeated reads skip the slower real database.
 It only stores and returns what it is given: a miss returns None and the caller decides what to do (see ServiceContext.cached)."""
+
 from __future__ import annotations
 
 import json
@@ -13,8 +14,13 @@ from .abstract import CacheRepository
 class RedisCacheRepository(CacheRepository):
     def __init__(self, url: str | None = None):
         """Connect to `url`, by default REDIS_URL. It fails after one second, so a dead Redis cannot make the site wait."""
-        self.redis = redis.Redis.from_url(url or os.environ.get("REDIS_URL", "redis://localhost:6379/0"), decode_responses=True,
-                                          socket_connect_timeout=1, socket_timeout=1, retry=None)
+        self.redis = redis.Redis.from_url(
+            url or os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
+            decode_responses=True,
+            socket_connect_timeout=1,
+            socket_timeout=1,
+            retry=None,
+        )
 
     def get(self, key: str) -> object | None:
         """The value stored under `key`, or None on a miss."""

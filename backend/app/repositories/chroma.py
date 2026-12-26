@@ -3,6 +3,7 @@
 One collection for sites and one for guesthouses, one vector per place. The vectors come from a small multilingual model that runs inside the
 backend, because Chroma's own default model only understands English. Arabic and English texts with the same meaning get similar vectors.
 """
+
 from __future__ import annotations
 
 import json
@@ -23,9 +24,15 @@ from .sentiment import sentiment_score
 
 log = logging.getLogger(__name__)
 
-MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"  # 384 numbers per text; about 240 MB, downloaded once
-MIN_SIMILARITY = 0.2  # Chroma always returns the nearest places, however far; below this they have nothing to do with the question
-WORD_BONUS = 0.2  # added when a place contains every word of the question: the model alone can miss names and short words
+MODEL = (
+    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"  # 384 numbers per text; about 240 MB, downloaded once
+)
+MIN_SIMILARITY = (
+    0.2  # Chroma always returns the nearest places, however far; below this they have nothing to do with the question
+)
+WORD_BONUS = (
+    0.2  # added when a place contains every word of the question: the model alone can miss names and short words
+)
 CANDIDATES = 500  # how many of the nearest places are compared word by word
 
 
@@ -60,7 +67,9 @@ class ChromaSearchRepository(abstract.SearchRepository):
 
     def post_json(self, path: str, body: dict) -> dict:
         """Send one JSON request to the Chroma server and return its JSON answer. Any failure becomes RepositoryUnavailable (the API answers 503)."""
-        request = urllib.request.Request(self.url + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
+        request = urllib.request.Request(
+            self.url + path, json.dumps(body).encode(), {"Content-Type": "application/json"}
+        )
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
                 return json.load(response)
@@ -70,13 +79,23 @@ class ChromaSearchRepository(abstract.SearchRepository):
 
     def collection(self, kind: SearchKind) -> str:
         """The path of the collection of this kind (it is created on first use), e.g. `/<id>`."""
-        found = self.post_json("", {"name": f"{self.prefix}{kind.lower()}s", "get_or_create": True, "configuration": {"hnsw": {"space": "cosine"}}})
+        found = self.post_json(
+            "",
+            {
+                "name": f"{self.prefix}{kind.lower()}s",
+                "get_or_create": True,
+                "configuration": {"hnsw": {"space": "cosine"}},
+            },
+        )
         return "/" + found["id"]
 
     def index(self, kind, id, text):
         """InMemoryCollection or replace the vector of a place; `text` has one entry per language and the vector lies between them."""
         vector = normalized(embed(list(text.values())).mean(axis=0))
-        self.post_json(self.collection(kind) + "/upsert", {"ids": [id], "embeddings": [vector.tolist()], "documents": ["\n".join(text.values())]})
+        self.post_json(
+            self.collection(kind) + "/upsert",
+            {"ids": [id], "embeddings": [vector.tolist()], "documents": ["\n".join(text.values())]},
+        )
 
     def delete(self, kind, id):
         """Remove a place from the index, e.g. when it is deleted."""
@@ -86,11 +105,21 @@ class ChromaSearchRepository(abstract.SearchRepository):
         """The ids of the places that best match `query`, best first, one page. Ranked by meaning, plus a bonus for the share of
         the question's words that the place really contains."""
         asked = significant_words(query)
-        found = self.post_json(self.collection(kind) + "/query", {"query_embeddings": [embed([query])[0].tolist()], "n_results": CANDIDATES,
-                                                             "include": ["distances", "documents"]})
-        scores = {id: 1 - distance + WORD_BONUS * len(asked & significant_words(text)) / max(len(asked), 1)
-                  for id, distance, text in zip(found["ids"][0], found["distances"][0], found["documents"][0])}
-        return sorted((id for id in scores if scores[id] >= MIN_SIMILARITY), key=lambda id: -scores[id])[offset:offset + limit]
+        found = self.post_json(
+            self.collection(kind) + "/query",
+            {
+                "query_embeddings": [embed([query])[0].tolist()],
+                "n_results": CANDIDATES,
+                "include": ["distances", "documents"],
+            },
+        )
+        scores = {
+            id: 1 - distance + WORD_BONUS * len(asked & significant_words(text)) / max(len(asked), 1)
+            for id, distance, text in zip(found["ids"][0], found["distances"][0], found["documents"][0])
+        }
+        return sorted((id for id in scores if scores[id] >= MIN_SIMILARITY), key=lambda id: -scores[id])[
+            offset : offset + limit
+        ]
 
     def sentiment(self, text):
         """-1 to +1, from the model in sentiment.py; it does not need ChromaDB, so reviews work while Chroma is down."""

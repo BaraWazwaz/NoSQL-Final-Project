@@ -1,4 +1,5 @@
 """Reviews in memory."""
+
 from __future__ import annotations
 
 from ...models.entities import Review
@@ -8,8 +9,13 @@ from .store import InMemoryCollection, page
 
 class MockReviewRepository(InMemoryCollection[Review], abstract.ReviewRepository):
     def list_page(self, target_type, target_id, sentiment, sort, limit, offset):
-        rows = [r for r in self.all() if (not target_type or r.target_type == target_type)
-                and (not target_id or r.target_id == target_id) and (not sentiment or r.sentiment == sentiment)]
+        rows = [
+            r
+            for r in self.all()
+            if (not target_type or r.target_type == target_type)
+            and (not target_id or r.target_id == target_id)
+            and (not sentiment or r.sentiment == sentiment)
+        ]
         if sort in ("positive", "negative"):
             rows.sort(key=lambda r: (r.sentiment_score, r.rating, r.created_at), reverse=sort == "positive")
         else:
@@ -25,6 +31,9 @@ class MockReviewRepository(InMemoryCollection[Review], abstract.ReviewRepository
         for r in self.rows.values():
             if r.target_type == target_type:
                 by_target.setdefault(r.target_id, []).append(r.rating)
-        rows = [abstract.RatingRow(target_id=k, count=len(v), average=round(sum(v) / len(v), 2)) for k, v in by_target.items()]
+        rows = [
+            abstract.RatingRow(target_id=k, count=len(v), average=round(sum(v) / len(v), 2))
+            for k, v in by_target.items()
+        ]
         rows.sort(key=lambda r: (-r.average, -r.count, r.target_id))
-        return rows[offset:offset + limit]
+        return rows[offset : offset + limit]

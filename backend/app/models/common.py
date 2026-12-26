@@ -13,6 +13,7 @@ T = TypeVar("T")
 
 class LocalizedText(BaseModel):
     """Every user-facing text exists in Arabic and/or English; the frontend picks by locale."""
+
     ar: str | None = None
     en: str | None = None
 
@@ -33,12 +34,14 @@ class LocalizedText(BaseModel):
 
 class GeoPoint(BaseModel):
     """For maps and directions: https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>"""
+
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
 
 
 class PhotoMeta(BaseModel):
     """Photos are metadata only; the files live elsewhere."""
+
     url: str
     caption: LocalizedText | None = None
     width: int | None = None
@@ -51,6 +54,7 @@ class Entity(BaseModel):
 
 class Page(BaseModel, Generic[T]):
     """Every list endpoint returns this. Ask for the next page with `offset=next_offset`."""
+
     items: list[T]
     limit: int
     offset: int

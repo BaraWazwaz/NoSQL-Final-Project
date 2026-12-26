@@ -14,19 +14,32 @@ NEUTRAL_BAND = 0.2  # scores between -0.2 and +0.2 are NEUTRAL
 
 
 def label_of(score: float) -> Sentiment:
-    return Sentiment.POSITIVE if score > NEUTRAL_BAND else Sentiment.NEGATIVE if score < -NEUTRAL_BAND else Sentiment.NEUTRAL
+    return (
+        Sentiment.POSITIVE
+        if score > NEUTRAL_BAND
+        else Sentiment.NEGATIVE
+        if score < -NEUTRAL_BAND
+        else Sentiment.NEUTRAL
+    )
 
 
 class ReviewService:
     def __init__(self, context: ServiceContext, analytics: AnalyticsService, references: References):
-        self.context, self.repositories, self.analytics, self.references = context, context.repositories, analytics, references
+        self.context, self.repositories, self.analytics, self.references = (
+            context,
+            context.repositories,
+            analytics,
+            references,
+        )
 
     def allowed_targets(self, b: Booking) -> set[tuple[ReviewTarget, str]]:
         """What an attended booking may review: a tour booking the tour, its guide and its sites; a guesthouse booking the guesthouse."""
         if b.listing.type == BookableType.GUESTHOUSE:
             return {(ReviewTarget.GUESTHOUSE, b.listing.id)}
         t = get_tour_or_raise(self.repositories, b.listing.id)
-        return {(ReviewTarget.TOUR, t.id), (ReviewTarget.GUIDE, t.guide.id)} | {(ReviewTarget.SITE, s.id) for s in t.sites}
+        return {(ReviewTarget.TOUR, t.id), (ReviewTarget.GUIDE, t.guide.id)} | {
+            (ReviewTarget.SITE, s.id) for s in t.sites
+        }
 
     def score(self, review: Review) -> None:
         review.sentiment_score = self.repositories.search.sentiment(review.text)
@@ -43,8 +56,18 @@ class ReviewService:
         id = f"rev_{b.id}_{data.target_type}_{data.target_id}"  # one review per booking and target
         if self.repositories.reviews.get(id):
             raise Conflict("You already reviewed this; edit it instead")
-        review = Review(id=id, booking_id=b.id, commentor=b.visitor, target_type=data.target_type, target_id=data.target_id, rating=data.rating,
-                        text=data.text, lang=data.lang, sentiment=Sentiment.NEUTRAL, created_at=self.context.now())
+        review = Review(
+            id=id,
+            booking_id=b.id,
+            commentor=b.visitor,
+            target_type=data.target_type,
+            target_id=data.target_id,
+            rating=data.rating,
+            text=data.text,
+            lang=data.lang,
+            sentiment=Sentiment.NEUTRAL,
+            created_at=self.context.now(),
+        )
         self.score(review)
         self.repositories.reviews.insert_or_replace(review)
         self.references.register("reviews", review)
@@ -75,7 +98,10 @@ class ReviewService:
         review.edited_at = self.context.now()
         self.repositories.reviews.insert_or_replace(review)
         if old.sentiment != review.sentiment:
-            self.analytics.record(self.analytics.review_events(old, -1, self.context.now()) + self.analytics.review_events(review, +1, self.context.now()))
+            self.analytics.record(
+                self.analytics.review_events(old, -1, self.context.now())
+                + self.analytics.review_events(review, +1, self.context.now())
+            )
         self.drop_page(review)
         return review
 
@@ -89,7 +115,11 @@ class ReviewService:
 
     def list_page(self, actor: Account, target_type, target_id, sentiment, sort, limit, offset) -> Page[Review]:
         """Only analysts and admins get the numeric score."""
-        page = paged(lambda n, o: self.repositories.reviews.list_page(target_type, target_id, sentiment, sort, n, o), limit, offset)
+        page = paged(
+            lambda n, o: self.repositories.reviews.list_page(target_type, target_id, sentiment, sort, n, o),
+            limit,
+            offset,
+        )
         if not actor_has_role(actor, Role.ANALYST):
             for r in page.items:
                 r.sentiment_score = None

@@ -1,4 +1,5 @@
 """All the repositories the app runs on, in one place."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

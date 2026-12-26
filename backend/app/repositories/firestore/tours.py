@@ -1,4 +1,5 @@
 """Tours in Firestore."""
+
 from __future__ import annotations
 
 from pydantic import TypeAdapter
@@ -16,9 +17,16 @@ class FirestoreTourRepository(FirestoreCollection[Tour], abstract.TourRepository
         return super().to_stored_document(entity) | {"site_ids": [s.id for s in entity.sites]}
 
     def list_page(self, site_id, guide_id, statuses, name, newest_first, limit, offset):
-        return self.find_documents(("site_ids", "array_contains", site_id or None), ("guide.id", "==", guide_id or None), ("status", "in", statuses),
-                         limit=limit, offset=offset, sort="starts_at", descending=newest_first,
-                         filter_in_python=(lambda t: t.title.contains(name)) if name else None)
+        return self.find_documents(
+            ("site_ids", "array_contains", site_id or None),
+            ("guide.id", "==", guide_id or None),
+            ("status", "in", statuses),
+            limit=limit,
+            offset=offset,
+            sort="starts_at",
+            descending=newest_first,
+            filter_in_python=(lambda t: t.title.contains(name)) if name else None,
+        )
 
     def add_participant(self, id, visitor):
         def add(tour):
@@ -30,6 +38,7 @@ class FirestoreTourRepository(FirestoreCollection[Tour], abstract.TourRepository
                 raise CapacityExceeded("The tour is full")
             tour.participants.append(visitor)
             return tour
+
         self.update_atomically(id, add)
 
     def remove_participant(self, id, visitor_id):
@@ -38,4 +47,5 @@ class FirestoreTourRepository(FirestoreCollection[Tour], abstract.TourRepository
                 return None
             tour.participants = [p for p in tour.participants if p.id != visitor_id]
             return tour
+
         self.update_atomically(id, remove)

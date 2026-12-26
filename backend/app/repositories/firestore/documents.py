@@ -1,4 +1,5 @@
 """Reading and writing documents: what all six collections share."""
+
 from __future__ import annotations
 
 import logging
@@ -27,10 +28,15 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound=Entity)
 
 
-CALL: dict[str, Any] = {"retry": Retry(timeout=10), "timeout": 10}  # seconds; the library's own default keeps a request waiting for up to 5 minutes
+CALL: dict[str, Any] = {
+    "retry": Retry(timeout=10),
+    "timeout": 10,
+}  # seconds; the library's own default keeps a request waiting for up to 5 minutes
 
 
-POSSIBLE_ID = re.compile(r"(?!\.\.?$|__.*__$)[^/]{1,300}")  # ids come from requests too: Firestore raises on the others instead of finding nothing
+POSSIBLE_ID = re.compile(
+    r"(?!\.\.?$|__.*__$)[^/]{1,300}"
+)  # ids come from requests too: Firestore raises on the others instead of finding nothing
 
 
 @contextmanager
@@ -45,6 +51,7 @@ def firestore_errors():
 
 class FirestoreCollection(Generic[T]):
     """What all six collections share."""
+
     name: str
     adapter: TypeAdapter
 
@@ -64,7 +71,11 @@ class FirestoreCollection(Generic[T]):
     @firestore_errors()
     def get_many_by_ids(self, ids: list[str]) -> list[T]:
         references = [self.collection.document(i) for i in dict.fromkeys(ids) if POSSIBLE_ID.fullmatch(i)]
-        found = {s.id: self.from_stored_document(s) for s in self.client.get_all(references, **CALL) if s.exists} if references else {}
+        found = (
+            {s.id: self.from_stored_document(s) for s in self.client.get_all(references, **CALL) if s.exists}
+            if references
+            else {}
+        )
         return [found[i] for i in ids if i in found]
 
     @firestore_errors()
@@ -92,9 +103,17 @@ class FirestoreCollection(Generic[T]):
             if changed is None:
                 return None
             try:
-                ref.update(self.to_stored_document(changed), option=self.client.write_option(last_update_time=snapshot.update_time), **CALL)
+                ref.update(
+                    self.to_stored_document(changed),
+                    option=self.client.write_option(last_update_time=snapshot.update_time),
+                    **CALL,
+                )
                 return changed
-            except (google_errors.FailedPrecondition, google_errors.NotFound, google_errors.Aborted):  # changed or deleted meanwhile
+            except (
+                google_errors.FailedPrecondition,
+                google_errors.NotFound,
+                google_errors.Aborted,
+            ):  # changed or deleted meanwhile
                 time.sleep(random.uniform(0, 0.05))
         raise RepositoryUnavailable("Firestore: too many changes to the same document")
 
@@ -108,8 +127,15 @@ class FirestoreCollection(Generic[T]):
         return query
 
     @firestore_errors()
-    def find_documents(self, *filters: tuple[str, str, Any], limit: int | None = None, offset: int = 0, sort: str | Callable[[T], Any] | None = None,
-             descending: bool = False, filter_in_python: Callable[[T], bool] | None = None) -> list[T]:
+    def find_documents(
+        self,
+        *filters: tuple[str, str, Any],
+        limit: int | None = None,
+        offset: int = 0,
+        sort: str | Callable[[T], Any] | None = None,
+        descending: bool = False,
+        filter_in_python: Callable[[T], bool] | None = None,
+    ) -> list[T]:
         """Firestore applies `filters`, and sorts and pages when it can. It cannot when there is
         * `filter_in_python`, a condition it does not have ("contains", ignoring case), or `sort` as a function (the name in one language);
         * a filter together with a sort: every such combination needs a composite index made by hand in the Firebase console.
@@ -120,11 +146,17 @@ class FirestoreCollection(Generic[T]):
         filtered = any(value is not None for *_, value in filters)
         if filter_in_python is None and (sort is None or (isinstance(sort, str) and not filtered)):
             if sort:
-                query = query.order_by(sort, direction=firestore.Query.DESCENDING if descending else firestore.Query.ASCENDING)
+                query = query.order_by(
+                    sort, direction=firestore.Query.DESCENDING if descending else firestore.Query.ASCENDING
+                )
             query = query.offset(offset) if offset else query
             query = query.limit(limit) if limit is not None else query
             return [self.from_stored_document(s) for s in query.get(**CALL)]
-        rows = [row for row in map(self.from_stored_document, query.get(**CALL)) if filter_in_python is None or filter_in_python(row)]  # by document id
+        rows = [
+            row
+            for row in map(self.from_stored_document, query.get(**CALL))
+            if filter_in_python is None or filter_in_python(row)
+        ]  # by document id
         if sort:
             rows.sort(key=attrgetter(sort) if isinstance(sort, str) else sort, reverse=descending)
-        return rows[offset:None if limit is None else offset + limit]
+        return rows[offset : None if limit is None else offset + limit]

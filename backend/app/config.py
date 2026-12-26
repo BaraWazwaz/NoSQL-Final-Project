@@ -1,4 +1,5 @@
 """The settings of the app, read from environment variables. The scripts in backend/scripts load backend/.env into them first."""
+
 from __future__ import annotations
 
 import os

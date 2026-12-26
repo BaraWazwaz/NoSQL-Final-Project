@@ -1,4 +1,5 @@
 """Injectable clock so booking expiry and refund rules are testable."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone

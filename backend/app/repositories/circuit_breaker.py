@@ -1,5 +1,6 @@
 """Keeps a broken cache from breaking the site: after repeated failures it stops calling the cache for a while, so requests answer
 from the real database at full speed instead of waiting for timeouts. Wrap any CacheRepository in it."""
+
 from __future__ import annotations
 
 import time
@@ -13,14 +14,25 @@ class CircuitBreakerCache(CacheRepository):
     open: calls are skipped (a miss, or nothing stored) for `retry_seconds`.
     half-open: after that, one call is let through as a probe; if it works the circuit closes, if it fails it opens again."""
 
-    def __init__(self, cache: CacheRepository, retry_seconds: int = 10, failure_threshold: int = 3, clock: Callable[[], float] = time.monotonic):
-        self.cache, self.retry_seconds, self.failure_threshold, self.clock = cache, retry_seconds, failure_threshold, clock
+    def __init__(
+        self,
+        cache: CacheRepository,
+        retry_seconds: int = 10,
+        failure_threshold: int = 3,
+        clock: Callable[[], float] = time.monotonic,
+    ):
+        self.cache, self.retry_seconds, self.failure_threshold, self.clock = (
+            cache,
+            retry_seconds,
+            failure_threshold,
+            clock,
+        )
         self.failures = 0
         self.opened_at: float | None = None
 
     @property
     def state(self) -> str:
-        """"closed", "open" or "half-open"."""
+        """ "closed", "open" or "half-open"."""
         if self.opened_at is None:
             return "closed"
         return "half-open" if self.clock() - self.opened_at >= self.retry_seconds else "open"
@@ -33,7 +45,9 @@ class CircuitBreakerCache(CacheRepository):
             result = fn(*args)
         except Exception:  # any cache error counts as a failure
             self.failures += 1
-            if self.opened_at is not None or self.failures >= self.failure_threshold:  # a failed probe opens it again at once
+            if (
+                self.opened_at is not None or self.failures >= self.failure_threshold
+            ):  # a failed probe opens it again at once
                 self.opened_at = self.clock()
             return None
         self.failures, self.opened_at = 0, None

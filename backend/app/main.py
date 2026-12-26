@@ -30,16 +30,22 @@ def create_app(container: AppServices | None = None, settings: Settings | None =
         yield
 
     app = FastAPI(
-        title="Heritage Tourism Platform API", version="0.3.0", lifespan=lifespan,
+        title="Heritage Tourism Platform API",
+        version="0.3.0",
+        lifespan=lifespan,
         description="Login happens in the frontend: send the signed-in account's id in the `X-Account-Id` header on every call "
-                    "(only visitor sign-up works without it). Bodies are form fields; booking details are query parameters. Texts are bilingual (`_ar`, `_en`).",
+        "(only visitor sign-up works without it). Bodies are form fields; booking details are query parameters. Texts are bilingual (`_ar`, `_en`).",
     )
-    app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"], allow_headers=["*"])
+    app.add_middleware(
+        CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"], allow_headers=["*"]
+    )
     add_error_handlers(app)
     for module in (accounts, catalog, tours, bookings, reviews, photos, analytics):
         app.include_router(module.router)
     os.makedirs(MEDIA, exist_ok=True)
-    app.mount("/media", StaticFiles(directory=MEDIA), name="media")  # mock photo storage; a real PhotoRepository serves its own urls
+    app.mount(
+        "/media", StaticFiles(directory=MEDIA), name="media"
+    )  # mock photo storage; a real PhotoRepository serves its own urls
     return app
 
 

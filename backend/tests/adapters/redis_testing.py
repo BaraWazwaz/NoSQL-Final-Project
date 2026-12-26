@@ -1,4 +1,5 @@
 """An empty Redis cache for tests. Uses database 15, never the app's database 0, and EMPTIES it."""
+
 from __future__ import annotations
 
 import os
@@ -8,7 +9,9 @@ import redis
 
 from app.repositories.redis_cache import RedisCacheRepository
 
-URL = os.environ.get("REDIS_TEST_URL", "redis://:supersecretredis@localhost:6379/15")  # the password from containers/.env.example
+URL = os.environ.get(
+    "REDIS_TEST_URL", "redis://:supersecretredis@localhost:6379/15"
+)  # the password from containers/.env.example
 
 
 def empty_redis_cache() -> RedisCacheRepository:

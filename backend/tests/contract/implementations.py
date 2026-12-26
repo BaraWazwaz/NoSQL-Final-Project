@@ -4,6 +4,7 @@ Each factory must return an EMPTY repository. The real ones are added when their
 Firestore only through its emulator (FIRESTORE_EMULATOR_HOST), never the real project; ChromaDB when CHROMA_TEST_PORT names a running server.
 Redis and InfluxDB skip their tests when they do not answer (tests/adapters/redis_testing.py, tests/adapters/influx_testing.py).
 """
+
 from __future__ import annotations
 
 import os
@@ -38,7 +39,9 @@ if os.getenv("FIRESTORE_EMULATOR_HOST"):
     from app.repositories import firestore
 
     def empty(repository):
-        return lambda: repository(Client(project=f"test-{uuid4().hex[:12]}"))  # the emulator gives every project id its own empty database
+        return lambda: repository(
+            Client(project=f"test-{uuid4().hex[:12]}")
+        )  # the emulator gives every project id its own empty database
 
     ACCOUNTS.append(implementation(empty(firestore.FirestoreAccountRepository), "firestore"))
     SITES.append(implementation(empty(firestore.FirestoreSiteRepository), "firestore"))
@@ -51,6 +54,8 @@ if os.getenv("CHROMA_TEST_PORT"):
     from app.repositories.chroma import ChromaSearchRepository
 
     def empty_chroma_search():
-        return ChromaSearchRepository("localhost", int(os.environ["CHROMA_TEST_PORT"]), prefix=f"test-{uuid4().hex[:12]}-")  # collections of its own
+        return ChromaSearchRepository(
+            "localhost", int(os.environ["CHROMA_TEST_PORT"]), prefix=f"test-{uuid4().hex[:12]}-"
+        )  # collections of its own
 
     SEARCH.append(implementation(empty_chroma_search, "chromadb"))

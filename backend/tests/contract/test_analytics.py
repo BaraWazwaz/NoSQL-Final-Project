@@ -1,4 +1,5 @@
 """AnalyticsRepository: events are signed deltas; the answers are totals, series, rankings, distributions and lead times."""
+
 from datetime import datetime, timezone
 
 from app.models.enums import ListingType, MetricKind
@@ -8,21 +9,29 @@ SITE = ListingType.SITE
 
 
 def event(kind, day, value=1, listing="s1", lead=None, month=1):
-    return AnalyticsEvent(listing_type=SITE, listing_id=listing, kind=kind, value=value, lead_time_hours=lead,
-                          timestamp=datetime(2026, month, day, 12, tzinfo=timezone.utc))
+    return AnalyticsEvent(
+        listing_type=SITE,
+        listing_id=listing,
+        kind=kind,
+        value=value,
+        lead_time_hours=lead,
+        timestamp=datetime(2026, month, day, 12, tzinfo=timezone.utc),
+    )
 
 
 def record_sample_events(analytics):
-    analytics.record([
-        event(MetricKind.VIEW, 1),
-        event(MetricKind.VIEW, 2),
-        event(MetricKind.VIEW, 2, listing="s2"),
-        event(MetricKind.VIEW, 4, value=5, month=7),
-        event(MetricKind.BOOKING, 5, value=2),
-        event(MetricKind.BOOKING, 6, value=-1),  # an unbooking
-        event(MetricKind.ATTENDANCE, 7, value=2, lead=24),
-        event(MetricKind.ATTENDANCE, 8, value=1, lead=48),
-    ])
+    analytics.record(
+        [
+            event(MetricKind.VIEW, 1),
+            event(MetricKind.VIEW, 2),
+            event(MetricKind.VIEW, 2, listing="s2"),
+            event(MetricKind.VIEW, 4, value=5, month=7),
+            event(MetricKind.BOOKING, 5, value=2),
+            event(MetricKind.BOOKING, 6, value=-1),  # an unbooking
+            event(MetricKind.ATTENDANCE, 7, value=2, lead=24),
+            event(MetricKind.ATTENDANCE, 8, value=1, lead=48),
+        ]
+    )
 
 
 def test_totals_add_the_signed_values_per_kind_and_within_the_period(analytics):
@@ -32,7 +41,9 @@ def test_totals_add_the_signed_values_per_kind_and_within_the_period(analytics):
 
     assert (totals["VIEW"], totals["BOOKING"], totals["ATTENDANCE"], totals["REVIEW_POSITIVE"]) == (7, 1, 3, 0)
 
-    january = analytics.totals(SITE, "s1", datetime(2026, 1, 1, tzinfo=timezone.utc), datetime(2026, 2, 1, tzinfo=timezone.utc))
+    january = analytics.totals(
+        SITE, "s1", datetime(2026, 1, 1, tzinfo=timezone.utc), datetime(2026, 2, 1, tzinfo=timezone.utc)
+    )
 
     assert january["VIEW"] == 2
 

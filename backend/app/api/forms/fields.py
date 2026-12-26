@@ -1,4 +1,5 @@
 """The formats every form field is checked against, and what all forms share."""
+
 from __future__ import annotations
 
 from typing import Annotated
@@ -60,5 +61,6 @@ def photos(urls: list[str] | None) -> list[PhotoMeta]:
 
 class Bilingual(BaseModel):
     """Used by forms with a `name` (name_ar, name_en)."""
+
     name_ar: Annotated[str | None, Field(max_length=120, examples=["كنيسة المهد"])] = None
     name_en: Annotated[str | None, Field(max_length=120, examples=["Church of the Nativity"])] = None

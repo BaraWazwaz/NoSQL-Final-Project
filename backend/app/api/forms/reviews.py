@@ -1,4 +1,5 @@
 """Forms for writing and editing a review."""
+
 from __future__ import annotations
 
 from typing import Annotated, Literal
@@ -15,7 +16,15 @@ class ReviewForm(BaseModel):
     target_type: ReviewTarget
     target_id: Id
     rating: Annotated[int, Field(ge=1, le=5)]
-    text: Annotated[str, Field(min_length=3, max_length=4000, examples=["A wonderful tour, the guide knew every story."], description="Its sentiment is deduced from this text")]
+    text: Annotated[
+        str,
+        Field(
+            min_length=3,
+            max_length=4000,
+            examples=["A wonderful tour, the guide knew every story."],
+            description="Its sentiment is deduced from this text",
+        ),
+    ]
     lang: Literal["ar", "en"] = "ar"
 
     def to_in(self) -> ReviewIn:

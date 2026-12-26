@@ -1,4 +1,5 @@
 """What the services receive (built from the request forms in api/forms.py)."""
+
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -63,6 +64,7 @@ class ReviewIn(BaseModel):
 
 class ProfilePatch(BaseModel):
     """Only the fields the account type has may be set."""
+
     name: LocalizedText | None = None
     bio: LocalizedText | None = None
     pfp: PhotoMeta | None = None

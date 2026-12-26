@@ -37,7 +37,9 @@ def test_recommendations_follow_the_visitors_interests(world: Api):
     me = w.visitors[0]
     for kind in ("sites", "guesthouses"):
         assert ids(w.client.get(f"/{kind}/recommended", headers=w.h(me))) == []  # no interests yet
-        assert w.client.get(f"/{kind}/recommended", headers=w.h(w.guide)).status_code == 403  # only visitors have interests
+        assert (
+            w.client.get(f"/{kind}/recommended", headers=w.h(w.guide)).status_code == 403
+        )  # only visitors have interests
     w.client.patch(f"/accounts/{me}", data={"interests": ["fortress", "olive"]}, headers=w.h(me))
     assert ids(w.client.get("/sites/recommended", headers=w.h(me))) == [w.site2]
     assert ids(w.client.get("/guesthouses/recommended", headers=w.h(me))) == [w.house]
@@ -63,7 +65,9 @@ def test_guesthouse_detail_holds_rooms_nearby_and_rating(world: Api):
     g = w.client.get(f"/guesthouses/{w.house}", headers=w.h(w.visitors[0])).json()
     assert [r["id"] for r in g["rooms"]] == [w.room, w.room2] and len(g["rooms"][0]["available_dates"]) == 61
     assert g["nearby_sites"][0]["id"] == w.site and g["rating"] == {"count": 0, "average": None}
-    assert w.client.get(f"/guesthouses/{w.house}/rooms", headers=w.h(w.visitors[0])).status_code == 405  # rooms are read inside the guesthouse
+    assert (
+        w.client.get(f"/guesthouses/{w.house}/rooms", headers=w.h(w.visitors[0])).status_code == 405
+    )  # rooms are read inside the guesthouse
 
 
 def test_embedded_copies_follow_edits_and_deletes(world: Api):
@@ -74,10 +78,18 @@ def test_embedded_copies_follow_edits_and_deletes(world: Api):
     b = w.book(w.visitors[0], t).json()
     assert w.c.context.repositories.sites.get(w.site).referenced_at  # type: ignore[union-attr]  # the site knows who embeds it
     assert "referenced_at" not in w.client.get(f"/sites/{w.site}", headers=H).json()
-    body = {"name_en": "Nativity Church", "description_en": "An ancient church", "lat": 31.7, "lng": 35.2, "city": "Bethlehem / بيت لحم"}
+    body = {
+        "name_en": "Nativity Church",
+        "description_en": "An ancient church",
+        "lat": 31.7,
+        "lng": 35.2,
+        "city": "Bethlehem / بيت لحم",
+    }
     assert w.client.put(f"/sites/{w.site}", data=body, headers=H).status_code == 200
     assert w.client.get(f"/sites/{w.site2}", headers=H).json()["nearby_sites"][0]["name"]["en"] == "Nativity Church"
-    assert w.client.get(f"/guesthouses/{w.house}", headers=H).json()["nearby_sites"][0]["name"]["en"] == "Nativity Church"
+    assert (
+        w.client.get(f"/guesthouses/{w.house}", headers=H).json()["nearby_sites"][0]["name"]["en"] == "Nativity Church"
+    )
     assert w.client.get(f"/tours/{t}", headers=H).json()["sites"][0]["name"]["en"] == "Nativity Church"
     assert w.client.get(f"/guides/{w.guide}", headers=H).json()["expertise"][0]["name"]["en"] == "Nativity Church"
     # a visitor's rename reaches the tour's participants and the booking
@@ -102,17 +114,30 @@ def test_only_the_admin_edits_the_catalog(world: Api):
         assert w.client.post(f"/guesthouses/{w.house}/rooms", data=w.room_body(), headers=H).status_code == 403
         assert w.client.delete(f"/guesthouses/{w.house}/rooms/{w.room}", headers=H).status_code == 403
     assert w.client.post("/sites", data=site, headers=w.h(w.admin)).status_code == 201
-    assert w.client.post("/sites", data={**site, "description_en": ""}, headers=w.h(w.admin)).status_code == 422  # no description
+    assert (
+        w.client.post("/sites", data={**site, "description_en": ""}, headers=w.h(w.admin)).status_code == 422
+    )  # no description
 
 
 def test_admin_adds_edits_and_deletes_rooms_and_contacts(world: Api):
     w = world
     H = w.h(w.admin)
-    contact = {"line_name_en": "Reception", "line_name_ar": "الاستقبال", "contact_method": "PHONE", "contact_address": "+970 2 274 0000"}
+    contact = {
+        "line_name_en": "Reception",
+        "line_name_ar": "الاستقبال",
+        "contact_method": "PHONE",
+        "contact_address": "+970 2 274 0000",
+    }
     g = w.client.post(f"/guesthouses/{w.house}/contacts", data=contact, headers=H).json()
     assert g["contacts"][0]["line_name"]["ar"] == "الاستقبال"
-    g = w.client.put(f"/guesthouses/{w.house}/rooms/{w.room}", data={**w.room_body("Olive Room+", 3, 250)}, headers=H).json()
-    assert (g["rooms"][0]["name"]["en"], g["rooms"][0]["persons_per_room"], g["rooms"][0]["price_per_night"]) == ("Olive Room+", 3, 250)
+    g = w.client.put(
+        f"/guesthouses/{w.house}/rooms/{w.room}", data={**w.room_body("Olive Room+", 3, 250)}, headers=H
+    ).json()
+    assert (g["rooms"][0]["name"]["en"], g["rooms"][0]["persons_per_room"], g["rooms"][0]["price_per_night"]) == (
+        "Olive Room+",
+        3,
+        250,
+    )
     # editing the main details keeps rooms and contacts
     main = {"name_en": "Olive House 2", "description_en": "d", "lat": 1, "lng": 1, "city": "Bethlehem"}
     g = w.client.put(f"/guesthouses/{w.house}", data=main, headers=H).json()
@@ -121,7 +146,9 @@ def test_admin_adds_edits_and_deletes_rooms_and_contacts(world: Api):
     w.stay(w.visitors[0])
     g = w.client.put(f"/guesthouses/{w.house}/rooms/{w.room}", data=w.room_body(), headers=H).json()
     assert len(g["rooms"][0]["available_dates"]) == 61 - 2
-    assert w.client.delete(f"/guesthouses/{w.house}/rooms/{w.room}", headers=H).status_code == 409  # it has an active booking
+    assert (
+        w.client.delete(f"/guesthouses/{w.house}/rooms/{w.room}", headers=H).status_code == 409
+    )  # it has an active booking
     assert len(w.client.delete(f"/guesthouses/{w.house}/rooms/{w.room2}", headers=H).json()["rooms"]) == 1
     assert w.client.put(f"/guesthouses/{w.house}/rooms/nope", data=w.room_body(), headers=H).status_code == 404
     assert w.client.delete(f"/guesthouses/{w.house}/contacts/0", headers=H).json()["contacts"] == []
@@ -134,7 +161,10 @@ def test_photo_upload(world: Api, tmp_path, monkeypatch):
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
     r = w.client.post("/photos", files={"file": ("a.png", png, "image/png")}, headers=w.h(w.admin))
     assert r.status_code == 200 and r.json()["url"].startswith("/media/")
-    assert w.client.post("/photos", files={"file": ("a.txt", b"hi", "text/plain")}, headers=w.h(w.admin)).status_code == 422
+    assert (
+        w.client.post("/photos", files={"file": ("a.txt", b"hi", "text/plain")}, headers=w.h(w.admin)).status_code
+        == 422
+    )
     assert w.client.post("/photos", files={"file": ("a.png", png, "image/png")}).status_code == 401
 
 
@@ -144,8 +174,21 @@ def test_nothing_internal_or_private_reaches_the_wrong_reader(world: Api):
     w.book(w.visitors[0], t)
     w.client.patch(f"/accounts/{w.guide}", data={"expertise_site_ids": [w.site]}, headers=w.h(w.guide))
     V = w.h(w.visitors[1])
-    bodies = [w.client.get(p, headers=V).text for p in (f"/sites/{w.site}", f"/sites/{w.site}/page", f"/tours/{t}", "/tours", f"/guesthouses/{w.house}", "/guesthouses",
-                                                       "/sites", f"/guides/{w.guide}", "/guides", "/bookings")]
+    bodies = [
+        w.client.get(p, headers=V).text
+        for p in (
+            f"/sites/{w.site}",
+            f"/sites/{w.site}/page",
+            f"/tours/{t}",
+            "/tours",
+            f"/guesthouses/{w.house}",
+            "/guesthouses",
+            "/sites",
+            f"/guides/{w.guide}",
+            "/guides",
+            "/bookings",
+        )
+    ]
     assert not any("referenced_at" in b for b in bodies)
     assert not any("@test.example" in b for b in bodies)  # no email of a guide in public pages
     assert w.client.get(f"/tours/{t}", headers=V).json()["participants"] == []  # other visitors do not see who booked
@@ -170,5 +213,9 @@ def test_a_site_edit_or_review_drops_its_cached_page(world: Api):
     w.pay(b["id"], w.visitors[0])
     w.client.post(f"/bookings/{b['id']}/attend", headers=w.h(w.guide))
     page()
-    w.client.post("/reviews", data={"booking_id": b["id"], "target_type": "SITE", "target_id": w.site, "rating": 5, "text": "Wonderful"}, headers=w.h(w.visitors[0]))
+    w.client.post(
+        "/reviews",
+        data={"booking_id": b["id"], "target_type": "SITE", "target_id": w.site, "rating": 5, "text": "Wonderful"},
+        headers=w.h(w.visitors[0]),
+    )
     assert len(page()["reviews"]) == 1

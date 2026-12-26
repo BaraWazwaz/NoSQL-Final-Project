@@ -1,4 +1,5 @@
 """Wires the services onto a set of repositories. main.py picks the repositories; tests pass the mock ones."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -35,5 +36,14 @@ def build_app_services(repositories: Repositories, settings: Settings, clock: Cl
     references = References(repositories)
     analytics = AnalyticsService(context)
     bookings = BookingService(context, analytics, references)
-    return AppServices(context, AccountService(context, references), SiteService(context, references), GuestHouseService(context, references, bookings), TourService(context, references, bookings),
-                     bookings, ReviewService(context, analytics, references), analytics, references)
+    return AppServices(
+        context,
+        AccountService(context, references),
+        SiteService(context, references),
+        GuestHouseService(context, references, bookings),
+        TourService(context, references, bookings),
+        bookings,
+        ReviewService(context, analytics, references),
+        analytics,
+        references,
+    )

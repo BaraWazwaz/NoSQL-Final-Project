@@ -1,4 +1,5 @@
 """Domain errors. Each maps to one HTTP status and a stable machine-readable `code`."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -44,6 +45,7 @@ class DuplicateBooking(Conflict):
 
 class DuplicateRequest(Conflict):
     """The same Idempotency-Key was already used: the request is ignored."""
+
     code = "DUPLICATE_REQUEST"
 
 
@@ -58,4 +60,5 @@ class BookingExpired(Conflict):
 class RepositoryUnavailable(AppError):
     """Raise this from a real repository when its database cannot be reached.
     The API answers 503 and names the database; the cache is the exception: it is skipped instead."""
+
     status, code = 503, "SERVICE_UNAVAILABLE"

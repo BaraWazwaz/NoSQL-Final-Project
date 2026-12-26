@@ -1,4 +1,5 @@
 """What the shared contract tests do not cover. All but the last are skipped when InfluxDB is not running."""
+
 from __future__ import annotations
 
 import random
@@ -43,10 +44,16 @@ def test_every_answer_equals_the_mock(influx):
     events = []
     for _ in range(600):
         kind = rng.choice(list(MetricKind))
-        events.append(AnalyticsEvent(
-            listing_type=rng.choice(list(ListingType)), listing_id=f"l{rng.randint(1, 6)}", kind=kind, value=rng.choice([1, 1, 2, 3, -1]),
-            timestamp=T + timedelta(days=rng.randint(-400, 400), hours=rng.randint(0, 23)),
-            lead_time_hours=round(rng.uniform(0, 700), 2) if kind == ATTENDANCE else None))
+        events.append(
+            AnalyticsEvent(
+                listing_type=rng.choice(list(ListingType)),
+                listing_id=f"l{rng.randint(1, 6)}",
+                kind=kind,
+                value=rng.choice([1, 1, 2, 3, -1]),
+                timestamp=T + timedelta(days=rng.randint(-400, 400), hours=rng.randint(0, 23)),
+                lead_time_hours=round(rng.uniform(0, 700), 2) if kind == ATTENDANCE else None,
+            )
+        )
     mock.record(events)
     influx.record(events)
     ranges = [(None, None), (T, None), (None, T), (T - timedelta(days=100, hours=5), T + timedelta(days=45)), (T, T)]
@@ -58,10 +65,14 @@ def test_every_answer_equals_the_mock(influx):
             for kind in (MetricKind.VIEW, MetricKind.BOOKING):
                 assert influx.top(lt, kind, start, end, 3, 1) == mock.top(lt, kind, start, end, 3, 1)
                 for bucket in ("day", "month"):
-                    assert influx.timeseries(lt, "l1", kind, bucket, start, end) == mock.timeseries(lt, "l1", kind, bucket, start, end)
+                    assert influx.timeseries(lt, "l1", kind, bucket, start, end) == mock.timeseries(
+                        lt, "l1", kind, bucket, start, end
+                    )
                 for by in ("month", "weekday"):
                     assert influx.distribution(kind, by, lt, start, end) == mock.distribution(kind, by, lt, start, end)
-    assert influx.distribution(MetricKind.VIEW, "month", None, None, None) == mock.distribution(MetricKind.VIEW, "month", None, None, None)
+    assert influx.distribution(MetricKind.VIEW, "month", None, None, None) == mock.distribution(
+        MetricKind.VIEW, "month", None, None, None
+    )
 
 
 def test_an_unreachable_influxdb_is_reported_as_unavailable():

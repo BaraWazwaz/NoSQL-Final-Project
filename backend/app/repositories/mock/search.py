@@ -1,4 +1,5 @@
 """Search by word overlap and sentiment by a small word list: stand-ins for ChromaDB."""
+
 from __future__ import annotations
 
 import re
@@ -6,12 +7,60 @@ import re
 from .. import abstract
 
 
-GOOD = {"wonderful", "beautiful", "loved", "worth", "stunning", "warm", "great", "amazing", "good", "excellent", "rich", "recommend",
-        "perfect", "lovely", "ممتاز", "رائعة", "رائع", "أجمل", "أنصح", "شغف", "بشغف", "ساحر", "جميل", "جيد", "مميز", "عظيم"}
+GOOD = {
+    "wonderful",
+    "beautiful",
+    "loved",
+    "worth",
+    "stunning",
+    "warm",
+    "great",
+    "amazing",
+    "good",
+    "excellent",
+    "rich",
+    "recommend",
+    "perfect",
+    "lovely",
+    "ممتاز",
+    "رائعة",
+    "رائع",
+    "أجمل",
+    "أنصح",
+    "شغف",
+    "بشغف",
+    "ساحر",
+    "جميل",
+    "جيد",
+    "مميز",
+    "عظيم",
+}
 
 
-BAD = {"terrible", "awful", "worst", "crowded", "late", "thin", "rushed", "bad", "dirty", "rude", "boring", "disappointing", "poor",
-       "expensive", "مزدحم", "مزدحما", "تأخر", "سيئ", "قصيرا", "مخيب", "غالي", "كافية"}
+BAD = {
+    "terrible",
+    "awful",
+    "worst",
+    "crowded",
+    "late",
+    "thin",
+    "rushed",
+    "bad",
+    "dirty",
+    "rude",
+    "boring",
+    "disappointing",
+    "poor",
+    "expensive",
+    "مزدحم",
+    "مزدحما",
+    "تأخر",
+    "سيئ",
+    "قصيرا",
+    "مخيب",
+    "غالي",
+    "كافية",
+}
 
 
 NOT = {"not", "never", "no", "لم", "ليس", "غير"}
@@ -35,9 +84,11 @@ class MockSearchRepository(abstract.SearchRepository):
 
     def search(self, kind, query, limit, offset):
         wanted = set(words(query))
-        hits = sorted(((len(wanted & found), id) for (k, id), found in self.docs.items() if k == kind and wanted & found),
-                      key=lambda h: (-h[0], h[1]))
-        return [id for _, id in hits[offset:offset + limit]]
+        hits = sorted(
+            ((len(wanted & found), id) for (k, id), found in self.docs.items() if k == kind and wanted & found),
+            key=lambda h: (-h[0], h[1]),
+        )
+        return [id for _, id in hits[offset : offset + limit]]
 
     def sentiment(self, text):
         ws, score = words(text), 0

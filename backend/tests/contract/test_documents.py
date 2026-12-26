@@ -1,4 +1,5 @@
 """What a document database stores is the entity as JSON; it must come back equal."""
+
 from app.models.entities import GuestHouse, Tour
 
 from .samples import guesthouse, tour

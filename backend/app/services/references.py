@@ -2,14 +2,25 @@
 
 A document that others embed (visitor, guide, site, guesthouse, tour) lists in `referenced_at` the documents holding a copy.
 After it changes, `propagate` rewrites every copy; `holders` says who really still has one."""
+
 from __future__ import annotations
 
 from typing import Any
 
 from pydantic import BaseModel
 
-from ..models.entities import (GuestHouse, Guide, GuideRef, ListingRef, NearbyRef, Site, SiteRef, Tour, Visitor,
-                               VisitorRef)
+from ..models.entities import (
+    GuestHouse,
+    Guide,
+    GuideRef,
+    ListingRef,
+    NearbyRef,
+    Site,
+    SiteRef,
+    Tour,
+    Visitor,
+    VisitorRef,
+)
 from ..models.enums import BookableType
 from ..repositories.abstract import Repositories
 
@@ -102,16 +113,26 @@ class References:
         if isinstance(ref, SiteRef):
             return "sites", self.repositories.sites.get(ref.id)
         if isinstance(ref, ListingRef):
-            return ("tours", self.repositories.tours.get(ref.id)) if ref.type == BookableType.TOUR else ("guesthouses", self.repositories.guesthouses.get(ref.id))
+            return (
+                ("tours", self.repositories.tours.get(ref.id))
+                if ref.type == BookableType.TOUR
+                else ("guesthouses", self.repositories.guesthouses.get(ref.id))
+            )
         if isinstance(ref, NearbyRef):
-            return ("sites", self.repositories.sites.get(ref.id)) if self.repositories.sites.get(ref.id) else ("guesthouses", self.repositories.guesthouses.get(ref.id))
+            return (
+                ("sites", self.repositories.sites.get(ref.id))
+                if self.repositories.sites.get(ref.id)
+                else ("guesthouses", self.repositories.guesthouses.get(ref.id))
+            )
         return None
 
     def register(self, collection: str, holder: Any) -> None:
         """Call after saving a document that embeds copies: tell each original where its copies are."""
         path = f"{collection}/{holder.id}"
         for node in walk(holder):
-            if isinstance(node, (VisitorRef, GuideRef, SiteRef, ListingRef, NearbyRef)) and (found := self.source_of(node)):
+            if isinstance(node, (VisitorRef, GuideRef, SiteRef, ListingRef, NearbyRef)) and (
+                found := self.source_of(node)
+            ):
                 name, doc = found
                 if doc is not None:
                     self.repositories.collection(name).add_reference(doc.id, path)

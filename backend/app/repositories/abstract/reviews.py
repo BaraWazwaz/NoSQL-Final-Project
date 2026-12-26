@@ -1,4 +1,5 @@
 """Reviews of tours, sites, guides and guesthouses."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -37,7 +38,7 @@ class ReviewRepository(ABC):
         limit: int,
         offset: int,
     ) -> list[Review]:
-        """"newest/oldest" by created_at; "positive" by sentiment_score descending then rating descending, "negative" the reverse."""
+        """ "newest/oldest" by created_at; "positive" by sentiment_score descending then rating descending, "negative" the reverse."""
 
     @abstractmethod
     def rating_summary(self, target_type: ReviewTarget, target_id: str) -> tuple[int, float | None]:

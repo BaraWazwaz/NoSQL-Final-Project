@@ -12,31 +12,65 @@ from .dependencies import AnalystUser, AppServicesDep, Paging
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 
-@router.get("/top", response_model=list[TopEntry],
-            summary="Most viewed / booked / attended listings; kind=REVIEW_POSITIVE or REVIEW_NEGATIVE ranks review sentiment")
-def top(services: AppServicesDep, _: AnalystUser, page: Paging, listing_type: ListingType, kind: MetricKind = MetricKind.VIEW,
-        start: datetime | None = None, end: datetime | None = None):
+@router.get(
+    "/top",
+    response_model=list[TopEntry],
+    summary="Most viewed / booked / attended listings; kind=REVIEW_POSITIVE or REVIEW_NEGATIVE ranks review sentiment",
+)
+def top(
+    services: AppServicesDep,
+    _: AnalystUser,
+    page: Paging,
+    listing_type: ListingType,
+    kind: MetricKind = MetricKind.VIEW,
+    start: datetime | None = None,
+    end: datetime | None = None,
+):
     return services.context.repositories.analytics.top(listing_type, kind, start, end, page.limit, page.offset)
 
 
 @router.get("/totals", summary="Every metric of one listing")
-def totals(services: AppServicesDep, _: AnalystUser, listing_type: ListingType, listing_id: str, start: datetime | None = None, end: datetime | None = None):
+def totals(
+    services: AppServicesDep,
+    _: AnalystUser,
+    listing_type: ListingType,
+    listing_id: str,
+    start: datetime | None = None,
+    end: datetime | None = None,
+):
     return services.context.repositories.analytics.totals(listing_type, listing_id, start, end)
 
 
 @router.get("/timeseries", response_model=list[SeriesPoint], summary="One metric of one listing per day or month")
-def timeseries(services: AppServicesDep, _: AnalystUser, listing_type: ListingType, listing_id: str, kind: MetricKind = MetricKind.VIEW,
-               bucket: Literal["day", "month"] = "month", start: datetime | None = None, end: datetime | None = None):
+def timeseries(
+    services: AppServicesDep,
+    _: AnalystUser,
+    listing_type: ListingType,
+    listing_id: str,
+    kind: MetricKind = MetricKind.VIEW,
+    bucket: Literal["day", "month"] = "month",
+    start: datetime | None = None,
+    end: datetime | None = None,
+):
     return services.context.repositories.analytics.timeseries(listing_type, listing_id, kind, bucket, start, end)
 
 
 @router.get("/distribution", summary="Peak seasons and busiest days: totals per month, weekday (0=Monday) or season")
-def distribution(services: AppServicesDep, _: AnalystUser, by: Literal["month", "weekday", "season"] = "month", kind: MetricKind = MetricKind.BOOKING,
-                 listing_type: ListingType | None = None, start: datetime | None = None, end: datetime | None = None):
+def distribution(
+    services: AppServicesDep,
+    _: AnalystUser,
+    by: Literal["month", "weekday", "season"] = "month",
+    kind: MetricKind = MetricKind.BOOKING,
+    listing_type: ListingType | None = None,
+    start: datetime | None = None,
+    end: datetime | None = None,
+):
     return services.analytics.distribution(kind, by, listing_type, start, end)
 
 
-@router.get("/ratings", response_model=list[RatingRow], summary="Average rating per site, guide, tour or guesthouse, best first")
+@router.get(
+    "/ratings", response_model=list[RatingRow], summary="Average rating per site, guide, tour or guesthouse, best first"
+)
 def ratings(services: AppServicesDep, _: AnalystUser, page: Paging, target_type: ReviewTarget = ReviewTarget.SITE):
     return services.context.repositories.reviews.rating_ranking(target_type, page.limit, page.offset)
 

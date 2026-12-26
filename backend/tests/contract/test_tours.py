@@ -1,4 +1,5 @@
 """TourRepository: listing with filters, and seats that must never be overbooked."""
+
 import pytest
 
 from app.errors import CapacityExceeded, DuplicateBooking, NotFound
@@ -7,7 +8,15 @@ from app.models.enums import TourStatus
 
 from .samples import text, tour
 
-NO_FILTER = {"site_id": None, "guide_id": None, "statuses": None, "name": None, "newest_first": False, "limit": 10, "offset": 0}
+NO_FILTER = {
+    "site_id": None,
+    "guide_id": None,
+    "statuses": None,
+    "name": None,
+    "newest_first": False,
+    "limit": 10,
+    "offset": 0,
+}
 
 
 def ids(tours, **filters):

@@ -7,6 +7,7 @@ One booking is one seat on a tour or one room for a range of nights. Bookings ar
 A tour seat is a visitor in `tour.participants`; a room night is a date removed from `room.available_dates`. Cancelling or
 expiring puts them back.
 """
+
 from __future__ import annotations
 
 from collections.abc import Collection
@@ -29,14 +30,21 @@ KEY_TTL = 24 * 3600
 
 class BookingService:
     def __init__(self, context: ServiceContext, analytics: AnalyticsService, references: References):
-        self.context, self.repositories, self.analytics, self.references = context, context.repositories, analytics, references
+        self.context, self.repositories, self.analytics, self.references = (
+            context,
+            context.repositories,
+            analytics,
+            references,
+        )
 
     # ----------------------------------------------------------------- create
     def create(self, data: BookingRequest, actor: Account, idempotency_key: str) -> Booking:
         if not isinstance(actor, Visitor):
             raise Forbidden("Only visitors can book")
         key = f"idem:{actor.id}:{idempotency_key}"
-        if not self.repositories.cache.claim(key, KEY_TTL):  # when the cache is down nothing is claimed and the request just goes ahead
+        if not self.repositories.cache.claim(
+            key, KEY_TTL
+        ):  # when the cache is down nothing is claimed and the request just goes ahead
             raise DuplicateRequest("This Idempotency-Key was already used: the request was ignored")
         try:
             return self._reserve(data, actor)
@@ -55,7 +63,9 @@ class BookingService:
                 raise Invalid("room_id, arrival and departure are for guesthouse bookings")
             listing, start, end, total = listing_ref(tour), tour.starts_at, tour.ends_at, tour.price_per_person
             self.repositories.tours.add_participant(tour.id, visitor_ref(visitor))  # atomic: the seat
-            self.repositories.accounts.add_reference(visitor.id, f"tours/{tour.id}")  # the tour holds a copy of the visitor
+            self.repositories.accounts.add_reference(
+                visitor.id, f"tours/{tour.id}"
+            )  # the tour holds a copy of the visitor
             undo = lambda: self.repositories.tours.remove_participant(tour.id, visitor.id)  # noqa: E731
         else:
             house = self.repositories.guesthouses.get(data.listing_id)
@@ -70,12 +80,27 @@ class BookingService:
             room = next((x for x in house.rooms if x.id == data.room_id), None)
             if room is None:
                 raise Invalid(f"Unknown room '{data.room_id}'")
-            listing, start, end, total = listing_ref(house, room.id), data.arrival, data.departure, len(stay) * room.price_per_night
-            self.repositories.guesthouses.take_dates(house.id, room.id, stay)  # atomic: the nights; CapacityExceeded if one is gone
+            listing, start, end, total = (
+                listing_ref(house, room.id),
+                data.arrival,
+                data.departure,
+                len(stay) * room.price_per_night,
+            )
+            self.repositories.guesthouses.take_dates(
+                house.id, room.id, stay
+            )  # atomic: the nights; CapacityExceeded if one is gone
             undo = lambda: self.repositories.guesthouses.release_dates(house.id, room.id, stay)  # noqa: E731
-        booking = Booking(id=new_entity_id("bk"), status=BookingStatus.PENDING_PAYMENT, visitor=visitor_ref(visitor), listing=listing, window_start=start,
-                          window_end=end, total_invoice_ils=total, created_at=now,
-                          expires_at=min(now + timedelta(minutes=self.context.settings.pending_payment_ttl_minutes), start))
+        booking = Booking(
+            id=new_entity_id("bk"),
+            status=BookingStatus.PENDING_PAYMENT,
+            visitor=visitor_ref(visitor),
+            listing=listing,
+            window_start=start,
+            window_end=end,
+            total_invoice_ils=total,
+            created_at=now,
+            expires_at=min(now + timedelta(minutes=self.context.settings.pending_payment_ttl_minutes), start),
+        )
         try:
             self.repositories.bookings.insert_or_replace(booking)
             self.references.register("bookings", booking)  # visitor and listing learn where their copies are
@@ -98,10 +123,24 @@ class BookingService:
         tour = self.repositories.tours.get(b.listing.id) if b.listing.type == BookableType.TOUR else None
         return actor.role == Role.GUIDE and tour is not None and tour.guide.id == actor.id
 
-    def list_page(self, actor: Account, *, visitor_id: str | None, listing_id: str | None, listing_types: Collection[str] | None,
-             statuses: Collection[BookingStatus] | None, name: str | None, min_price: int | None, max_price: int | None,
-             starts_from: datetime | None, starts_to: datetime | None, sort: Literal["newest", "oldest", "name"], lang: Lang,
-             limit: int, offset: int) -> Page[Booking]:
+    def list_page(
+        self,
+        actor: Account,
+        *,
+        visitor_id: str | None,
+        listing_id: str | None,
+        listing_types: Collection[str] | None,
+        statuses: Collection[BookingStatus] | None,
+        name: str | None,
+        min_price: int | None,
+        max_price: int | None,
+        starts_from: datetime | None,
+        starts_to: datetime | None,
+        sort: Literal["newest", "oldest", "name"],
+        lang: Lang,
+        limit: int,
+        offset: int,
+    ) -> Page[Booking]:
         """Visitors see their own; guides the bookings of one of their tours (listing_id); the desk everything."""
         self.expire_due()
         if actor.role == Role.VISITOR:
@@ -112,10 +151,25 @@ class BookingService:
                 raise Forbidden("Guides list the bookings of one of their own tours: pass its listing_id")
         elif not actor_has_role(actor, Role.DESK):
             raise Forbidden("This role has no bookings")
-        return paged(lambda n, o: self.repositories.bookings.list_page(
-            visitor_id=visitor_id, listing_id=listing_id, listing_types=listing_types, statuses=statuses, name=name,
-            min_price=min_price, max_price=max_price, starts_from=starts_from, starts_to=starts_to, sort=sort, lang=lang,
-            limit=n, offset=o), limit, offset)
+        return paged(
+            lambda n, o: self.repositories.bookings.list_page(
+                visitor_id=visitor_id,
+                listing_id=listing_id,
+                listing_types=listing_types,
+                statuses=statuses,
+                name=name,
+                min_price=min_price,
+                max_price=max_price,
+                starts_from=starts_from,
+                starts_to=starts_to,
+                sort=sort,
+                lang=lang,
+                limit=n,
+                offset=o,
+            ),
+            limit,
+            offset,
+        )
 
     # ------------------------------------------------------------- transitions
     def pay(self, id: str, actor: Account) -> Booking:
@@ -125,7 +179,11 @@ class BookingService:
             raise Forbidden("Not your booking")
         if b.status == BookingStatus.EXPIRED:
             raise BookingExpired("The payment window has passed; book again")
-        return self.repositories.bookings.transition(id, [BookingStatus.PENDING_PAYMENT], {"status": BookingStatus.PAID, "paid_at": self.context.now(), "expires_at": None})
+        return self.repositories.bookings.transition(
+            id,
+            [BookingStatus.PENDING_PAYMENT],
+            {"status": BookingStatus.PAID, "paid_at": self.context.now(), "expires_at": None},
+        )
 
     def cancel(self, id: str, actor: Account) -> Booking:
         """'Unbook'. Visitors follow the refund policy; the desk always refunds in full."""
@@ -144,7 +202,11 @@ class BookingService:
         return self._cancel(id, ACTIVE, actor.id, refund, now)
 
     def _cancel(self, id: str, expected, by: str, refund: int, now: datetime) -> Booking:
-        b = self.repositories.bookings.transition(id, expected, {"status": BookingStatus.CANCELLED, "cancelled_at": now, "cancelled_by": by, "refund_amount": refund})
+        b = self.repositories.bookings.transition(
+            id,
+            expected,
+            {"status": BookingStatus.CANCELLED, "cancelled_at": now, "cancelled_by": by, "refund_amount": refund},
+        )
         self._release(b)
         self.analytics.record(self.analytics.booking_events(b, -1, now))
         return b
@@ -154,7 +216,9 @@ class BookingService:
         if b.listing.type == BookableType.TOUR:
             self.repositories.tours.remove_participant(b.listing.id, b.visitor.id)
         elif b.listing.room_id:
-            self.repositories.guesthouses.release_dates(b.listing.id, b.listing.room_id, nights_of_stay(b.window_start, b.window_end))
+            self.repositories.guesthouses.release_dates(
+                b.listing.id, b.listing.room_id, nights_of_stay(b.window_start, b.window_end)
+            )
 
     def cancel_all_for_tour(self, tour_id: str) -> int:
         """The tour was aborted or cancelled: everybody is refunded in full (whatever was paid)."""
@@ -171,14 +235,19 @@ class BookingService:
         if b.listing.type == BookableType.TOUR:
             if not (self._guide_of(b, actor) or actor_has_role(actor, Role.DESK)):
                 raise Forbidden("Only the tour's guide or the desk can register attendance")
-            if (status := get_tour_or_raise(self.repositories, b.listing.id).status) not in (TourStatus.SCHEDULED, TourStatus.RUNNING):
+            if (status := get_tour_or_raise(self.repositories, b.listing.id).status) not in (
+                TourStatus.SCHEDULED,
+                TourStatus.RUNNING,
+            ):
                 raise Conflict(f"The tour is {status}")
         else:
             if not actor_has_role(actor, Role.DESK):
                 raise Forbidden("Only the desk can report a guesthouse arrival")
             if b.window_start > self.context.now():
                 raise Conflict("The stay has not started yet")
-        b = self.repositories.bookings.transition(id, [BookingStatus.PAID], {"status": BookingStatus.ATTENDED, "attended_at": self.context.now()})
+        b = self.repositories.bookings.transition(
+            id, [BookingStatus.PAID], {"status": BookingStatus.ATTENDED, "attended_at": self.context.now()}
+        )
         self.analytics.record(self.analytics.attendance_events(b))
         return b
 

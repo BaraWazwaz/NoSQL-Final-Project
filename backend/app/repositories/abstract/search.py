@@ -1,4 +1,5 @@
 """Semantic search over sites and guesthouses, and review sentiment."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

@@ -19,7 +19,15 @@ def get_app_services(request: Request) -> AppServices:
 AppServicesDep = Annotated[AppServices, Depends(get_app_services)]
 
 
-def require_actor(services: AppServicesDep, x_account_id: Annotated[str | None, Header(description="Id of the signed-in account. Login happens in the frontend; the backend trusts this header.")] = None) -> Account:
+def require_actor(
+    services: AppServicesDep,
+    x_account_id: Annotated[
+        str | None,
+        Header(
+            description="Id of the signed-in account. Login happens in the frontend; the backend trusts this header."
+        ),
+    ] = None,
+) -> Account:
     """Everything except POST /accounts needs an account: there is no anonymous browsing."""
     if not x_account_id:
         raise Unauthorized("Send the X-Account-Id header")
@@ -33,6 +41,7 @@ def require(role: Role):
         if not actor_has_role(actor, role):
             raise Forbidden(f"Requires role {role.value}")
         return actor
+
     return dep
 
 
@@ -45,6 +54,7 @@ Admin = Annotated[Account, Depends(require(Role.ADMIN))]
 @dataclass
 class PageQuery:
     """?limit=20&offset=0 on every list endpoint. The response carries `next_offset` (null on the last page)."""
+
     limit: int = Query(20, ge=1, le=100)
     offset: int = Query(0, ge=0)
 

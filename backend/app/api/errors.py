@@ -18,5 +18,11 @@ def add_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)  # a field with the wrong format
     async def invalid(_: Request, exc: RequestValidationError):
-        problems = [{"field": ".".join(str(p) for p in e["loc"][1:]) or str(e["loc"][0]), "message": e["msg"]} for e in exc.errors()]
-        return JSONResponse(status_code=422, content=body("INVALID", f"{problems[0]['field']}: {problems[0]['message']}", {"fields": problems}))
+        problems = [
+            {"field": ".".join(str(p) for p in e["loc"][1:]) or str(e["loc"][0]), "message": e["msg"]}
+            for e in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=422,
+            content=body("INVALID", f"{problems[0]['field']}: {problems[0]['message']}", {"fields": problems}),
+        )

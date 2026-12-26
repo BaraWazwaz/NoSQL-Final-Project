@@ -2,6 +2,7 @@
 
 Every document that other documents embed has `referenced_at`: the paths ("tours/tour_1") of the documents holding a copy,
 so a change can be pushed to all of them (services/references.py). Money is whole ILS, datetimes are UTC."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -22,7 +23,9 @@ def to_document(model: BaseModel) -> dict:
 
 
 class Referenced(BaseModel):
-    referenced_at: list[str] = Field(default_factory=list, exclude=True, description="Internal, never in a response or a plain dump; see to_document")
+    referenced_at: list[str] = Field(
+        default_factory=list, exclude=True, description="Internal, never in a response or a plain dump; see to_document"
+    )
 
 
 # ------------------------------------------------------------------ embedded copies
@@ -46,6 +49,7 @@ class SiteRef(BaseModel):
 
 class NearbyRef(BaseModel):
     """A nearby site or guesthouse, embedded in a site or guesthouse."""
+
     id: str
     name: LocalizedText
     preview: PhotoMeta | None = None
@@ -91,7 +95,9 @@ class Admin(AccountBase):
 
 
 Account = Union[Visitor, Guide, Desk, Analyst, Admin]
-account_adapter: TypeAdapter[Account] = TypeAdapter(Annotated[Account, Field(discriminator="role")])  # for repositories that read raw documents
+account_adapter: TypeAdapter[Account] = TypeAdapter(
+    Annotated[Account, Field(discriminator="role")]
+)  # for repositories that read raw documents
 
 
 # ------------------------------------------------------------------ sites and guesthouses
@@ -116,7 +122,9 @@ class Room(BaseModel):
     name: LocalizedText
     description: LocalizedText
     persons_per_room: int
-    available_dates: list[datetime] = Field(default_factory=list, description="Nights still free (UTC midnight of each date)")
+    available_dates: list[datetime] = Field(
+        default_factory=list, description="Nights still free (UTC midnight of each date)"
+    )
     price_per_night: int
     photos: list[PhotoMeta] = Field(default_factory=list)
 

@@ -1,4 +1,5 @@
 """Sites and guesthouses in Firestore."""
+
 from __future__ import annotations
 
 from typing import TypeVar
@@ -17,8 +18,12 @@ class FirestorePlaces(FirestoreCollection[PlaceType]):
     """Sites and guesthouses answer the same queries."""
 
     def list_page(self, city, sort_name_in, limit, offset):
-        return self.find_documents(limit=limit, offset=offset, filter_in_python=(lambda p: city.casefold() in p.city.casefold()) if city else None,
-                         sort=(lambda p: (p.name.pick(sort_name_in).casefold(), p.id)) if sort_name_in else None)
+        return self.find_documents(
+            limit=limit,
+            offset=offset,
+            filter_in_python=(lambda p: city.casefold() in p.city.casefold()) if city else None,
+            sort=(lambda p: (p.name.pick(sort_name_in).casefold(), p.id)) if sort_name_in else None,
+        )
 
 
 class FirestoreSiteRepository(FirestorePlaces[Site], abstract.SiteRepository):
@@ -40,6 +45,7 @@ class FirestoreGuestHouseRepository(FirestorePlaces[GuestHouse], abstract.GuestH
                 raise CapacityExceeded("The room is not free on all of these nights")
             room.available_dates = [d for d in room.available_dates if d not in dates]
             return house
+
         self.update_atomically(id, take)
 
     def release_dates(self, id, room_id, dates):
@@ -48,4 +54,5 @@ class FirestoreGuestHouseRepository(FirestorePlaces[GuestHouse], abstract.GuestH
                 return None
             room.available_dates = sorted({*room.available_dates, *dates})
             return house
+
         self.update_atomically(id, release)

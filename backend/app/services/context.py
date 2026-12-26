@@ -1,4 +1,5 @@
 """What every service needs: the settings, the clock and the repositories, and the cache-aside read."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

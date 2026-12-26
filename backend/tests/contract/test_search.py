@@ -1,4 +1,5 @@
 """SearchRepository: a text finds the sites or guesthouses it is closest to, and a review text has a sentiment from -1 to +1."""
+
 from app.models.enums import SearchKind
 
 SITE = SearchKind.SITE

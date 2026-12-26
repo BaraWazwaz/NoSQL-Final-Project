@@ -1,4 +1,5 @@
 """Where uploaded photo files are kept."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

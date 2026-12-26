@@ -1,4 +1,5 @@
 """BookingRepository: atomic status changes, expiry of unpaid bookings, and the visitor's list."""
+
 from datetime import timedelta
 
 import pytest
@@ -9,8 +10,21 @@ from app.models.enums import BookingStatus
 from .samples import NOW, booking
 
 UNPAID = [BookingStatus.PENDING_PAYMENT]
-NO_FILTER = {"visitor_id": None, "listing_id": None, "listing_types": None, "statuses": None, "name": None, "min_price": None, "max_price": None,
-             "starts_from": None, "starts_to": None, "sort": "newest", "lang": "en", "limit": 10, "offset": 0}
+NO_FILTER = {
+    "visitor_id": None,
+    "listing_id": None,
+    "listing_types": None,
+    "statuses": None,
+    "name": None,
+    "min_price": None,
+    "max_price": None,
+    "starts_from": None,
+    "starts_to": None,
+    "sort": "newest",
+    "lang": "en",
+    "limit": 10,
+    "offset": 0,
+}
 
 
 def ids(bookings, **filters):

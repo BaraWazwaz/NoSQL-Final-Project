@@ -1,4 +1,5 @@
 """AccountRepository: one collection holding every role."""
+
 from app.models.entities import Admin, Guide, SiteRef, Visitor, account_adapter
 
 from .samples import text
@@ -9,7 +10,9 @@ def site_ref(id):
 
 
 def save_sample_accounts(accounts):
-    accounts.insert_or_replace(Guide(id="g1", name=text("Omar"), email="g1@test.example", expertise=[site_ref("s1"), site_ref("s2")]))
+    accounts.insert_or_replace(
+        Guide(id="g1", name=text("Omar"), email="g1@test.example", expertise=[site_ref("s1"), site_ref("s2")])
+    )
     accounts.insert_or_replace(Guide(id="g2", name=text("Layla"), email="g2@test.example", expertise=[site_ref("s2")]))
     accounts.insert_or_replace(Visitor(id="v1", name=text("Sara"), email="v1@test.example", interests=["food"]))
     accounts.insert_or_replace(Admin(id="a1", name=text("Nour"), email="a1@test.example"))

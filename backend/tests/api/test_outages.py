@@ -1,4 +1,5 @@
 """A cache outage is invisible to users; any other database outage is a clear 503."""
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -66,7 +67,9 @@ def test_circuit_opens_after_repeated_failures_and_probes_again_later():
     assert cache.calls == calls  # nothing is sent while open
     now[0] = 11
     assert breaker.state == "half-open"
-    assert breaker.get("catalog:a") is None and cache.calls == calls + 1 and breaker.state == "open"  # the probe failed: open again
+    assert (
+        breaker.get("catalog:a") is None and cache.calls == calls + 1 and breaker.state == "open"
+    )  # the probe failed: open again
     now[0] = 22
     cache.down = False
     breaker.set("catalog:a", 3, 60)  # the probe works: closed
@@ -91,14 +94,30 @@ def test_bookings_still_work_while_the_cache_is_down():
     client, H = client_for(repositories)
     with client:
         admin = {"X-Account-Id": _admin(repositories)}
-        site = client.post("/sites", data={"name_en": "S", "description_en": "d", "city": "c", "lat": 1, "lng": 1}, headers=admin).json()["id"]
+        site = client.post(
+            "/sites", data={"name_en": "S", "description_en": "d", "city": "c", "lat": 1, "lng": 1}, headers=admin
+        ).json()["id"]
         repositories.accounts.insert_or_replace(Guide(id="g1", name=LocalizedText(en="G"), email="g@test.example"))
         start = FrozenClock().now() + timedelta(days=5)
-        tour = client.post("/tours", data={"title_en": "T", "description_en": "d", "site_ids": [site], "starts_at": start.isoformat(),
-                                           "ends_at": (start + timedelta(hours=2)).isoformat(), "capacity": 3, "price_per_person": 10},
-                           headers={"X-Account-Id": "g1"}).json()["id"]
+        tour = client.post(
+            "/tours",
+            data={
+                "title_en": "T",
+                "description_en": "d",
+                "site_ids": [site],
+                "starts_at": start.isoformat(),
+                "ends_at": (start + timedelta(hours=2)).isoformat(),
+                "capacity": 3,
+                "price_per_person": 10,
+            },
+            headers={"X-Account-Id": "g1"},
+        ).json()["id"]
         flaky.down = True
-        r = client.post("/bookings", params={"listing_type": "TOUR", "listing_id": tour}, headers={**H, "Idempotency-Key": "key-0001-v1"})
+        r = client.post(
+            "/bookings",
+            params={"listing_type": "TOUR", "listing_id": tour},
+            headers={**H, "Idempotency-Key": "key-0001-v1"},
+        )
         assert r.status_code == 201
 
 
@@ -109,7 +128,11 @@ def test_the_site_keeps_working_while_the_cache_is_down():
     client, H = client_for(repositories)
     with client:
         flaky.down = True
-        s = client.post("/sites", data={"name_en": "S", "description_en": "d", "city": "c", "lat": 1, "lng": 1}, headers={"X-Account-Id": _admin(repositories)})
+        s = client.post(
+            "/sites",
+            data={"name_en": "S", "description_en": "d", "city": "c", "lat": 1, "lng": 1},
+            headers={"X-Account-Id": _admin(repositories)},
+        )
         assert s.status_code == 201
         page = client.get(f"/sites/{s.json()['id']}/page", headers=H)
         assert (page.status_code, page.json()["cached"]) == (200, False)

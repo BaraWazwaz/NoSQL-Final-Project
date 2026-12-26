@@ -12,7 +12,11 @@ def attended_booking(w: Api, visitor: str):
 
 
 def review(w: Api, who: str, b: dict, ttype: str, tid: str, rating: int, text: str):
-    return w.client.post("/reviews", data={"booking_id": b["id"], "target_type": ttype, "target_id": tid, "rating": rating, "text": text}, headers=w.h(who))
+    return w.client.post(
+        "/reviews",
+        data={"booking_id": b["id"], "target_type": ttype, "target_id": tid, "rating": rating, "text": text},
+        headers=w.h(who),
+    )
 
 
 def test_review_rules_and_deduced_sentiment(world: Api):
@@ -33,7 +37,9 @@ def test_review_rules_and_deduced_sentiment(world: Api):
     assert review(w, w.visitors[1], b, "TOUR", t, 5, "Not my booking").status_code == 403
     assert review(w, v, b, "SITE", w.site, 6, "Too high a rating").status_code == 422
     edited = w.client.patch(f"/reviews/{r.json()['id']}", data={"text": "Terrible, never again"}, headers=w.h(v)).json()
-    assert (edited["sentiment"], edited["rating"]) == ("NEGATIVE", 5) and edited["edited_at"]  # a text edit re-deduces the sentiment
+    assert (edited["sentiment"], edited["rating"]) == ("NEGATIVE", 5) and edited[
+        "edited_at"
+    ]  # a text edit re-deduces the sentiment
 
 
 def test_only_analysts_and_admins_see_the_sentiment_score(world: Api):
@@ -74,9 +80,19 @@ def test_analytics_dashboards(world: Api):
     review(w, w.visitors[0], b, "SITE", w.site, 5, "Wonderful beautiful place")
     review(w, w.visitors[0], b, "GUIDE", w.guide, 2, "Terrible and boring")
     q = lambda p: w.client.get(f"/analytics/{p}", headers=A)  # noqa: E731
-    assert q("totals?listing_type=TOUR&listing_id=" + t).json() == {"VIEW": 1, "BOOKING": 1, "ATTENDANCE": 1, "REVIEW_POSITIVE": 0, "REVIEW_NEGATIVE": 0}
+    assert q("totals?listing_type=TOUR&listing_id=" + t).json() == {
+        "VIEW": 1,
+        "BOOKING": 1,
+        "ATTENDANCE": 1,
+        "REVIEW_POSITIVE": 0,
+        "REVIEW_NEGATIVE": 0,
+    }
     site_totals = q(f"totals?listing_type=SITE&listing_id={w.site}").json()
-    assert (site_totals["VIEW"], site_totals["BOOKING"], site_totals["REVIEW_POSITIVE"]) == (1, 1, 1)  # a tour booking counts for its sites
+    assert (site_totals["VIEW"], site_totals["BOOKING"], site_totals["REVIEW_POSITIVE"]) == (
+        1,
+        1,
+        1,
+    )  # a tour booking counts for its sites
     assert q("top?listing_type=GUESTHOUSE").json()[0]["listing_id"] == w.house
     assert q("top?listing_type=SITE&kind=REVIEW_POSITIVE").json()[0]["listing_id"] == w.site
     months = q("distribution?by=month&kind=BOOKING&listing_type=TOUR").json()

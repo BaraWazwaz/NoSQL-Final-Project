@@ -1,4 +1,5 @@
 """ReviewRepository: listing, sorting by sentiment, and the ratings per target."""
+
 from app.models.enums import ReviewTarget, Sentiment
 
 from .samples import review
@@ -37,7 +38,11 @@ def test_reviews_are_sorted_by_time_or_sentiment(reviews):
 
     assert ids(reviews, sort="newest") == ["r3", "r2", "r1"]
     assert ids(reviews, sort="oldest") == ["r1", "r2", "r3"]
-    assert ids(reviews, sort="positive") == ["r1", "r3", "r2"]  # the more positive text first; the better rating breaks a tie
+    assert ids(reviews, sort="positive") == [
+        "r1",
+        "r3",
+        "r2",
+    ]  # the more positive text first; the better rating breaks a tie
     assert ids(reviews, sort="negative") == ["r2", "r3", "r1"]
 
 

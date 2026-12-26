@@ -20,7 +20,9 @@ Search = Annotated[str, Query(min_length=1, max_length=200, description="What th
 
 # ---------------------------------------------------------------- sites
 @router.get("/sites", response_model=Page[Site], summary="All sites; filter by city; sort by name")
-def list_sites(services: AppServicesDep, _: Actor, page: Paging, city: City = None, sort: Sort = None, lang: Lang = "ar"):
+def list_sites(
+    services: AppServicesDep, _: Actor, page: Paging, city: City = None, sort: Sort = None, lang: Lang = "ar"
+):
     return services.sites.list_page(city, lang if sort == "name" else None, page.limit, page.offset)
 
 
@@ -29,7 +31,11 @@ def search_sites(q: Search, services: AppServicesDep, _: Actor, page: Paging):
     return services.sites.search(q, page.limit, page.offset)
 
 
-@router.get("/sites/recommended", response_model=Page[Site], summary="For the signed-in visitor: sites that match their interests, best first")
+@router.get(
+    "/sites/recommended",
+    response_model=Page[Site],
+    summary="For the signed-in visitor: sites that match their interests, best first",
+)
 def recommended_sites(services: AppServicesDep, actor: Actor, page: Paging):
     return services.sites.recommended(actor, page.limit, page.offset)
 
@@ -63,7 +69,9 @@ def delete_site(id: str, services: AppServicesDep, _: Admin):
 
 # ---------------------------------------------------------------- guesthouses (rooms are read inside the guesthouse)
 @router.get("/guesthouses", response_model=Page[GuestHouse], summary="All guesthouses; filter by city; sort by name")
-def list_guesthouses(services: AppServicesDep, _: Actor, page: Paging, city: City = None, sort: Sort = None, lang: Lang = "ar"):
+def list_guesthouses(
+    services: AppServicesDep, _: Actor, page: Paging, city: City = None, sort: Sort = None, lang: Lang = "ar"
+):
     return services.guesthouses.list_page(city, lang if sort == "name" else None, page.limit, page.offset)
 
 
@@ -72,24 +80,43 @@ def search_guesthouses(q: Search, services: AppServicesDep, _: Actor, page: Pagi
     return services.guesthouses.search(q, page.limit, page.offset)
 
 
-@router.get("/guesthouses/recommended", response_model=Page[GuestHouse], summary="For the signed-in visitor: guesthouses that match their interests, best first")
+@router.get(
+    "/guesthouses/recommended",
+    response_model=Page[GuestHouse],
+    summary="For the signed-in visitor: guesthouses that match their interests, best first",
+)
 def recommended_guesthouses(services: AppServicesDep, actor: Actor, page: Paging):
     return services.guesthouses.recommended(actor, page.limit, page.offset)
 
 
-@router.get("/guesthouses/{id}", response_model=GuestHouseView, summary="Detail with rooms, contacts and rating; counts as a view")
+@router.get(
+    "/guesthouses/{id}",
+    response_model=GuestHouseView,
+    summary="Detail with rooms, contacts and rating; counts as a view",
+)
 def get_guesthouse(id: str, services: AppServicesDep, _: Actor):
     view = services.guesthouses.view(id)
     services.analytics.view(ListingType.GUESTHOUSE, id)
     return view
 
 
-@router.post("/guesthouses", response_model=GuestHouse, status_code=status.HTTP_201_CREATED, tags=admin, summary="Create; add rooms and contacts afterwards")
+@router.post(
+    "/guesthouses",
+    response_model=GuestHouse,
+    status_code=status.HTTP_201_CREATED,
+    tags=admin,
+    summary="Create; add rooms and contacts afterwards",
+)
 def create_guesthouse(body: GuestHouseFormData, services: AppServicesDep, _: Admin):
     return services.guesthouses.create(body.to_in())
 
 
-@router.put("/guesthouses/{id}", response_model=GuestHouse, tags=admin, summary="Edit the main details (rooms and contacts stay)")
+@router.put(
+    "/guesthouses/{id}",
+    response_model=GuestHouse,
+    tags=admin,
+    summary="Edit the main details (rooms and contacts stay)",
+)
 def update_guesthouse(id: str, body: GuestHouseFormData, services: AppServicesDep, _: Admin):
     return services.guesthouses.update(id, body.to_in())
 
@@ -104,12 +131,22 @@ def add_room(id: str, body: RoomFormData, services: AppServicesDep, _: Admin):
     return services.guesthouses.add_room(id, body.to_in())
 
 
-@router.put("/guesthouses/{id}/rooms/{room_id}", response_model=GuestHouse, tags=admin, summary="Edit a room; nights already booked stay taken")
+@router.put(
+    "/guesthouses/{id}/rooms/{room_id}",
+    response_model=GuestHouse,
+    tags=admin,
+    summary="Edit a room; nights already booked stay taken",
+)
 def update_room(id: str, room_id: str, body: RoomFormData, services: AppServicesDep, _: Admin):
     return services.guesthouses.update_room(id, room_id, body.to_in())
 
 
-@router.delete("/guesthouses/{id}/rooms/{room_id}", response_model=GuestHouse, tags=admin, summary="Delete a room without active bookings")
+@router.delete(
+    "/guesthouses/{id}/rooms/{room_id}",
+    response_model=GuestHouse,
+    tags=admin,
+    summary="Delete a room without active bookings",
+)
 def delete_room(id: str, room_id: str, services: AppServicesDep, _: Admin):
     return services.guesthouses.delete_room(id, room_id)
 
@@ -119,6 +156,11 @@ def add_contact(id: str, body: ContactFormData, services: AppServicesDep, _: Adm
     return services.guesthouses.add_contact(id, body.to_in())
 
 
-@router.delete("/guesthouses/{id}/contacts/{position}", response_model=GuestHouse, tags=admin, summary="Remove the contact at this position (0 is the first)")
+@router.delete(
+    "/guesthouses/{id}/contacts/{position}",
+    response_model=GuestHouse,
+    tags=admin,
+    summary="Remove the contact at this position (0 is the first)",
+)
 def delete_contact(id: str, position: int, services: AppServicesDep, _: Admin):
     return services.guesthouses.delete_contact(id, position)

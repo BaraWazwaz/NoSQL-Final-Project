@@ -10,8 +10,14 @@ def test_tour_seats_are_one_per_booking(world: Api):
     w = world
     t = w.make_tour(capacity=2)
     first = w.book(w.visitors[0], t)
-    assert (first.status_code, first.json()["status"], first.json()["total_invoice_ils"]) == (201, "PENDING_PAYMENT", 100)
-    assert w.book(w.visitors[0], t).json()["error"]["code"] == "DUPLICATE_BOOKING"  # the same visitor holds a seat already
+    assert (first.status_code, first.json()["status"], first.json()["total_invoice_ils"]) == (
+        201,
+        "PENDING_PAYMENT",
+        100,
+    )
+    assert (
+        w.book(w.visitors[0], t).json()["error"]["code"] == "DUPLICATE_BOOKING"
+    )  # the same visitor holds a seat already
     assert w.book(w.visitors[1], t).status_code == 201
     refused = w.book(w.visitors[2], t, key="retry-key-1")
     assert (refused.status_code, refused.json()["error"]["code"]) == (409, "CAPACITY_EXCEEDED")
@@ -72,9 +78,13 @@ def test_refund_policy(world: Api):
     assert (out["status"], out["refund_amount"]) == ("CANCELLED", 0)  # less than 48 hours before the start
     c = w.book(w.visitors[1], near).json()
     w.pay(c["id"], w.visitors[1])
-    assert w.client.post(f"/bookings/{c['id']}/cancel", headers=w.h(w.desk)).json()["refund_amount"] == 100  # the desk always refunds in full
+    assert (
+        w.client.post(f"/bookings/{c['id']}/cancel", headers=w.h(w.desk)).json()["refund_amount"] == 100
+    )  # the desk always refunds in full
     d = w.book(w.visitors[2], near).json()
-    assert w.client.post(f"/bookings/{d['id']}/cancel", headers=w.h(w.desk)).json()["refund_amount"] == 0  # nothing was paid
+    assert (
+        w.client.post(f"/bookings/{d['id']}/cancel", headers=w.h(w.desk)).json()["refund_amount"] == 0
+    )  # nothing was paid
 
 
 def test_cannot_touch_somebody_elses_booking(world: Api):
@@ -104,8 +114,15 @@ def test_guesthouse_request_is_checked(world: Api):
     arrival = w.clock.now() + timedelta(days=5)
     ask = lambda **q: w.book(w.visitors[0], w.house, listing_type="GUESTHOUSE", **q)  # noqa: E731
     assert ask(room_id=w.room).status_code == 422  # no dates
-    assert ask(room_id="nope", arrival=arrival.isoformat(), departure=(arrival + timedelta(days=1)).isoformat()).status_code == 422
-    assert ask(room_id=w.room, arrival=arrival.isoformat(), departure=arrival.isoformat()).status_code == 422  # no night
+    assert (
+        ask(
+            room_id="nope", arrival=arrival.isoformat(), departure=(arrival + timedelta(days=1)).isoformat()
+        ).status_code
+        == 422
+    )
+    assert (
+        ask(room_id=w.room, arrival=arrival.isoformat(), departure=arrival.isoformat()).status_code == 422
+    )  # no night
     past = w.clock.now() - timedelta(days=1)
     assert ask(room_id=w.room, arrival=past.isoformat(), departure=arrival.isoformat()).status_code == 422
     assert w.book(w.visitors[0], w.make_tour(), room_id=w.room).status_code == 422  # a tour has no rooms
@@ -141,7 +158,9 @@ def test_my_bookings_filters_and_sorts(world: Api):
     assert [b["listing"]["id"] for b in get("sort=newest&listing_type=TOUR")] == [t2, t1]
     start = (w.clock.now() + timedelta(days=5)).isoformat().replace("+", "%2B")
     assert [b["listing"]["id"] for b in get(f"listing_type=TOUR&starts_from={start}")] == [t2]
-    assert w.client.get("/bookings", headers=w.h(w.visitors[1])).json()["items"] == []  # other people's bookings are invisible
+    assert (
+        w.client.get("/bookings", headers=w.h(w.visitors[1])).json()["items"] == []
+    )  # other people's bookings are invisible
     assert len(w.client.get(f"/bookings?visitor_id={v}", headers=w.h(w.desk)).json()["items"]) == 3
     assert len(w.client.get("/bookings?status=PAID", headers=w.h(w.desk)).json()["items"]) == 1
 

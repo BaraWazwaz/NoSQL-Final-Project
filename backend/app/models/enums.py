@@ -11,6 +11,7 @@ class Role(StrEnum):
 
 class ListingType(StrEnum):
     """Things that can be viewed, booked and measured."""
+
     TOUR = "TOUR"
     SITE = "SITE"
     GUESTHOUSE = "GUESTHOUSE"
@@ -30,6 +31,7 @@ class ReviewTarget(StrEnum):
 
 class TourStatus(StrEnum):
     """The guide moves a tour: SCHEDULED -> RUNNING (start) -> COMPLETED (conclude); CANCELLED (abort) from the first two."""
+
     SCHEDULED = "SCHEDULED"
     RUNNING = "RUNNING"
     COMPLETED = "COMPLETED"
@@ -45,6 +47,7 @@ class BookingStatus(StrEnum):
     Participated                -> ATTENDED
     (new) unpaid for 20 minutes -> EXPIRED
     """
+
     PENDING_PAYMENT = "PENDING_PAYMENT"
     PAID = "PAID"
     ATTENDED = "ATTENDED"
@@ -54,6 +57,7 @@ class BookingStatus(StrEnum):
 
 class Sentiment(StrEnum):
     """Deduced from the text of a review by a pretrained model; never chosen by the reviewer."""
+
     POSITIVE = "POSITIVE"
     NEUTRAL = "NEUTRAL"
     NEGATIVE = "NEGATIVE"
@@ -69,6 +73,7 @@ class MetricKind(StrEnum):
 
 class SearchKind(StrEnum):
     """Semantic search exists for sites and guesthouses only."""
+
     SITE = "SITE"
     GUESTHOUSE = "GUESTHOUSE"
 

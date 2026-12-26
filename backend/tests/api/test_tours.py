@@ -8,7 +8,9 @@ def test_only_guides_create_tours_and_the_guide_is_the_actor(world: Api):
     assert w.client.post("/tours", data=w.tour_body(), headers=w.h(w.visitors[0])).status_code == 403
     t = w.client.get(f"/tours/{w.make_tour()}", headers=w.h(w.visitors[0])).json()
     assert (t["guide"]["id"], t["status"], t["sites"][0]["id"]) == (w.guide, "SCHEDULED", w.site)
-    assert t["guide"]["name"]["en"] == "Guide One" and t["sites"][0]["name"]["en"] == "Church of the Nativity"  # embedded copies
+    assert (
+        t["guide"]["name"]["en"] == "Guide One" and t["sites"][0]["name"]["en"] == "Church of the Nativity"
+    )  # embedded copies
 
 
 def test_guide_flow_attend_start_complete(world: Api):
@@ -25,8 +27,12 @@ def test_guide_flow_attend_start_complete(world: Api):
     assert w.client.post(f"/tours/{t}/complete", headers=H).status_code == 409  # not started
     assert w.client.post(f"/tours/{t}/start", headers=H).json()["status"] == "RUNNING"
     assert w.book(w.visitors[4], t).status_code == 409  # booking only while SCHEDULED
-    assert w.client.post(f"/bookings/{bookings[2]['id']}/attend", headers=H).json()["status"] == "ATTENDED"  # a latecomer joins
-    assert w.client.post(f"/bookings/{bookings[1]['id']}/cancel", headers=w.h(w.visitors[1])).status_code == 409  # no walking out with a refund
+    assert (
+        w.client.post(f"/bookings/{bookings[2]['id']}/attend", headers=H).json()["status"] == "ATTENDED"
+    )  # a latecomer joins
+    assert (
+        w.client.post(f"/bookings/{bookings[1]['id']}/cancel", headers=w.h(w.visitors[1])).status_code == 409
+    )  # no walking out with a refund
     assert w.client.post(f"/tours/{t}/complete", headers=H).json()["status"] == "COMPLETED"
     assert w.client.post(f"/tours/{t}/cancel", headers=H).status_code == 409
     assert w.client.post(f"/bookings/{bookings[1]['id']}/attend", headers=H).status_code == 409  # the tour is over
@@ -53,7 +59,11 @@ def test_aborting_a_running_tour_refunds_everyone(world: Api):
     out = w.client.post(f"/tours/{t}/cancel", headers=H).json()
     assert (out["tour"]["status"], out["bookings_cancelled"]) == ("CANCELLED", 3)
     got = {x["id"]: x for x in w.client.get("/bookings", headers=w.h(w.desk)).json()["items"]}
-    assert [(got[x["id"]]["status"], got[x["id"]]["refund_amount"]) for x in b] == [("CANCELLED", 100), ("CANCELLED", 100), ("CANCELLED", 0)]
+    assert [(got[x["id"]]["status"], got[x["id"]]["refund_amount"]) for x in b] == [
+        ("CANCELLED", 100),
+        ("CANCELLED", 100),
+        ("CANCELLED", 0),
+    ]
     assert w.client.get(f"/tours/{t}", headers=H).json()["participants"] == []
 
 
@@ -74,12 +84,18 @@ def test_editing_a_tour_protects_bookings(world: Api):
     t = w.make_tour(capacity=5)
     for v in w.visitors[:3]:
         w.book(v, t)
-    assert w.client.put(f"/tours/{t}", data=w.tour_body(capacity=2), headers=w.h(w.guide)).status_code == 409  # fewer seats than visitors
-    assert w.client.put(f"/tours/{t}", data=w.tour_body(capacity=5, days=11), headers=w.h(w.guide)).status_code == 409  # moving a booked tour
+    assert (
+        w.client.put(f"/tours/{t}", data=w.tour_body(capacity=2), headers=w.h(w.guide)).status_code == 409
+    )  # fewer seats than visitors
+    assert (
+        w.client.put(f"/tours/{t}", data=w.tour_body(capacity=5, days=11), headers=w.h(w.guide)).status_code == 409
+    )  # moving a booked tour
     ok = {**w.tour_body(capacity=8), "title_en": "Renamed"}
     assert w.client.put(f"/tours/{t}", data=ok, headers=w.h(w.guide)).json()["title"]["en"] == "Renamed"
     assert w.client.put(f"/tours/{t}", data=ok, headers=w.h(w.guide2)).status_code == 403
-    assert len(w.client.get(f"/tours/{t}", headers=w.h(w.guide)).json()["participants"]) == 3  # an edit never drops the seats
+    assert (
+        len(w.client.get(f"/tours/{t}", headers=w.h(w.guide)).json()["participants"]) == 3
+    )  # an edit never drops the seats
 
 
 def test_tour_listing_follows_every_seat(world: Api):

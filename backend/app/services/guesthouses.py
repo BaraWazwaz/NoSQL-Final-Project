@@ -14,7 +14,12 @@ from .sites import index_text, interests_of, nearby_of
 
 class GuestHouseService:
     def __init__(self, context: ServiceContext, references: References, bookings: BookingService):
-        self.context, self.repositories, self.references, self.bookings = context, context.repositories, references, bookings
+        self.context, self.repositories, self.references, self.bookings = (
+            context,
+            context.repositories,
+            references,
+            bookings,
+        )
 
     def get(self, id: str) -> GuestHouse:
         if (g := self.repositories.guesthouses.get(id)) is None:
@@ -35,7 +40,12 @@ class GuestHouseService:
     def create(self, data: GuestHouseIn) -> GuestHouse:
         id = new_entity_id("gh")
         nearby_sites, nearby_houses = nearby_of(self.repositories, data, id)
-        g = GuestHouse(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses)
+        g = GuestHouse(
+            id=id,
+            **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}),
+            nearby_sites=nearby_sites,
+            nearby_guesthouses=nearby_houses,
+        )
         self.store_and_register(g)
         return g
 
@@ -43,8 +53,15 @@ class GuestHouseService:
         """Main details only: rooms and contacts keep their own calls."""
         old = self.get(id)
         nearby_sites, nearby_houses = nearby_of(self.repositories, data, id)
-        g = GuestHouse(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), contacts=old.contacts, rooms=old.rooms,
-                       nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses, referenced_at=old.referenced_at)
+        g = GuestHouse(
+            id=id,
+            **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}),
+            contacts=old.contacts,
+            rooms=old.rooms,
+            nearby_sites=nearby_sites,
+            nearby_guesthouses=nearby_houses,
+            referenced_at=old.referenced_at,
+        )
         self.store_and_register(g)
         self.references.propagate("guesthouses", g)
         return g
@@ -62,17 +79,31 @@ class GuestHouseService:
 
     def search(self, q: str, limit: int, offset: int) -> Page[GuestHouse]:
         ids = self.repositories.search.search(SearchKind.GUESTHOUSE, q, limit + 1, offset)
-        return Page(items=self.repositories.guesthouses.get_many_by_ids(ids[:limit]), limit=limit, offset=offset, next_offset=offset + limit if len(ids) > limit else None)
+        return Page(
+            items=self.repositories.guesthouses.get_many_by_ids(ids[:limit]),
+            limit=limit,
+            offset=offset,
+            next_offset=offset + limit if len(ids) > limit else None,
+        )
 
     def recommended(self, actor: Account, limit: int, offset: int) -> Page[GuestHouse]:
         """Same as the recommended sites."""
         interests = interests_of(actor)
-        return self.search(interests, limit, offset) if interests else Page(items=[], limit=limit, offset=offset, next_offset=None)
+        return (
+            self.search(interests, limit, offset)
+            if interests
+            else Page(items=[], limit=limit, offset=offset, next_offset=None)
+        )
 
     # ---- rooms and contacts (admin)
     def held_nights(self, id: str, room_id: str) -> set:
         """Nights of this room that active bookings hold."""
-        return {n for b in self.repositories.bookings.active_for_listing(id) if b.listing.room_id == room_id for n in nights_of_stay(b.window_start, b.window_end)}
+        return {
+            n
+            for b in self.repositories.bookings.active_for_listing(id)
+            if b.listing.room_id == room_id
+            for n in nights_of_stay(b.window_start, b.window_end)
+        }
 
     def room_from(self, data: RoomIn, id: str, held: set = frozenset()) -> Room:  # type: ignore[assignment]
         if data.available_to < data.available_from:

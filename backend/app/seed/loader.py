@@ -3,6 +3,7 @@
 Runs on start when SEED_ON_START=true (the mock repositories forget everything on restart).
 Tours dated in the past are COMPLETED, the one at offset 0 is RUNNING, the future ones SCHEDULED.
 """
+
 from __future__ import annotations
 
 import random
@@ -47,9 +48,21 @@ def seed(services: AppServices, rng_seed: int = 7) -> dict[str, int]:
 
     # last: search index and the `referenced_at` lists, now that every document is saved
     index_places(services)
-    documents = (("sites", repositories.sites.list_page(None, None, 1000, 0)), ("guesthouses", repositories.guesthouses.list_page(None, None, 1000, 0)),
-                 ("accounts", list(guides.values())), ("tours", tours), ("bookings", bookings), ("reviews", reviews))
+    documents = (
+        ("sites", repositories.sites.list_page(None, None, 1000, 0)),
+        ("guesthouses", repositories.guesthouses.list_page(None, None, 1000, 0)),
+        ("accounts", list(guides.values())),
+        ("tours", tours),
+        ("bookings", bookings),
+        ("reviews", reviews),
+    )
     for collection, docs in documents:
         for doc in docs:
             services.references.register(collection, doc)
-    return {"sites": len(sites), "tours": len(tours), "bookings": len(bookings), "reviews": len(reviews), "analytics_events": len(events)}
+    return {
+        "sites": len(sites),
+        "tours": len(tours),
+        "bookings": len(bookings),
+        "reviews": len(reviews),
+        "analytics_events": len(events),
+    }

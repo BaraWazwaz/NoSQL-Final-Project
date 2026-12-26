@@ -1,4 +1,5 @@
 """Sites and guesthouses (they answer the same queries)."""
+
 from __future__ import annotations
 
 from abc import abstractmethod

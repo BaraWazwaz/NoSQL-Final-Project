@@ -17,20 +17,27 @@ CURRENT = (TourStatus.SCHEDULED, TourStatus.RUNNING)
 
 def nearby_of(r, data: PlaceIn, own_id: str) -> tuple[list[NearbyRef], list[NearbyRef]]:
     """The admin picks nearby places by id; they are embedded in the order given."""
+
     def build(repo, ids: list[str], what: str) -> list[NearbyRef]:
         ids = [i for i in dict.fromkeys(ids) if i != own_id]
         found = {p.id: p for p in repo.get_many_by_ids(ids)}
         if len(found) != len(ids):
             raise Invalid(f"Unknown {what} in the nearby list")
         return [nearby_ref(found[i]) for i in ids]
+
     return build(r.sites, data.nearby_site_ids, "site"), build(r.guesthouses, data.nearby_guesthouse_ids, "guesthouse")
 
 
 def index_text(place: Site | GuestHouse) -> dict[str, str]:
     """What a search can find a place by, per language: name, description, city and, for a guesthouse, its services."""
     parts = [place.name, place.description, *(place.services if isinstance(place, GuestHouse) else [])]
-    text = {lang: ". ".join(filter(None, (getattr(part, lang) for part in parts))) for lang in ("ar", "en")}
-    return {k: f"{v}. {place.city}" for k, v in text.items() if v}
+    index = {}
+    for language in ("ar", "en"):
+        sentences = [getattr(part, language) for part in parts]
+        text = ". ".join(sentence for sentence in sentences if sentence)
+        if text:
+            index[language] = f"{text}. {place.city}"
+    return index
 
 
 def interests_of(actor: Account) -> str:
@@ -58,15 +65,25 @@ class SiteService:
     def create(self, data: PlaceIn) -> Site:
         id = new_entity_id("site")
         nearby_sites, nearby_houses = nearby_of(self.repositories, data, id)
-        site = Site(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites, nearby_guesthouses=nearby_houses)
+        site = Site(
+            id=id,
+            **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}),
+            nearby_sites=nearby_sites,
+            nearby_guesthouses=nearby_houses,
+        )
         self.store_and_register(site)
         return site
 
     def update(self, id: str, data: PlaceIn) -> Site:
         old = self.get(id)
         nearby_sites, nearby_houses = nearby_of(self.repositories, data, id)
-        site = Site(id=id, **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}), nearby_sites=nearby_sites,
-                    nearby_guesthouses=nearby_houses, referenced_at=old.referenced_at)
+        site = Site(
+            id=id,
+            **data.model_dump(exclude={"nearby_site_ids", "nearby_guesthouse_ids"}),
+            nearby_sites=nearby_sites,
+            nearby_guesthouses=nearby_houses,
+            referenced_at=old.referenced_at,
+        )
         self.store_and_register(site)
         self.references.propagate("sites", site)
         self.context.forget_cached_site_pages(id)
@@ -86,12 +103,21 @@ class SiteService:
 
     def search(self, q: str, limit: int, offset: int) -> Page[Site]:
         ids = self.repositories.search.search(SearchKind.SITE, q, limit + 1, offset)
-        return Page(items=self.repositories.sites.get_many_by_ids(ids[:limit]), limit=limit, offset=offset, next_offset=offset + limit if len(ids) > limit else None)
+        return Page(
+            items=self.repositories.sites.get_many_by_ids(ids[:limit]),
+            limit=limit,
+            offset=offset,
+            next_offset=offset + limit if len(ids) > limit else None,
+        )
 
     def recommended(self, actor: Account, limit: int, offset: int) -> Page[Site]:
         """The sites closest to the visitor's interests, best first; nothing while the profile has no interests."""
         interests = interests_of(actor)
-        return self.search(interests, limit, offset) if interests else Page(items=[], limit=limit, offset=offset, next_offset=None)
+        return (
+            self.search(interests, limit, offset)
+            if interests
+            else Page(items=[], limit=limit, offset=offset, next_offset=None)
+        )
 
     def page(self, id: str) -> dict[str, Any]:
         """Everything the site screen shows. Cached; the caller counts the view."""
@@ -103,8 +129,17 @@ class SiteService:
         count, average = self.repositories.reviews.rating_summary(ReviewTarget.SITE, id)
         return {
             "site": site.model_dump(mode="json"),
-            "guides": [g.model_dump(mode="json", exclude={"email"}) for g in self.repositories.accounts.list_guides(id, None, 20, 0)],
-            "current_tours": [t.model_dump(mode="json", exclude={"participants"}) for t in self.repositories.tours.list_page(id, None, CURRENT, None, False, 10, 0)],
-            "reviews": [r.model_dump(mode="json", exclude={"sentiment_score"}) for r in self.repositories.reviews.list_page(ReviewTarget.SITE, id, None, "newest", 5, 0)],
+            "guides": [
+                g.model_dump(mode="json", exclude={"email"})
+                for g in self.repositories.accounts.list_guides(id, None, 20, 0)
+            ],
+            "current_tours": [
+                t.model_dump(mode="json", exclude={"participants"})
+                for t in self.repositories.tours.list_page(id, None, CURRENT, None, False, 10, 0)
+            ],
+            "reviews": [
+                r.model_dump(mode="json", exclude={"sentiment_score"})
+                for r in self.repositories.reviews.list_page(ReviewTarget.SITE, id, None, "newest", 5, 0)
+            ],
             "rating": {"count": count, "average": average},
         }

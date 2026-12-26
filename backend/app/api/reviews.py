@@ -13,14 +13,27 @@ from .forms import ReviewFormData, ReviewPatchFormData
 router = APIRouter(tags=["reviews"])
 
 
-@router.get("/reviews", response_model=Page[Review], summary="Filter by target and sentiment; sort newest, oldest, positive, negative",
-            description="`sentiment_score` is filled only for analysts and admins; everybody else gets null.")
-def list_reviews(services: AppServicesDep, actor: Actor, page: Paging, target_type: ReviewTarget | None = None, target_id: str | None = None,
-                 sentiment: Sentiment | None = None, sort: Literal["newest", "oldest", "positive", "negative"] = "newest"):
+@router.get(
+    "/reviews",
+    response_model=Page[Review],
+    summary="Filter by target and sentiment; sort newest, oldest, positive, negative",
+    description="`sentiment_score` is filled only for analysts and admins; everybody else gets null.",
+)
+def list_reviews(
+    services: AppServicesDep,
+    actor: Actor,
+    page: Paging,
+    target_type: ReviewTarget | None = None,
+    target_id: str | None = None,
+    sentiment: Sentiment | None = None,
+    sort: Literal["newest", "oldest", "positive", "negative"] = "newest",
+):
     return services.reviews.list_page(actor, target_type, target_id, sentiment, sort, page.limit, page.offset)
 
 
-@router.post("/reviews", response_model=Review, status_code=status.HTTP_201_CREATED, summary="Review something you attended")
+@router.post(
+    "/reviews", response_model=Review, status_code=status.HTTP_201_CREATED, summary="Review something you attended"
+)
 def create_review(body: ReviewFormData, services: AppServicesDep, actor: Actor):
     return _hide(services.reviews.create(body.to_in(), actor), actor)
 

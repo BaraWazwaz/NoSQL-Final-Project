@@ -1,4 +1,5 @@
 """One fixture per collection, run once for every implementation in implementations.py."""
+
 import pytest
 
 from . import implementations
@@ -8,6 +9,7 @@ def fixture_for(name, implementations):
     @pytest.fixture(name=name, params=implementations)
     def repository(request):
         return request.param()
+
     return repository
 
 

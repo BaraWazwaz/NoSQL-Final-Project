@@ -4,6 +4,7 @@ One collection per repository, one document per entity: `to_document(entity)` wi
 * datetimes at the top level are stored as Firestore timestamps, so they compare as moments in time and not as text;
 * tours and guides also get `site_ids`, because Firestore cannot look for an id inside a list of embedded copies.
 """
+
 from .accounts import FirestoreAccountRepository
 from .bookings import FirestoreBookingRepository
 from .bundle import firestore_repositories
@@ -12,6 +13,11 @@ from .reviews import FirestoreReviewRepository
 from .tours import FirestoreTourRepository
 
 __all__ = [
-    "FirestoreAccountRepository", "FirestoreBookingRepository", "FirestoreGuestHouseRepository", "FirestoreReviewRepository",
-    "FirestoreSiteRepository", "FirestoreTourRepository", "firestore_repositories",
+    "FirestoreAccountRepository",
+    "FirestoreBookingRepository",
+    "FirestoreGuestHouseRepository",
+    "FirestoreReviewRepository",
+    "FirestoreSiteRepository",
+    "FirestoreTourRepository",
+    "firestore_repositories",
 ]

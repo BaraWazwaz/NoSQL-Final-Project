@@ -8,6 +8,7 @@ Teammates: derive the class you own, implement every method, and put your instan
 * When your database is unreachable raise `RepositoryUnavailable("<database name>")`.
 * "name" filters are case-insensitive "contains" in either language.
 """
+
 from .accounts import AccountRepository
 from .analytics import AnalyticsEvent, AnalyticsRepository, LeadTimeStats, SeriesPoint, TopEntry
 from .base import Referable
@@ -21,7 +22,21 @@ from .search import SearchRepository
 from .tours import TourRepository
 
 __all__ = [
-    "AccountRepository", "AnalyticsEvent", "AnalyticsRepository", "BookingRepository", "CacheRepository", "GuestHouseRepository",
-    "LeadTimeStats", "PhotoRepository", "RatingRow", "Referable", "Repositories", "ReviewRepository", "SearchRepository", "SeriesPoint",
-    "SiteRepository", "TopEntry", "TourRepository",
+    "AccountRepository",
+    "AnalyticsEvent",
+    "AnalyticsRepository",
+    "BookingRepository",
+    "CacheRepository",
+    "GuestHouseRepository",
+    "LeadTimeStats",
+    "PhotoRepository",
+    "RatingRow",
+    "Referable",
+    "Repositories",
+    "ReviewRepository",
+    "SearchRepository",
+    "SeriesPoint",
+    "SiteRepository",
+    "TopEntry",
+    "TourRepository",
 ]

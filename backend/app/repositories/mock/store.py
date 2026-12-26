@@ -1,4 +1,5 @@
 """The storage every in-memory collection shares: a dict of entities, one lock, paging."""
+
 from __future__ import annotations
 
 import threading
@@ -14,7 +15,7 @@ lock = threading.Lock()  # the atomic operations (seats, room dates, booking tra
 
 
 def page(rows: list[T], limit: int, offset: int) -> list[T]:
-    return [r.model_copy(deep=True) for r in rows[offset:offset + limit]]
+    return [r.model_copy(deep=True) for r in rows[offset : offset + limit]]
 
 
 class InMemoryCollection(Generic[T]):

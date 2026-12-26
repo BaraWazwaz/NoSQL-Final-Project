@@ -1,4 +1,5 @@
 """What the shared contract tests do not cover. Skipped when Redis is not running."""
+
 from __future__ import annotations
 
 import time

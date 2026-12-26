@@ -1,4 +1,5 @@
 """Forms for creating and editing accounts."""
+
 from __future__ import annotations
 
 from typing import Annotated
@@ -38,23 +39,37 @@ class ProfileFields(AccountForm):
 
 
 class VisitorForm(ProfileFields):
-    interests: Annotated[list[Annotated[str, Field(min_length=1, max_length=40, examples=["history"])]], Field(max_length=20)] = []
+    interests: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=40, examples=["history"])]], Field(max_length=20)
+    ] = []
 
     def to_account(self) -> Visitor:
-        return Visitor(id="", name=required(self.name_ar, self.name_en), email=self.email, bio=text(self.bio_ar, self.bio_en),
-                       pfp=PhotoMeta(url=self.pfp_url) if self.pfp_url else None, interests=self.interests)
+        return Visitor(
+            id="",
+            name=required(self.name_ar, self.name_en),
+            email=self.email,
+            bio=text(self.bio_ar, self.bio_en),
+            pfp=PhotoMeta(url=self.pfp_url) if self.pfp_url else None,
+            interests=self.interests,
+        )
 
 
 class GuideForm(ProfileFields):
     expertise_site_ids: Ids = []
 
     def to_account(self) -> Guide:
-        return Guide(id="", name=required(self.name_ar, self.name_en), email=self.email, bio=text(self.bio_ar, self.bio_en),
-                     pfp=PhotoMeta(url=self.pfp_url) if self.pfp_url else None)
+        return Guide(
+            id="",
+            name=required(self.name_ar, self.name_en),
+            email=self.email,
+            bio=text(self.bio_ar, self.bio_en),
+            pfp=PhotoMeta(url=self.pfp_url) if self.pfp_url else None,
+        )
 
 
 class ProfileForm(Bilingual):
     """Edit your own profile: send only what changes. Which fields apply depends on your account type."""
+
     bio_ar: Annotated[str | None, Field(max_length=2000)] = None
     bio_en: Annotated[str | None, Field(max_length=2000)] = None
     pfp_url: Url | None = None
@@ -62,9 +77,13 @@ class ProfileForm(Bilingual):
     expertise_site_ids: Ids | None = None
 
     def to_in(self) -> ProfilePatch:
-        return ProfilePatch(name=text(self.name_ar, self.name_en), bio=text(self.bio_ar, self.bio_en),
-                            pfp=PhotoMeta(url=self.pfp_url) if self.pfp_url else None, interests=self.interests,
-                            expertise_site_ids=self.expertise_site_ids)
+        return ProfilePatch(
+            name=text(self.name_ar, self.name_en),
+            bio=text(self.bio_ar, self.bio_en),
+            pfp=PhotoMeta(url=self.pfp_url) if self.pfp_url else None,
+            interests=self.interests,
+            expertise_site_ids=self.expertise_site_ids,
+        )
 
 
 VisitorFormData = Annotated[VisitorForm, Form()]

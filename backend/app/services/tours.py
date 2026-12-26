@@ -16,14 +16,22 @@ from ..models.enums import Role
 
 class TourService:
     def __init__(self, context: ServiceContext, references: References, bookings: BookingService):
-        self.context, self.repositories, self.references, self.bookings = context, context.repositories, references, bookings
+        self.context, self.repositories, self.references, self.bookings = (
+            context,
+            context.repositories,
+            references,
+            bookings,
+        )
 
     def get(self, id: str) -> Tour:
         self.bookings.expire_due()
         return get_tour_or_raise(self.repositories, id)
 
     def view(self, t: Tour) -> TourView:
-        return TourView(**t.model_dump(), seats_left=max(t.capacity - len(t.participants), 0) if t.status == TourStatus.SCHEDULED else 0)
+        return TourView(
+            **t.model_dump(),
+            seats_left=max(t.capacity - len(t.participants), 0) if t.status == TourStatus.SCHEDULED else 0,
+        )
 
     def _sites(self, site_ids: list[str]):
         found = {s.id: s for s in self.repositories.sites.get_many_by_ids(list(dict.fromkeys(site_ids)))}
@@ -41,7 +49,12 @@ class TourService:
         self._check(data)
         if data.starts_at <= self.context.now():
             raise Invalid("A tour must start in the future")
-        tour = Tour(id=new_entity_id("tour"), **data.model_dump(exclude={"site_ids"}), guide=guide_ref(guide), sites=self._sites(data.site_ids))
+        tour = Tour(
+            id=new_entity_id("tour"),
+            **data.model_dump(exclude={"site_ids"}),
+            guide=guide_ref(guide),
+            sites=self._sites(data.site_ids),
+        )
         self.repositories.tours.insert_or_replace(tour)
         self.references.register("tours", tour)
         self.context.forget_cached_site_pages(*(s.id for s in tour.sites))
@@ -62,8 +75,15 @@ class TourService:
             raise Conflict("Cannot move a tour that already has bookings; cancel it and create another")
         if data.capacity < len(t.participants):
             raise Conflict(f"Capacity cannot go below the {len(t.participants)} seats already taken")
-        updated = Tour(id=id, **data.model_dump(exclude={"site_ids"}), guide=t.guide, sites=self._sites(data.site_ids), participants=t.participants,
-                       status=t.status, referenced_at=t.referenced_at)
+        updated = Tour(
+            id=id,
+            **data.model_dump(exclude={"site_ids"}),
+            guide=t.guide,
+            sites=self._sites(data.site_ids),
+            participants=t.participants,
+            status=t.status,
+            referenced_at=t.referenced_at,
+        )
         self.repositories.tours.insert_or_replace(updated)
         self.references.register("tours", updated)
         self.references.propagate("tours", updated)
@@ -99,4 +119,8 @@ class TourService:
 
     def list_page(self, site_id, guide_id, statuses, name, newest_first, limit, offset) -> Page[Tour]:
         self.bookings.expire_due()  # expired holds give their seats back first
-        return paged(lambda n, o: self.repositories.tours.list_page(site_id, guide_id, statuses, name, newest_first, n, o), limit, offset)
+        return paged(
+            lambda n, o: self.repositories.tours.list_page(site_id, guide_id, statuses, name, newest_first, n, o),
+            limit,
+            offset,
+        )

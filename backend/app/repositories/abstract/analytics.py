@@ -1,4 +1,5 @@
 """Counting events over time, per listing."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -11,6 +12,7 @@ from ...models.enums import ListingType, MetricKind
 
 class AnalyticsEvent(BaseModel):
     """One InfluxDB point: measurement `listing_event`, tags listing_type / listing_id / kind, fields value and lead_time_hours."""
+
     listing_type: ListingType
     listing_id: str
     kind: MetricKind
@@ -45,24 +47,44 @@ class AnalyticsRepository(ABC):
         """Must be readable immediately afterwards."""
 
     @abstractmethod
-    def totals(self, listing_type: ListingType, listing_id: str, start: datetime | None, end: datetime | None) -> dict[str, int]:
+    def totals(
+        self, listing_type: ListingType, listing_id: str, start: datetime | None, end: datetime | None
+    ) -> dict[str, int]:
         """Sum per MetricKind; every kind present, 0 when empty."""
 
     @abstractmethod
     def timeseries(
-        self, listing_type: ListingType, listing_id: str, kind: MetricKind, bucket: Literal["day", "month"],
-        start: datetime | None, end: datetime | None,
+        self,
+        listing_type: ListingType,
+        listing_id: str,
+        kind: MetricKind,
+        bucket: Literal["day", "month"],
+        start: datetime | None,
+        end: datetime | None,
     ) -> list[SeriesPoint]:
         """Ascending; `t` is the bucket start; empty buckets may be omitted."""
 
     @abstractmethod
-    def top(self, listing_type: ListingType, kind: MetricKind, start: datetime | None, end: datetime | None,
-            limit: int, offset: int) -> list[TopEntry]:
+    def top(
+        self,
+        listing_type: ListingType,
+        kind: MetricKind,
+        start: datetime | None,
+        end: datetime | None,
+        limit: int,
+        offset: int,
+    ) -> list[TopEntry]:
         """Listings by summed value, highest first (ties by id); entries <= 0 are left out."""
 
     @abstractmethod
-    def distribution(self, kind: MetricKind, by: Literal["month", "weekday"], listing_type: ListingType | None,
-                     start: datetime | None, end: datetime | None) -> dict[str, int]:
+    def distribution(
+        self,
+        kind: MetricKind,
+        by: Literal["month", "weekday"],
+        listing_type: ListingType | None,
+        start: datetime | None,
+        end: datetime | None,
+    ) -> dict[str, int]:
         """Sum per UTC month ("1".."12") or weekday ("0"=Monday..."6"); every key present."""
 
     @abstractmethod

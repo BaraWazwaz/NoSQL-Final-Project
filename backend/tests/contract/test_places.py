@@ -1,4 +1,5 @@
 """SiteRepository and GuestHouseRepository: places that visitors browse; guesthouses also hold rooms with free nights."""
+
 import pytest
 
 from app.errors import CapacityExceeded
@@ -17,7 +18,10 @@ def test_sites_are_read_by_id_and_listed_by_city_sorted_by_name_and_paged(sites)
 
     assert sites.get("s1").name.en == "Alpha"
     assert sites.get("nope") is None
-    assert [s.id for s in sites.get_many_by_ids(["s3", "s1", "zzz"])] == ["s3", "s1"]  # the order asked for; unknown ids are skipped
+    assert [s.id for s in sites.get_many_by_ids(["s3", "s1", "zzz"])] == [
+        "s3",
+        "s1",
+    ]  # the order asked for; unknown ids are skipped
     assert [s.id for s in sites.list_page("c1", "en", 10, 0)] == ["s1", "s2"]  # the city text contains the filter
     assert [s.id for s in sites.list_page(None, "en", 2, 1)] == ["s2", "s3"]  # offset and limit
     assert len(sites.list_page(None, None, 100, 0)) == 3

@@ -1,4 +1,5 @@
 """PhotoRepository: the file is kept and its metadata comes back."""
+
 from app.models.common import PhotoMeta
 from app.repositories.mock import MockPhotoRepository
 

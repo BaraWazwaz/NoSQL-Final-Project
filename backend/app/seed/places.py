@@ -1,4 +1,5 @@
 """The sites and guesthouses (with their rooms and nearby places) of the sample dataset."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -29,7 +30,16 @@ def numbered(name, n: int):
 def save_sites(repositories: Repositories) -> None:
     """Writes every site of the dataset."""
     for id_, city, lat, lng, name, desc in sample_data.SITES:
-        repositories.sites.insert_or_replace(Site(id=id_, name=name, description=desc, location=GeoPoint(lat=lat, lng=lng), city=sample_data.CITIES[city], photos=[photo("sites", id_)]))
+        repositories.sites.insert_or_replace(
+            Site(
+                id=id_,
+                name=name,
+                description=desc,
+                location=GeoPoint(lat=lat, lng=lng),
+                city=sample_data.CITIES[city],
+                photos=[photo("sites", id_)],
+            )
+        )
 
 
 def save_guesthouses(repositories: Repositories, now: datetime) -> None:
@@ -37,14 +47,39 @@ def save_guesthouses(repositories: Repositories, now: datetime) -> None:
     free = nights_between((now + timedelta(days=1)).date(), (now + timedelta(days=240)).date())
     for id_, city, lat, lng, name, desc, services, contacts, kinds in sample_data.GUESTHOUSES:
         rooms = [
-            Room(id=f"{id_}-{k[0]}-{n}", name=numbered(k[1], n), description=k[1], persons_per_room=k[2], price_per_night=k[4],
-                 available_dates=list(free), photos=[photo("rooms", f"{id_}-{k[0]}")])
-            for k in kinds for n in range(1, k[3] + 1)
+            Room(
+                id=f"{id_}-{k[0]}-{n}",
+                name=numbered(k[1], n),
+                description=k[1],
+                persons_per_room=k[2],
+                price_per_night=k[4],
+                available_dates=list(free),
+                photos=[photo("rooms", f"{id_}-{k[0]}")],
+            )
+            for k in kinds
+            for n in range(1, k[3] + 1)
         ]
-        lines = [Contact(line_name=sample_data.localized(LINES[line], line), contact_method=ContactMethod(method.upper()), contact_address=address)
-                 for line, method, address in contacts]
-        repositories.guesthouses.insert_or_replace(GuestHouse(id=id_, name=name, description=desc, location=GeoPoint(lat=lat, lng=lng), city=sample_data.CITIES[city],
-                                      services=services, contacts=lines, rooms=rooms, photos=[photo("guesthouses", id_)]))
+        lines = [
+            Contact(
+                line_name=sample_data.localized(LINES[line], line),
+                contact_method=ContactMethod(method.upper()),
+                contact_address=address,
+            )
+            for line, method, address in contacts
+        ]
+        repositories.guesthouses.insert_or_replace(
+            GuestHouse(
+                id=id_,
+                name=name,
+                description=desc,
+                location=GeoPoint(lat=lat, lng=lng),
+                city=sample_data.CITIES[city],
+                services=services,
+                contacts=lines,
+                rooms=rooms,
+                photos=[photo("guesthouses", id_)],
+            )
+        )
 
 
 def link_nearby(repositories: Repositories) -> None:

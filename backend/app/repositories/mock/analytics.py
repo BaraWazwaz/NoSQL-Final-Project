@@ -1,4 +1,5 @@
 """Analytics events in memory."""
+
 from __future__ import annotations
 
 import statistics
@@ -16,9 +17,15 @@ class MockAnalyticsRepository(abstract.AnalyticsRepository):
         self.events.extend(events)
 
     def select(self, listing_type=None, listing_id=None, kind=None, start=None, end=None):
-        return [e for e in self.events if (not listing_type or e.listing_type == listing_type)
-                and (not listing_id or e.listing_id == listing_id) and (not kind or e.kind == kind)
-                and (not start or e.timestamp >= start) and (not end or e.timestamp < end)]
+        return [
+            e
+            for e in self.events
+            if (not listing_type or e.listing_type == listing_type)
+            and (not listing_id or e.listing_id == listing_id)
+            and (not kind or e.kind == kind)
+            and (not start or e.timestamp >= start)
+            and (not end or e.timestamp < end)
+        ]
 
     def totals(self, listing_type, listing_id, start, end):
         out = {k.value: 0 for k in MetricKind}
@@ -39,7 +46,7 @@ class MockAnalyticsRepository(abstract.AnalyticsRepository):
         for e in self.select(listing_type, None, kind, start, end):
             sums[e.listing_id] = sums.get(e.listing_id, 0) + e.value
         ranked = sorted(((i, v) for i, v in sums.items() if v > 0), key=lambda x: (-x[1], x[0]))
-        return [abstract.TopEntry(listing_id=i, value=v) for i, v in ranked[offset:offset + limit]]
+        return [abstract.TopEntry(listing_id=i, value=v) for i, v in ranked[offset : offset + limit]]
 
     def distribution(self, kind, by, listing_type, start, end):
         out = {str(k): 0 for k in (range(1, 13) if by == "month" else range(7))}
@@ -49,8 +56,17 @@ class MockAnalyticsRepository(abstract.AnalyticsRepository):
         return out
 
     def lead_times(self, listing_type, listing_id):
-        hours = [e.lead_time_hours for e in self.select(listing_type, listing_id, MetricKind.ATTENDANCE) if e.lead_time_hours is not None]
+        hours = [
+            e.lead_time_hours
+            for e in self.select(listing_type, listing_id, MetricKind.ATTENDANCE)
+            if e.lead_time_hours is not None
+        ]
         if not hours:
             return abstract.LeadTimeStats()
-        return abstract.LeadTimeStats(count=len(hours), mean_hours=round(statistics.fmean(hours), 2), median_hours=round(statistics.median(hours), 2),
-                               min_hours=round(min(hours), 2), max_hours=round(max(hours), 2))
+        return abstract.LeadTimeStats(
+            count=len(hours),
+            mean_hours=round(statistics.fmean(hours), 2),
+            median_hours=round(statistics.median(hours), 2),
+            min_hours=round(min(hours), 2),
+            max_hours=round(max(hours), 2),
+        )
