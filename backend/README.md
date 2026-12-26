@@ -39,7 +39,7 @@ app/
 │   └── circuit_breaker.py # circuit breaker around the cache
 ├── models/            # entities, enums
 └── seed/              # data.py (the dataset), loader.py (seed()), places, people, bookings and reviews (one step each), mock_accounts.py (mock only)
-tests/                 # API tests on the mocks; tests/contract/ checks any repository implementation
+tests/                 # api/ (the routes on the mocks), adapters/ (Redis and InfluxDB), contract/ (every repository implementation against the mock)
 ```
 
 ## Data model
@@ -56,7 +56,7 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 ## For Ameer and Khalid: replace a mock
 
 1. Subclass the abstract repository you own in `app/repositories/abstract/` (the docstrings say what each method must do, including the atomic ones).
-2. Add your class to the matching list at the top of `tests/contract/test_repositories.py` and run `./scripts/test.sh tests/contract`. The mock is the reference behaviour.
+2. Add your class to the matching list in `tests/contract/implementations.py` and run `./scripts/test.sh tests/contract`. The mock is the reference behaviour.
 3. In `default_repositories()` in `app/repositories/factory.py` replace the field, for example `repos.cache = RedisCacheRepository(...)`.
 
 | Owner | Repositories | Notes |

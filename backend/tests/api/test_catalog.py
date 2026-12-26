@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .conftest import Api
+from ..conftest import Api
 
 
 def ids(r):

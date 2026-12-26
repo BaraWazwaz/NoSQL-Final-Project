@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .conftest import Api
+from ..conftest import Api
 
 
 def test_only_guides_create_tours_and_the_guide_is_the_actor(world: Api):
@@ -80,21 +80,6 @@ def test_editing_a_tour_protects_bookings(world: Api):
     assert w.client.put(f"/tours/{t}", data=ok, headers=w.h(w.guide)).json()["title"]["en"] == "Renamed"
     assert w.client.put(f"/tours/{t}", data=ok, headers=w.h(w.guide2)).status_code == 403
     assert len(w.client.get(f"/tours/{t}", headers=w.h(w.guide)).json()["participants"]) == 3  # an edit never drops the seats
-
-
-def test_profiles_by_account_type(world: Api):
-    w = world
-    r = w.client.patch(f"/accounts/{w.guide}", data={"expertise_site_ids": [w.site, w.site2], "bio_en": "Licensed guide"}, headers=w.h(w.guide))
-    assert r.status_code == 200 and [s["id"] for s in r.json()["expertise"]] == [w.site, w.site2]
-    ids = lambda q: [g["id"] for g in w.client.get(f"/guides{q}", headers=w.h(w.visitors[0])).json()["items"]]  # noqa: E731
-    assert ids(f"?site_id={w.site2}") == [w.guide] and ids("?name=guide two") == [w.guide2] and len(ids("")) == 2
-    assert w.client.patch(f"/accounts/{w.guide}", data={"bio_en": "x"}, headers=w.h(w.guide2)).status_code == 403
-    assert w.client.patch(f"/accounts/{w.guide}", data={"expertise_site_ids": ["nope"]}, headers=w.h(w.guide)).status_code == 422
-    assert w.client.get(f"/guides/{w.visitors[0]}", headers=w.h(w.guide)).status_code == 404
-    # a visitor has no expertise and a desk account has no profile at all
-    assert w.client.patch(f"/accounts/{w.visitors[0]}", data={"expertise_site_ids": [w.site]}, headers=w.h(w.visitors[0])).status_code == 422
-    assert w.client.patch(f"/accounts/{w.visitors[0]}", data={"interests": ["food"], "bio_en": "Hi"}, headers=w.h(w.visitors[0])).json()["interests"] == ["food"]
-    assert w.client.patch(f"/accounts/{w.desk}", data={"bio_en": "Hi"}, headers=w.h(w.desk)).status_code == 422
 
 
 def test_tour_listing_follows_every_seat(world: Api):

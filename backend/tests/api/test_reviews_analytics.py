@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .conftest import Api
+from ..conftest import Api
 
 
 def attended_booking(w: Api, visitor: str):

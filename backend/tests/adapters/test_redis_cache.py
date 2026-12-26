@@ -10,7 +10,7 @@ import redis
 from app.repositories.circuit_breaker import CircuitBreakerCache
 from app.repositories.redis_cache import RedisCacheRepository
 
-from .conftest import Api
+from ..conftest import Api
 from .redis_testing import empty_redis_cache
 
 
