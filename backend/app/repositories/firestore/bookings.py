@@ -10,6 +10,7 @@ from ...errors import InvalidTransition, NotFound
 from ...models.entities import Booking
 from ...models.enums import BookingStatus
 from .. import abstract
+from ..paging import slice_page
 from .documents import FirestoreCollection
 
 
@@ -33,33 +34,27 @@ class FirestoreBookingRepository(FirestoreCollection[Booking], abstract.BookingR
         limit,
         offset,
     ):
-        def matches_conditions_firestore_cannot_check(booking: Booking) -> bool:
-            """Part of the title, a price range and a range of start times."""
-            title_matches = not name or booking.listing.title.contains(name)
-            price_in_range = (min_price is None or booking.total_invoice_ils >= min_price) and (
-                max_price is None or booking.total_invoice_ils <= max_price
-            )
-            starts_in_range = (not starts_from or booking.window_start >= starts_from) and (
-                not starts_to or booking.window_start <= starts_to
-            )
-            return title_matches and price_in_range and starts_in_range
-
-        needs_python_check = bool(name or starts_from or starts_to or min_price is not None or max_price is not None)
-        if sort == "name":
-            sort_by = lambda booking: (booking.listing.title.pick(lang).casefold(), booking.id)  # noqa: E731
-        else:
-            sort_by = "created_at"
-        return self.find_documents(
+        bookings = self.find_documents(
             ("visitor.id", "==", visitor_id or None),
             ("listing.id", "==", listing_id or None),
             ("listing.type", "in", listing_types),
             ("status", "in", statuses),
-            limit=limit,
-            offset=offset,
-            sort=sort_by,
-            descending=sort == "newest",
-            filter_in_python=matches_conditions_firestore_cannot_check if needs_python_check else None,
         )
+        if name:
+            bookings = [b for b in bookings if b.listing.title.contains(name)]
+        if min_price is not None:
+            bookings = [b for b in bookings if b.total_invoice_ils >= min_price]
+        if max_price is not None:
+            bookings = [b for b in bookings if b.total_invoice_ils <= max_price]
+        if starts_from:
+            bookings = [b for b in bookings if b.window_start >= starts_from]
+        if starts_to:
+            bookings = [b for b in bookings if b.window_start <= starts_to]
+        if sort == "name":
+            bookings.sort(key=lambda b: (b.listing.title.pick(lang).casefold(), b.id))
+        else:
+            bookings.sort(key=lambda b: b.created_at, reverse=sort == "newest")
+        return slice_page(bookings, limit, offset)
 
     def active_for_listing(self, listing_id):
         return self.find_documents(

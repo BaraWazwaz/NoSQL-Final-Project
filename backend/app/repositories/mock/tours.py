@@ -10,14 +10,15 @@ from .store import InMemoryCollection, lock, page
 
 class MockTourRepository(InMemoryCollection[Tour], abstract.TourRepository):
     def list_page(self, site_id, guide_id, statuses, name, newest_first, limit, offset):
-        rows = [
-            t
-            for t in self.all()
-            if (not site_id or any(x.id == site_id for x in t.sites))
-            and (not guide_id or t.guide.id == guide_id)
-            and (statuses is None or t.status in statuses)
-            and (not name or t.title.contains(name))
-        ]
+        rows = self.all()
+        if site_id:
+            rows = [t for t in rows if any(site.id == site_id for site in t.sites)]
+        if guide_id:
+            rows = [t for t in rows if t.guide.id == guide_id]
+        if statuses is not None:
+            rows = [t for t in rows if t.status in statuses]
+        if name:
+            rows = [t for t in rows if t.title.contains(name)]
         rows.sort(key=lambda t: t.starts_at, reverse=newest_first)
         return page(rows, limit, offset)
 

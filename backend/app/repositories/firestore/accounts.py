@@ -7,6 +7,7 @@ from typing import cast
 from ...models.entities import Account, Guide, account_adapter
 from ...models.enums import Role
 from .. import abstract
+from ..paging import slice_page
 from .documents import FirestoreCollection
 
 
@@ -22,14 +23,10 @@ class FirestoreAccountRepository(FirestoreCollection[Account], abstract.AccountR
         return next(iter(self.find_documents(("email", "==", email), limit=1)), None)
 
     def list_page(self, role, limit, offset):
-        return self.find_documents(("role", "==", role), limit=limit, offset=offset)
+        return slice_page(self.find_documents(("role", "==", role)), limit, offset)
 
     def list_guides(self, site_id, name, limit, offset):
-        guides = self.find_documents(
-            ("role", "==", Role.GUIDE),
-            ("site_ids", "array_contains", site_id or None),
-            limit=limit,
-            offset=offset,
-            filter_in_python=(lambda g: g.name.contains(name)) if name else None,
-        )
-        return cast(list[Guide], guides)
+        guides = self.find_documents(("role", "==", Role.GUIDE), ("site_ids", "array_contains", site_id or None))
+        if name:
+            guides = [guide for guide in guides if guide.name.contains(name)]
+        return slice_page(cast(list[Guide], guides), limit, offset)

@@ -9,7 +9,6 @@ import time
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from datetime import datetime
-from operator import attrgetter
 from typing import Any, Generic, TypeVar
 from google.api_core import exceptions as google_errors
 from google.api_core.retry import Retry
@@ -127,36 +126,12 @@ class FirestoreCollection(Generic[T]):
         return query
 
     @firestore_errors()
-    def find_documents(
-        self,
-        *filters: tuple[str, str, Any],
-        limit: int | None = None,
-        offset: int = 0,
-        sort: str | Callable[[T], Any] | None = None,
-        descending: bool = False,
-        filter_in_python: Callable[[T], bool] | None = None,
-    ) -> list[T]:
-        """Firestore applies `filters`, and sorts and pages when it can. It cannot when there is
-        * `filter_in_python`, a condition it does not have ("contains", ignoring case), or `sort` as a function (the name in one language);
-        * a filter together with a sort: every such combination needs a composite index made by hand in the Firebase console.
-        Then the documents matching `filters` are read, and the rest happens here."""
+    def find_documents(self, *filters: tuple[str, str, Any], limit: int | None = None) -> list[T]:
+        """Every document that passes the filters (equal, one of, array contains), in id order.
+        Sorting, "contains" and paging are done by the repository on the result: they need an index made by hand in Firebase."""
         if any(op == "in" and value is not None and not value for _, op, value in filters):
             return []  # "one of nothing" matches nothing; Firestore refuses the question
         query = self.where(*filters)
-        filtered = any(value is not None for *_, value in filters)
-        if filter_in_python is None and (sort is None or (isinstance(sort, str) and not filtered)):
-            if sort:
-                query = query.order_by(
-                    sort, direction=firestore.Query.DESCENDING if descending else firestore.Query.ASCENDING
-                )
-            query = query.offset(offset) if offset else query
-            query = query.limit(limit) if limit is not None else query
-            return [self.from_stored_document(s) for s in query.get(**CALL)]
-        rows = [
-            row
-            for row in map(self.from_stored_document, query.get(**CALL))
-            if filter_in_python is None or filter_in_python(row)
-        ]  # by document id
-        if sort:
-            rows.sort(key=attrgetter(sort) if isinstance(sort, str) else sort, reverse=descending)
-        return rows[offset : None if limit is None else offset + limit]
+        if limit is not None:
+            query = query.limit(limit)
+        return [self.from_stored_document(snapshot) for snapshot in query.get(**CALL)]

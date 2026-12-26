@@ -79,7 +79,7 @@ The contract tests also run on Firestore when `FIRESTORE_EMULATOR_HOST` is set. 
 
 The atomic methods write only if the document has not changed since it was read, and try again if it has. Transactions were tried first: on the emulator, 20 visitors after 5 seats blocked each other and nobody got one.
 
-No composite indexes are needed: "contains" filters, and filters combined with a sort, read the matching documents and finish in Python. That is fine for hundreds of documents; for many thousands add indexes and let Firestore sort and page.
+Queries are simple: Firestore only applies the equality, "one of" and "array contains" filters. The repository then filters by name, sorts and pages the result in Python, so no composite index is needed. That is fine for hundreds of documents; for many thousands move the sorting and paging into Firestore with indexes.
 
 ### ChromaDB
 

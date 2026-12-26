@@ -27,20 +27,25 @@ class MockBookingRepository(InMemoryCollection[Booking], abstract.BookingReposit
         limit,
         offset,
     ):
-        def matches(booking) -> bool:
-            return (
-                (not visitor_id or booking.visitor.id == visitor_id)
-                and (not listing_id or booking.listing.id == listing_id)
-                and (listing_types is None or booking.listing.type in listing_types)
-                and (statuses is None or booking.status in statuses)
-                and (not name or booking.listing.title.contains(name))
-                and (min_price is None or booking.total_invoice_ils >= min_price)
-                and (max_price is None or booking.total_invoice_ils <= max_price)
-                and (not starts_from or booking.window_start >= starts_from)
-                and (not starts_to or booking.window_start <= starts_to)
-            )
-
-        rows = [booking for booking in self.all() if matches(booking)]
+        rows = self.all()
+        if visitor_id:
+            rows = [b for b in rows if b.visitor.id == visitor_id]
+        if listing_id:
+            rows = [b for b in rows if b.listing.id == listing_id]
+        if listing_types is not None:
+            rows = [b for b in rows if b.listing.type in listing_types]
+        if statuses is not None:
+            rows = [b for b in rows if b.status in statuses]
+        if name:
+            rows = [b for b in rows if b.listing.title.contains(name)]
+        if min_price is not None:
+            rows = [b for b in rows if b.total_invoice_ils >= min_price]
+        if max_price is not None:
+            rows = [b for b in rows if b.total_invoice_ils <= max_price]
+        if starts_from:
+            rows = [b for b in rows if b.window_start >= starts_from]
+        if starts_to:
+            rows = [b for b in rows if b.window_start <= starts_to]
         if sort == "name":
             rows.sort(key=lambda b: (b.listing.title.pick(lang).casefold(), b.id))
         else:

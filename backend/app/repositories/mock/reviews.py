@@ -9,13 +9,13 @@ from .store import InMemoryCollection, page
 
 class MockReviewRepository(InMemoryCollection[Review], abstract.ReviewRepository):
     def list_page(self, target_type, target_id, sentiment, sort, limit, offset):
-        rows = [
-            r
-            for r in self.all()
-            if (not target_type or r.target_type == target_type)
-            and (not target_id or r.target_id == target_id)
-            and (not sentiment or r.sentiment == sentiment)
-        ]
+        rows = self.all()
+        if target_type:
+            rows = [r for r in rows if r.target_type == target_type]
+        if target_id:
+            rows = [r for r in rows if r.target_id == target_id]
+        if sentiment:
+            rows = [r for r in rows if r.sentiment == sentiment]
         if sort in ("positive", "negative"):
             rows.sort(key=lambda r: (r.sentiment_score, r.rating, r.created_at), reverse=sort == "positive")
         else:

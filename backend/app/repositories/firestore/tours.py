@@ -7,6 +7,7 @@ from pydantic import TypeAdapter
 from ...errors import CapacityExceeded, DuplicateBooking, NotFound
 from ...models.entities import Tour
 from .. import abstract
+from ..paging import slice_page
 from .documents import FirestoreCollection
 
 
@@ -17,16 +18,15 @@ class FirestoreTourRepository(FirestoreCollection[Tour], abstract.TourRepository
         return super().to_stored_document(entity) | {"site_ids": [s.id for s in entity.sites]}
 
     def list_page(self, site_id, guide_id, statuses, name, newest_first, limit, offset):
-        return self.find_documents(
+        tours = self.find_documents(
             ("site_ids", "array_contains", site_id or None),
             ("guide.id", "==", guide_id or None),
             ("status", "in", statuses),
-            limit=limit,
-            offset=offset,
-            sort="starts_at",
-            descending=newest_first,
-            filter_in_python=(lambda t: t.title.contains(name)) if name else None,
         )
+        if name:
+            tours = [tour for tour in tours if tour.title.contains(name)]
+        tours.sort(key=lambda tour: tour.starts_at, reverse=newest_first)
+        return slice_page(tours, limit, offset)
 
     def add_participant(self, id, visitor):
         def add(tour):

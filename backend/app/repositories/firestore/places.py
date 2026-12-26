@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from ...errors import CapacityExceeded, NotFound
 from ...models.entities import GuestHouse, Room, Site
 from .. import abstract
+from ..paging import slice_page
 from .documents import FirestoreCollection
 
 
@@ -18,12 +19,12 @@ class FirestorePlaces(FirestoreCollection[PlaceType]):
     """Sites and guesthouses answer the same queries."""
 
     def list_page(self, city, sort_name_in, limit, offset):
-        return self.find_documents(
-            limit=limit,
-            offset=offset,
-            filter_in_python=(lambda p: city.casefold() in p.city.casefold()) if city else None,
-            sort=(lambda p: (p.name.pick(sort_name_in).casefold(), p.id)) if sort_name_in else None,
-        )
+        places = self.find_documents()
+        if city:
+            places = [place for place in places if city.casefold() in place.city.casefold()]
+        if sort_name_in:
+            places.sort(key=lambda place: (place.name.pick(sort_name_in).casefold(), place.id))
+        return slice_page(places, limit, offset)
 
 
 class FirestoreSiteRepository(FirestorePlaces[Site], abstract.SiteRepository):

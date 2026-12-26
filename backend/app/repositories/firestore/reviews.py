@@ -6,28 +6,30 @@ from pydantic import TypeAdapter
 
 from ...models.entities import Review
 from .. import abstract
-from .documents import CALL, FirestoreCollection, firestore_errors
+from ..paging import slice_page
+from .documents import CALL, FirestoreCollection
 
 
 class FirestoreReviewRepository(FirestoreCollection[Review], abstract.ReviewRepository):
     name, adapter = "reviews", TypeAdapter(Review)
 
     def list_page(self, target_type, target_id, sentiment, sort, limit, offset):
-        return self.find_documents(
+        reviews = self.find_documents(
             ("target_type", "==", target_type or None),
             ("target_id", "==", target_id or None),
             ("sentiment", "==", sentiment or None),
-            limit=limit,
-            offset=offset,
-            descending=sort in ("newest", "positive"),
-            sort="created_at"
-            if sort in ("newest", "oldest")
-            else lambda r: (r.sentiment_score or 0, r.rating, r.created_at),
         )
+        if sort in ("newest", "oldest"):
+            reviews.sort(key=lambda review: review.created_at, reverse=sort == "newest")
+        else:
+            reviews.sort(
+                key=lambda review: (review.sentiment_score or 0, review.rating, review.created_at),
+                reverse=sort == "positive",
+            )
+        return slice_page(reviews, limit, offset)
 
-    @firestore_errors()
     def ratings(self, target_type, target_id=None) -> dict[str, list[int]]:
-        """target id -> its ratings. Only these two fields are read. (Averaging inside Firestore would need a composite index.)"""
+        """target id -> its ratings. Only these two fields are read."""
         query = self.where(("target_type", "==", target_type), ("target_id", "==", target_id)).select(
             ["target_id", "rating"]
         )
