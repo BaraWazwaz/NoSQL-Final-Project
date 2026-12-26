@@ -15,9 +15,9 @@ cd backend
 ./scripts/openapi.sh  # writes openapi.json for a typed frontend client
 ```
 
-The cache is Redis while `REDIS_URL` is set in `backend/.env`, and the analytics are InfluxDB while `INFLUXDB_URL` is set (start both with `containers/scripts/setup.sh`); remove a line to use the in-memory version. The scripts load `.env` themselves.
+Each real repository is used while its connection is set in `backend/.env`: Redis (`REDIS_URL`), InfluxDB (`INFLUXDB_URL`), ChromaDB (`CHROMA_HOST`) and Firestore (`FIRESTORE_PROJECT_ID`); remove a line to use the in-memory version. Start the containers with `containers/scripts/setup.sh`. The scripts load `.env` themselves.
 
-Sample data (Arabic and English) loads on every start while `SEED_ON_START=true`. The same dataset goes into real databases with `./scripts/seed.sh` (it skips if the data is already there).
+Sample data (Arabic and English) loads on every start while `SEED_ON_START=true`. The same dataset goes into real databases with `./scripts/seed.sh` (if the data is already there it only renews the search index).
 
 ## Layout
 
@@ -59,7 +59,7 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 | Khalid | accounts, sites, guesthouses, tours (Firestore) | `take_dates`, `release_dates`, `add_participant` and `remove_participant` are atomic checks (transactions). `add_reference` appends to `referenced_at`. Accounts are stored with their `role`; `account_adapter` rebuilds the right class |
 | Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is a transaction |
 | Khalid | photos (Firestore object storage) | `save(filename, bytes)` returns a `PhotoMeta` with a public url |
-| Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from embeddings |
+| Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from a pretrained model |
 | Ameer | cache (Redis) | `get`, `set` with TTL, `delete` (one key), `claim` (SET NX EX). Already written: `redis_cache.py` |
 | Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times. Already written: `influx_analytics.py` (plain HTTP, no client package) |
 
