@@ -28,11 +28,13 @@ app/
 ├── api/               # routers, roles (deps.py), form fields (forms.py), error handlers
 ├── services/          # every business rule
 ├── repositories/
-│   ├── abstract.py        # THE CONTRACT: one abstract repository per collection, plus cache, analytics, search
-│   ├── mock.py            # in-memory implementations: used by tests and, for now, by the app
-│   ├── firestore.py       # the Firestore adapter: accounts, sites, guesthouses, tours, bookings, reviews
-│   ├── chroma.py          # the ChromaDB adapter: semantic search, recommendations
+│   ├── abstract/          # THE CONTRACT: one abstract repository per collection, plus cache, analytics, search, photos
+│   ├── mock/              # in-memory implementations: used by tests and when a connection is not set
+│   ├── firestore/         # Firestore: accounts, sites, guesthouses, tours, bookings, reviews
+│   ├── chroma.py          # ChromaDB over plain HTTP: semantic search, recommendations
 │   ├── sentiment.py       # review sentiment: a small pretrained model, used by chroma.py
+│   ├── redis_cache.py     # Redis: the cache
+│   ├── influx_analytics.py # InfluxDB over plain HTTP: the analytics
 │   ├── factory.py         # default_repositories(): which implementations the app runs on
 │   └── circuit_breaker.py # circuit breaker around the cache
 ├── models/            # entities, enums
@@ -53,7 +55,7 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 
 ## For Ameer and Khalid: replace a mock
 
-1. Subclass the abstract repository you own in `app/repositories/abstract.py` (the docstrings say what each method must do, including the atomic ones).
+1. Subclass the abstract repository you own in `app/repositories/abstract/` (the docstrings say what each method must do, including the atomic ones).
 2. Add your class to the matching list at the top of `tests/contract/test_repositories.py` and run `./scripts/test.sh tests/contract`. The mock is the reference behaviour.
 3. In `default_repositories()` in `app/repositories/factory.py` replace the field, for example `repos.cache = RedisCacheRepository(...)`.
 
