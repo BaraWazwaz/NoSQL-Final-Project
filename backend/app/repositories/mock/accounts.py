@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from ...tracing import traced
 from ...models.entities import Account, Guide
 from .. import abstract
 from .store import InMemoryCollection, page
 
 
+@traced
 class MockAccountRepository(InMemoryCollection[Account], abstract.AccountRepository):
     def get_by_email(self, email):
         return next((a.model_copy(deep=True) for a in self.rows.values() if a.email == email), None)

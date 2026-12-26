@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TypeVar
 
+from ...tracing import traced
 from ...errors import CapacityExceeded, NotFound
 from ...models.entities import GuestHouse, Site
 from .. import abstract
@@ -13,6 +14,7 @@ from .store import InMemoryCollection, lock, page
 PlaceType = TypeVar("PlaceType", Site, GuestHouse)
 
 
+@traced
 class InMemoryPlaces(InMemoryCollection[PlaceType]):
     """Sites and guesthouses answer the same queries."""
 
@@ -23,10 +25,12 @@ class InMemoryPlaces(InMemoryCollection[PlaceType]):
         return page(rows, limit, offset)
 
 
+@traced
 class MockSiteRepository(InMemoryPlaces[Site], abstract.SiteRepository):
     pass
 
 
+@traced
 class MockGuestHouseRepository(InMemoryPlaces[GuestHouse], abstract.GuestHouseRepository):
     def room(self, id: str, room_id: str):
         house = self.rows.get(id)

@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
+from ..tracing import traced
 from ..errors import RepositoryUnavailable
 from ..models.enums import MetricKind
 from .abstract import AnalyticsEvent, AnalyticsRepository, LeadTimeStats, SeriesPoint, TopEntry
@@ -36,6 +37,7 @@ def flux_text(value: object) -> str:
     return json.dumps(str(value), ensure_ascii=False).replace("${", "\\${")
 
 
+@traced
 class InfluxAnalyticsRepository(AnalyticsRepository):
     def __init__(
         self, url: str | None = None, token: str | None = None, org: str | None = None, bucket: str | None = None

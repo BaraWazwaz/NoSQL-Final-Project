@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..tracing import traced
 from ..errors import Conflict, Forbidden, Invalid, NotFound
 from ..models.common import Lang, Page
 from ..models.entities import Account, GuestHouse, NearbyRef, Site, Visitor
@@ -47,6 +48,7 @@ def interests_of(actor: Account) -> str:
     return ", ".join(actor.interests)
 
 
+@traced
 class SiteService:
     def __init__(self, context: ServiceContext, references: References):
         self.context, self.repositories, self.references = context, context.repositories, references

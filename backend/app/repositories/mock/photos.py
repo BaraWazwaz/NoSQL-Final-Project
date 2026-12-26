@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ...tracing import traced
 from ...models.common import PhotoMeta
 from .. import abstract
 
 
+@traced
 class MockPhotoRepository(abstract.PhotoRepository):
     """Keeps files in a folder that git ignores and that the app serves at /media."""
 

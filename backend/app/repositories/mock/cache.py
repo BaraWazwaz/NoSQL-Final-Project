@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import time
 
+from ...tracing import traced
 from .. import abstract
 from .store import lock
 
 
+@traced
 class MockCacheRepository(abstract.CacheRepository):
     def __init__(self) -> None:
         self.data: dict[str, tuple[object, float]] = {}

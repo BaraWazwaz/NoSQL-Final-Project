@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from ...tracing import traced
 from ...models.entities import Review
 from .. import abstract
 from .store import InMemoryCollection, page
 
 
+@traced
 class MockReviewRepository(InMemoryCollection[Review], abstract.ReviewRepository):
     def list_page(self, target_type, target_id, sentiment, sort, limit, offset):
         rows = self.all()

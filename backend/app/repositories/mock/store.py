@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from typing import Generic, TypeVar
 
+from ...tracing import traced
 from ...models.common import Entity
 
 
@@ -18,6 +19,7 @@ def page(rows: list[T], limit: int, offset: int) -> list[T]:
     return [r.model_copy(deep=True) for r in rows[offset : offset + limit]]
 
 
+@traced
 class InMemoryCollection(Generic[T]):
     """id -> entity. Copies go in and out so callers cannot change stored data by accident."""
 

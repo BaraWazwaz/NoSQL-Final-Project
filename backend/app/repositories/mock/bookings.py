@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ...tracing import traced
 from ...errors import InvalidTransition, NotFound
 from ...models.entities import Booking
 from ...models.enums import BookingStatus
@@ -9,6 +10,7 @@ from .. import abstract
 from .store import InMemoryCollection, lock, page
 
 
+@traced
 class MockBookingRepository(InMemoryCollection[Booking], abstract.BookingRepository):
     def list_page(
         self,

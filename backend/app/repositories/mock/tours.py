@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from ...tracing import traced
 from ...errors import CapacityExceeded, DuplicateBooking, NotFound
 from ...models.entities import Tour, VisitorRef
 from .. import abstract
 from .store import InMemoryCollection, lock, page
 
 
+@traced
 class MockTourRepository(InMemoryCollection[Tour], abstract.TourRepository):
     def list_page(self, site_id, guide_id, statuses, name, newest_first, limit, offset):
         rows = self.all()

@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import os
+import time
+import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from fastapi.staticfiles import StaticFiles
 
 from .api import accounts, analytics, bookings, catalog, photos, reviews, tours
+from . import tracing
 from .api.errors import add_error_handlers
 from .config import Settings
 from .app_services import AppServices, build_app_services
@@ -17,6 +20,20 @@ from .seed.loader import seed
 
 
 MEDIA = "media"
+
+
+def add_request_tracing(app: FastAPI) -> None:
+    """TRACE_REQUESTS=true: one line when a request arrives and one when it is answered; the lines in between come from @traced."""
+    tracing.turn_on()
+
+    @app.middleware("http")
+    async def trace_request(request: Request, call_next):
+        tracing.request_id.set(uuid.uuid4().hex[:6])
+        tracing.write(f"{request.method} {request.url.path}")
+        started = time.perf_counter()
+        response = await call_next(request)
+        tracing.write(f"{response.status_code} {(time.perf_counter() - started) * 1000:.1f} ms")
+        return response
 
 
 def create_app(container: AppServices | None = None, settings: Settings | None = None) -> FastAPI:
@@ -41,6 +58,8 @@ def create_app(container: AppServices | None = None, settings: Settings | None =
         CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"], allow_headers=["*"]
     )
     add_error_handlers(app)
+    if settings.trace_requests:
+        add_request_tracing(app)
     for module in (accounts, catalog, tours, bookings, reviews, photos, analytics):
         app.include_router(module.router)
     os.makedirs(MEDIA, exist_ok=True)

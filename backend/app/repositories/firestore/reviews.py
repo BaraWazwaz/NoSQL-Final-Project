@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from pydantic import TypeAdapter
 
+from ...tracing import traced
 from ...models.entities import Review
 from .. import abstract
 from ..paging import slice_page
 from .documents import CALL, FirestoreCollection
 
 
+@traced
 class FirestoreReviewRepository(FirestoreCollection[Review], abstract.ReviewRepository):
     name, adapter = "reviews", TypeAdapter(Review)
 

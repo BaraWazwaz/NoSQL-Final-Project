@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ..tracing import traced
 from ..errors import Conflict, Forbidden, Invalid, NotFound
 from ..models.entities import Account, Guide, Visitor
 from ..models.inputs import ProfilePatch
@@ -9,6 +10,7 @@ from .references import References, site_ref
 from ..models.enums import Role
 
 
+@traced
 class AccountService:
     def __init__(self, context: ServiceContext, references: References):
         self.context, self.repositories, self.references = context, context.repositories, references

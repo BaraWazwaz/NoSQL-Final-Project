@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
+from ..tracing import traced
 from ..models.entities import Booking, Review
 from ..models.enums import BookableType, ListingType, MetricKind, ReviewTarget, Sentiment
 from ..repositories.abstract import AnalyticsEvent
@@ -13,6 +14,7 @@ from .context import ServiceContext
 SEASONS = {"winter": (12, 1, 2), "spring": (3, 4, 5), "summer": (6, 7, 8), "autumn": (9, 10, 11)}
 
 
+@traced
 class AnalyticsService:
     def __init__(self, context: ServiceContext):
         self.context, self.repositories = context, context.repositories

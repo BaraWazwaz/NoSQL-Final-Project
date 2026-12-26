@@ -13,6 +13,7 @@ class Settings:
     pending_payment_ttl_minutes: int = 20
     full_refund_hours_before_start: int = 48
     cache_retry_seconds: int = 10  # how long the cache stays skipped after a failure
+    trace_requests: bool = False  # log the journey of every request (app/tracing.py)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -23,4 +24,5 @@ class Settings:
             pending_payment_ttl_minutes=int(e("PENDING_PAYMENT_TTL_MINUTES", "20")),
             full_refund_hours_before_start=int(e("FULL_REFUND_HOURS_BEFORE_START", "48")),
             cache_retry_seconds=int(e("CACHE_RETRY_SECONDS", "10")),
+            trace_requests=e("TRACE_REQUESTS", "false").lower() in {"1", "true", "yes"},
         )

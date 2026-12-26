@@ -14,6 +14,7 @@ from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import Literal
 
+from ..tracing import traced
 from ..errors import AppError, BookingExpired, Conflict, DuplicateRequest, Forbidden, Invalid, NotFound
 from ..models.common import Lang, Page
 from ..models.entities import Account, Booking, Visitor
@@ -28,6 +29,7 @@ ACTIVE = (BookingStatus.PENDING_PAYMENT, BookingStatus.PAID)
 KEY_TTL = 24 * 3600
 
 
+@traced
 class BookingService:
     def __init__(self, context: ServiceContext, analytics: AnalyticsService, references: References):
         self.context, self.repositories, self.analytics, self.references = (

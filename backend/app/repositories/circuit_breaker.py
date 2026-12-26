@@ -6,9 +6,11 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
+from ..tracing import traced
 from .abstract import CacheRepository
 
 
+@traced
 class CircuitBreakerCache(CacheRepository):
     """closed: calls go to the cache; `failure_threshold` failures in a row open the circuit.
     open: calls are skipped (a miss, or nothing stored) for `retry_seconds`.

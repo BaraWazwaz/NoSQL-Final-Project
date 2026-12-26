@@ -6,6 +6,7 @@ from contextlib import suppress
 from typing import cast
 from pydantic import TypeAdapter
 
+from ...tracing import traced
 from ...errors import InvalidTransition, NotFound
 from ...models.entities import Booking
 from ...models.enums import BookingStatus
@@ -14,6 +15,7 @@ from ..paging import slice_page
 from .documents import FirestoreCollection
 
 
+@traced
 class FirestoreBookingRepository(FirestoreCollection[Booking], abstract.BookingRepository):
     name, adapter = "bookings", TypeAdapter(Booking)
 

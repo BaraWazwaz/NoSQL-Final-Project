@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 from fastembed import TextEmbedding
 
+from ..tracing import traced
 from ..errors import RepositoryUnavailable
 from ..models.enums import SearchKind
 from . import abstract
@@ -56,6 +57,7 @@ def significant_words(text: str) -> set[str]:
     return {re.sub("^(وال|بال|لل|ال)", "", word) for word in re.findall(r"\w+", text) if len(word) > 2}
 
 
+@traced
 class ChromaSearchRepository(abstract.SearchRepository):
     """Finds sites and guesthouses by meaning. Each place is stored in ChromaDB as one vector computed here, and a question is
     answered with the places whose vectors are nearest to the question's. It talks to the Chroma server with plain HTTP."""

@@ -18,6 +18,8 @@ cd backend
 
 Each real repository is used while its connection is set in `backend/.env`: Redis (`REDIS_URL`), InfluxDB (`INFLUXDB_URL`), ChromaDB (`CHROMA_HOST`) and Firestore (`FIRESTORE_PROJECT_ID`); remove a line to use the in-memory version. Start the containers with `containers/scripts/setup.sh`. The scripts load `.env` themselves.
 
+Set `TRACE_REQUESTS=true` in `backend/.env` to print the journey of every request: the route, each service method and each repository method it goes through, and how long they took (`app/tracing.py`; classes are marked with `@traced`).
+
 Sample data (Arabic and English) loads on every start while `SEED_ON_START=true`. The same dataset goes into real databases with `./scripts/seed.sh` (if the data is already there it only renews the search index).
 
 ## Layout
@@ -26,6 +28,7 @@ Sample data (Arabic and English) loads on every start while `SEED_ON_START=true`
 app/
 ├── main.py            # builds the app: CORS, error handlers, routers, seed on start
 ├── app_services.py    # all services on top of the repositories
+├── tracing.py         # TRACE_REQUESTS: the optional log of a request's journey
 ├── api/               # routers, roles (dependencies.py), form fields (forms.py), error handlers
 ├── services/          # every business rule
 ├── repositories/

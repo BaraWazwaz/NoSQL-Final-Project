@@ -9,6 +9,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from ..tracing import traced
 from ..models.entities import (
     GuestHouse,
     Guide,
@@ -102,6 +103,7 @@ def strip(node: Any, ref_types: tuple[type, ...], id: str) -> None:
             strip(item, ref_types, id)
 
 
+@traced
 class References:
     def __init__(self, repositories: Repositories):
         self.repositories = repositories

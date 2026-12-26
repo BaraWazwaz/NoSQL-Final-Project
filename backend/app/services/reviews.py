@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ..tracing import traced
 from ..errors import Conflict, Forbidden, NotFound
 from ..models.common import Page
 from ..models.entities import Account, Booking, Review
@@ -23,6 +24,7 @@ def label_of(score: float) -> Sentiment:
     )
 
 
+@traced
 class ReviewService:
     def __init__(self, context: ServiceContext, analytics: AnalyticsService, references: References):
         self.context, self.repositories, self.analytics, self.references = (

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ...tracing import traced
 from .. import abstract
 
 
@@ -70,6 +71,7 @@ def words(text: str) -> list[str]:
     return re.findall(r"\w+", text.lower())
 
 
+@traced
 class MockSearchRepository(abstract.SearchRepository):
     """Shared words instead of embeddings, and a small word list instead of an embedding model."""
 

@@ -8,9 +8,11 @@ import os
 
 import redis
 
+from ..tracing import traced
 from .abstract import CacheRepository
 
 
+@traced
 class RedisCacheRepository(CacheRepository):
     def __init__(self, url: str | None = None):
         """Connect to `url`, by default REDIS_URL. It fails after one second, so a dead Redis cannot make the site wait."""

@@ -16,6 +16,7 @@ from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 from pydantic import TypeAdapter
 
+from ...tracing import traced
 from ...errors import RepositoryUnavailable
 from ...models.common import Entity
 from ...models.entities import to_document
@@ -48,6 +49,7 @@ def firestore_errors():
         raise RepositoryUnavailable("Firestore is unreachable") from error
 
 
+@traced
 class FirestoreCollection(Generic[T]):
     """What all six collections share."""
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pydantic import TypeAdapter
 
+from ...tracing import traced
 from ...errors import CapacityExceeded, DuplicateBooking, NotFound
 from ...models.entities import Tour
 from .. import abstract
@@ -11,6 +12,7 @@ from ..paging import slice_page
 from .documents import FirestoreCollection
 
 
+@traced
 class FirestoreTourRepository(FirestoreCollection[Tour], abstract.TourRepository):
     name, adapter = "tours", TypeAdapter(Tour)
 

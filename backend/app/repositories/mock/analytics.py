@@ -5,10 +5,12 @@ from __future__ import annotations
 import statistics
 from datetime import datetime, timezone
 
+from ...tracing import traced
 from ...models.enums import MetricKind
 from .. import abstract
 
 
+@traced
 class MockAnalyticsRepository(abstract.AnalyticsRepository):
     def __init__(self) -> None:
         self.events: list[abstract.AnalyticsEvent] = []

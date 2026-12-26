@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from ...tracing import traced
 from ...models.entities import Account, Guide, account_adapter
 from ...models.enums import Role
 from .. import abstract
@@ -11,6 +12,7 @@ from ..paging import slice_page
 from .documents import FirestoreCollection
 
 
+@traced
 class FirestoreAccountRepository(FirestoreCollection[Account], abstract.AccountRepository):
     name, adapter = "accounts", account_adapter
 

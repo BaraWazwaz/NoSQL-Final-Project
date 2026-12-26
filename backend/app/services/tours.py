@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 
+from ..tracing import traced
 from ..errors import Conflict, Forbidden, Invalid
 from ..models.common import Page
 from ..models.entities import Account, Guide, Tour, TourView
@@ -14,6 +15,7 @@ from .references import References, guide_ref, site_ref
 from ..models.enums import Role
 
 
+@traced
 class TourService:
     def __init__(self, context: ServiceContext, references: References, bookings: BookingService):
         self.context, self.repositories, self.references, self.bookings = (

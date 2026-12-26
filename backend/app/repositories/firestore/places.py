@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TypeVar
 from pydantic import TypeAdapter
 
+from ...tracing import traced
 from ...errors import CapacityExceeded, NotFound
 from ...models.entities import GuestHouse, Room, Site
 from .. import abstract
@@ -15,6 +16,7 @@ from .documents import FirestoreCollection
 PlaceType = TypeVar("PlaceType", Site, GuestHouse)
 
 
+@traced
 class FirestorePlaces(FirestoreCollection[PlaceType]):
     """Sites and guesthouses answer the same queries."""
 
@@ -27,6 +29,7 @@ class FirestorePlaces(FirestoreCollection[PlaceType]):
         return slice_page(places, limit, offset)
 
 
+@traced
 class FirestoreSiteRepository(FirestorePlaces[Site], abstract.SiteRepository):
     name, adapter = "sites", TypeAdapter(Site)
 
@@ -35,6 +38,7 @@ def room_of(house: GuestHouse | None, room_id: str) -> Room | None:
     return next((r for r in house.rooms if r.id == room_id), None) if house else None
 
 
+@traced
 class FirestoreGuestHouseRepository(FirestorePlaces[GuestHouse], abstract.GuestHouseRepository):
     name, adapter = "guesthouses", TypeAdapter(GuestHouse)
 

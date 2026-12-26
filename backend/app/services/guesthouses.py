@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ..tracing import traced
 from ..errors import Conflict, Invalid, NotFound
 from ..models.common import Lang, Page
 from ..models.entities import Account, Contact, GuestHouse, GuestHouseView, RatingSummary, Room
@@ -12,6 +13,7 @@ from .references import References
 from .sites import index_text, interests_of, nearby_of
 
 
+@traced
 class GuestHouseService:
     def __init__(self, context: ServiceContext, references: References, bookings: BookingService):
         self.context, self.repositories, self.references, self.bookings = (
