@@ -38,7 +38,7 @@ app/
 │   ├── factory.py         # default_repositories(): which implementations the app runs on
 │   └── circuit_breaker.py # circuit breaker around the cache
 ├── models/            # entities, enums
-└── seed/              # data.py (shared sample dataset), loader.py, mock_accounts.py (mock only)
+└── seed/              # data.py (the dataset), loader.py (seed()), places, people, bookings and reviews (one step each), mock_accounts.py (mock only)
 tests/                 # API tests on the mocks; tests/contract/ checks any repository implementation
 ```
 
