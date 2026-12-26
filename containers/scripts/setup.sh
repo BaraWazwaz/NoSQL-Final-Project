@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
-COMPOSE_FILE="$(cd "$(dirname "$0")/.." && pwd)/docker-compose.yaml"
-docker compose -f "$COMPOSE_FILE" up -d --build
+# Create the containers (and containers/.env from the example when it is missing), start them, and wait until they are healthy.
+cd "$(dirname "$0")/.." || exit 1
+[ -s .env ] || cp .env.example .env
+docker compose up -d --wait

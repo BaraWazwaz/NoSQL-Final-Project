@@ -16,6 +16,7 @@ containers/
 ├── README.md            # Documentation for database setup and management
 └── scripts/             # Helper bash scripts for managing container lifecycles
     ├── setup.sh
+    ├── test.sh
     ├── start.sh
     ├── stop.sh
     ├── status.sh
@@ -46,18 +47,18 @@ containers/
 
 ## Initial Setup
 
-1. **Create your environment file:**
-    Copy `.env.example` to `.env` inside this directory (`containers/.env`) and update the credentials if needed:
-    ```bash
-    cp containers/.env.example containers/.env
-    ```
-    *(Ensure `INFLUXDB_PASSWORD` is at least 8 characters long, or InfluxDB's automated initialization will fail).*
-
-2. **Initialize and start the containers:**
-    Run the setup script from the project root (or from inside `containers/`):
+1. **Initialize and start the containers:**
+    Run the setup script from the project root (or from inside `containers/`). It creates `containers/.env` from `.env.example` when it is missing, starts the containers and waits until Redis and InfluxDB answer their health checks:
     ```bash
     ./containers/scripts/setup.sh
     ```
+    *(Edit `containers/.env` first if you want other credentials. `INFLUXDB_PASSWORD` must be at least 8 characters, or InfluxDB's automated initialization will fail. The backend's `.env.example` uses the same values.)*
+
+2. **Check that the backend can use them:**
+    ```bash
+    ./containers/scripts/test.sh
+    ```
+    It runs the backend tests that talk to Redis and InfluxDB. A skipped test means that database is not reachable.
 
 ---
 
@@ -67,7 +68,8 @@ All scripts inside `containers/scripts/` resolve paths automatically and can be 
 
 | Script     | Command (from project root)              | Description                                                                                             |
 | :--------- | :--------------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| **Setup**  | `./containers/scripts/setup.sh`          | Pulls images, creates containers, initializes volumes, and starts services in detached mode.            |
+| **Setup**  | `./containers/scripts/setup.sh`          | Creates `.env` if missing, pulls images, creates containers and volumes, starts them and waits until healthy. |
+| **Test**   | `./containers/scripts/test.sh`           | Runs the backend tests that need Redis and InfluxDB against the running containers.                     |
 | **Start**  | `./containers/scripts/start.sh`          | Starts existing stopped containers without recreating them.                                             |
 | **Stop**   | `./containers/scripts/stop.sh`           | Gracefully stops running containers while preserving all stored data.                                   |
 | **Status** | `./containers/scripts/status.sh`         | Displays running status, health, and mapped ports for all database containers.                          |

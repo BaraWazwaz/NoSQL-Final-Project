@@ -15,6 +15,8 @@ cd backend
 ./scripts/openapi.sh  # writes openapi.json for a typed frontend client
 ```
 
+The cache is Redis while `REDIS_URL` is set in `backend/.env`, and the analytics are InfluxDB while `INFLUXDB_URL` is set (start both with `containers/scripts/setup.sh`); remove a line to use the in-memory version. The scripts load `.env` themselves.
+
 Sample data (Arabic and English) loads on every start while `SEED_ON_START=true`. The same dataset goes into real databases with `./scripts/seed.sh` (it skips if the data is already there).
 
 ## Layout
@@ -58,8 +60,8 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 | Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is a transaction |
 | Khalid | photos (Firestore object storage) | `save(filename, bytes)` returns a `PhotoMeta` with a public url |
 | Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from embeddings |
-| Ameer | cache (Redis) | `get`, `set` with TTL, `delete_prefix` (SCAN, never KEYS), `claim` (SET NX EX) |
-| Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times |
+| Ameer | cache (Redis) | `get`, `set` with TTL, `delete` (one key), `claim` (SET NX EX). Already written: `redis_cache.py` |
+| Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times. Already written: `influx_analytics.py` (plain HTTP, no client package) |
 
 When a database is unreachable raise `RepositoryUnavailable("<name>")`: the API answers `503`. The cache is the exception: it sits behind `CircuitBreakerCache`. After 3 failures in a row the circuit opens and no cache request is sent for `CACHE_RETRY_SECONDS` (10); then one request probes it. Just let the exception out of your cache class. While the cache is down the idempotency check is skipped.
 
@@ -105,7 +107,7 @@ Booking states: team's *Confirmed* is `PENDING_PAYMENT`, *Completed* is `PAID`, 
 * Editing a source document rewrites its copies by reading and saving whole holders, so an edit racing with a booking on the same tour can lose that seat; the real repositories should update the copy fields only.
 * No background timer: an unpaid booking stops holding its seats after 20 minutes by itself, and its status is switched to `EXPIRED` the next time bookings are read or created.
 * Analytics events are written after the booking or review is saved; if InfluxDB is down the call answers 503 although the booking exists.
-* After a Redis outage the cache may hold stale pages until their TTL (60-120 s).
+* The cache is cache-aside: a service asks the cache, on a miss reads the real database and stores the answer. Only site pages are cached (60 s). A write deletes the page key of the site it touches; a change to a site's guides or nearby places shows after the 60 s.
 * Nothing is persisted with the mocks: a restart forgets everything and reseeds.
 
 ## Sample data and its sources
