@@ -1,7 +1,7 @@
 # Backend API (FastAPI)
 
 The API between the Next.js frontend and four databases: **Firestore** (everything else), **Redis** (cache), **InfluxDB** (analytics), **ChromaDB** (semantic search and review sentiment).
-It runs today on **in-memory mock repositories**, so nobody waits for anybody: Ameer and Khalid replace them one at a time.
+It runs on **in-memory mock repositories** until the real ones are plugged in, so nobody waits for anybody: Ameer and Khalid replace them one at a time. Firestore is ready: see [Firestore](#firestore).
 
 ## Quick start
 
@@ -28,6 +28,7 @@ app/
 ├── repositories/
 │   ├── abstract.py        # THE CONTRACT: one abstract repository per collection, plus cache, analytics, search
 │   ├── mock.py            # in-memory implementations: used by tests and, for now, by the app
+│   ├── firestore.py       # the Firestore adapter: accounts, sites, guesthouses, tours, bookings, reviews
 │   ├── factory.py         # default_repositories(): which implementations the app runs on
 │   └── circuit_breaker.py # circuit breaker around the cache
 ├── models/            # entities, enums
@@ -54,14 +55,24 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 
 | Owner | Repositories | Notes |
 |---|---|---|
-| Khalid | accounts, sites, guesthouses, tours (Firestore) | `take_dates`, `release_dates`, `add_participant` and `remove_participant` are atomic checks (transactions). `add_reference` appends to `referenced_at`. Accounts are stored with their `role`; `account_adapter` rebuilds the right class |
-| Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is a transaction |
+| Khalid | accounts, sites, guesthouses, tours (Firestore) | `take_dates`, `release_dates`, `add_participant` and `remove_participant` are atomic checks. `add_reference` appends to `referenced_at`. Accounts are stored with their `role`; `account_adapter` rebuilds the right class |
+| Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is atomic |
 | Khalid | photos (Firestore object storage) | `save(filename, bytes)` returns a `PhotoMeta` with a public url |
 | Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from embeddings |
 | Ameer | cache (Redis) | `get`, `set` with TTL, `delete_prefix` (SCAN, never KEYS), `claim` (SET NX EX) |
 | Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times |
 
 When a database is unreachable raise `RepositoryUnavailable("<name>")`: the API answers `503`. The cache is the exception: it sits behind `CircuitBreakerCache`. After 3 failures in a row the circuit opens and no cache request is sent for `CACHE_RETRY_SECONDS` (10); then one request probes it. Just let the exception out of your cache class. While the cache is down the idempotency check is skipped.
+
+### Firestore
+
+Set `FIRESTORE_PROJECT_ID` in `.env` and save the service account key as `backend/firebase-service-account.json` (git-ignored). Leave the id empty to stay on the mocks. A new database has no staff: create the first admin by hand, a document in `accounts` with `id` (the same as the document id), `role: "ADMIN"`, `name: {en: "..."}` and `email`.
+
+The contract tests also run on Firestore when `FIRESTORE_EMULATOR_HOST` is set. Start the emulator with `npx firebase-tools emulators:start --only firestore --project demo-test` (Java 21+), then `FIRESTORE_EMULATOR_HOST=localhost:8080 ./scripts/test.sh tests/contract`.
+
+The atomic methods write only if the document has not changed since it was read, and try again if it has. Transactions were tried first: on the emulator, 20 visitors after 5 seats blocked each other and nobody got one.
+
+No composite indexes are needed: "contains" filters, and filters combined with a sort, read the matching documents and finish in Python. That is fine for hundreds of documents; for many thousands add indexes and let Firestore sort and page.
 
 ## For Yaman: the API
 

@@ -5,7 +5,9 @@ and run `pytest tests/contract`. The mock one is the reference behaviour. Each f
 """
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 import pytest
 
@@ -27,6 +29,21 @@ REVIEWS = [M.MockReviewRepository]
 ANALYTICS = [M.MockAnalyticsRepository]
 SEARCH = [M.MockSearchRepository]
 CACHE = [M.MockCacheRepository]
+
+if os.getenv("FIRESTORE_EMULATOR_HOST"):  # only ever the emulator, never the real project
+    from google.cloud.firestore import Client
+
+    from app.repositories import firestore as F
+
+    def empty(repository):
+        return lambda: repository(Client(project=f"test-{uuid4().hex[:12]}"))  # the emulator gives every project id its own empty database
+
+    ACCOUNTS.append(empty(F.FirestoreAccountRepository))
+    SITES.append(empty(F.FirestoreSiteRepository))
+    GUESTHOUSES.append(empty(F.FirestoreGuestHouseRepository))
+    TOURS.append(empty(F.FirestoreTourRepository))
+    BOOKINGS.append(empty(F.FirestoreBookingRepository))
+    REVIEWS.append(empty(F.FirestoreReviewRepository))
 
 NOW = datetime(2026, 6, 1, 9, tzinfo=timezone.utc)
 GEO = {"lat": 1, "lng": 1}
