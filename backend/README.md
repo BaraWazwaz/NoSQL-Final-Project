@@ -15,6 +15,8 @@ cd backend
 ./scripts/openapi.sh  # writes openapi.json for a typed frontend client
 ```
 
+Each real repository is used while its connection is set in `backend/.env`: Redis (`REDIS_URL`), InfluxDB (`INFLUXDB_URL`), ChromaDB (`CHROMA_HOST`) and Firestore (`FIRESTORE_PROJECT_ID`); remove a line to use the in-memory version. Start the containers with `containers/scripts/setup.sh`. The scripts load `.env` themselves.
+
 Sample data (Arabic and English) loads on every start while `SEED_ON_START=true`. The same dataset goes into real databases with `./scripts/seed.sh` (if the data is already there it only renews the search index).
 
 ## Layout
@@ -61,8 +63,8 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 | Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is atomic |
 | Khalid | photos (Firestore object storage) | `save(filename, bytes)` returns a `PhotoMeta` with a public url |
 | Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from a pretrained model |
-| Ameer | cache (Redis) | `get`, `set` with TTL, `delete_prefix` (SCAN, never KEYS), `claim` (SET NX EX) |
-| Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times |
+| Ameer | cache (Redis) | `get`, `set` with TTL, `delete` (one key), `claim` (SET NX EX). Already written: `redis_cache.py` |
+| Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times. Already written: `influx_analytics.py` (plain HTTP, no client package) |
 
 When a database is unreachable raise `RepositoryUnavailable("<name>")`: the API answers `503`. The cache is the exception: it sits behind `CircuitBreakerCache`. After 3 failures in a row the circuit opens and no cache request is sent for `CACHE_RETRY_SECONDS` (10); then one request probes it. Just let the exception out of your cache class. While the cache is down the idempotency check is skipped.
 
