@@ -12,6 +12,9 @@ from .. import abstract
 
 @traced
 class MockAnalyticsRepository(abstract.AnalyticsRepository):
+    def ping(self):
+        return "in-memory mock"
+
     def __init__(self) -> None:
         self.events: list[abstract.AnalyticsEvent] = []
 

@@ -8,6 +8,7 @@ import os
 
 import redis
 
+from ..errors import RepositoryUnavailable
 from ..tracing import traced
 from .abstract import CacheRepository
 
@@ -40,3 +41,11 @@ class RedisCacheRepository(CacheRepository):
     def claim(self, key: str, ttl_seconds: int) -> bool:
         """Set `key` only if it does not exist yet (NX); Redis does this in one step, so of two equal requests that arrive together exactly one gets True."""
         return bool(self.redis.set(key, 1, nx=True, ex=ttl_seconds))
+
+    def ping(self):
+        """Ask Redis to answer PING; a dead Redis raises, which the health route reports as DOWN."""
+        try:
+            self.redis.ping()
+        except redis.RedisError as error:
+            raise RepositoryUnavailable("Redis is unreachable") from error
+        return "Redis answered PING"

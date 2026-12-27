@@ -11,6 +11,9 @@ from .store import lock
 
 @traced
 class MockCacheRepository(abstract.CacheRepository):
+    def ping(self):
+        return "in-memory mock"
+
     def __init__(self) -> None:
         self.data: dict[str, tuple[object, float]] = {}
 

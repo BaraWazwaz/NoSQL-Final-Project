@@ -67,3 +67,7 @@ class CircuitBreakerCache(CacheRepository):
     def claim(self, key, ttl_seconds):
         """When the cache cannot answer nobody is blocked: the request goes ahead unprotected."""
         return self.call(self.cache.claim, key, ttl_seconds) is not False
+
+    def ping(self):
+        """Asks the real cache directly, so an open circuit does not hide whether Redis is back."""
+        return f"{self.cache.ping()}; circuit {self.state}"

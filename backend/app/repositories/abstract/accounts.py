@@ -7,9 +7,10 @@ from abc import abstractmethod
 from ...models.entities import Account, Guide
 from ...models.enums import Role
 from .base import Referable
+from .health import Pingable
 
 
-class AccountRepository(Referable):
+class AccountRepository(Referable, Pingable):
     """Firestore: `accounts`, one polymorphic collection (the `role` field tells the shape; see `account_adapter`)."""
 
     @abstractmethod

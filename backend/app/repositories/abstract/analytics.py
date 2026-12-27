@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from datetime import datetime
 from typing import Literal
 from pydantic import BaseModel, Field
 
 from ...models.enums import ListingType, MetricKind
+from .health import Pingable
 
 
 class AnalyticsEvent(BaseModel):
@@ -39,7 +40,7 @@ class LeadTimeStats(BaseModel):
     max_hours: float | None = None
 
 
-class AnalyticsRepository(ABC):
+class AnalyticsRepository(Pingable):
     """InfluxDB. All sums are over `value` (signed), in UTC."""
 
     @abstractmethod

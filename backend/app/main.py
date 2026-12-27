@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 
-from .api import accounts, analytics, bookings, catalog, photos, reviews, tours
+from .api import accounts, analytics, bookings, catalog, health, photos, reviews, tours
 from . import tracing
 from .api.errors import add_error_handlers
 from .config import Settings
@@ -56,6 +56,7 @@ def create_app(container: AppServices | None = None, settings: Settings | None =
             {"name": "Photos", "description": "Upload an image, then use its url in a form"},
             {"name": "Analytics", "description": "Analyst and admin dashboards"},
             {"name": "Admin: catalog", "description": "Create, edit and delete sites, guesthouses, rooms and contacts"},
+            {"name": "Admin: health", "description": "Is each database answering"},
             {"name": "Admin: accounts", "description": "Create staff accounts and list accounts"},
         ],
         swagger_ui_parameters={"persistAuthorization": True},  # the account id stays after a page refresh
@@ -68,7 +69,7 @@ def create_app(container: AppServices | None = None, settings: Settings | None =
     add_error_handlers(app)
     if settings.trace_requests:
         add_request_tracing(app)
-    for module in (accounts, catalog, tours, bookings, reviews, photos, analytics):
+    for module in (accounts, catalog, tours, bookings, reviews, photos, analytics, health):
         app.include_router(module.router)
     return app
 

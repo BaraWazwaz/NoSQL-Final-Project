@@ -20,6 +20,11 @@ class FirestoreAccountRepository(FirestoreCollection[Account], abstract.AccountR
             {"site_ids": [s.id for s in entity.expertise]} if isinstance(entity, Guide) else {}
         )
 
+    def ping(self):
+        """Reads one document: the accounts stand for the whole Firestore database."""
+        self.find_documents(limit=1)
+        return f"Firestore project {self.client.project}"
+
     def get_by_email(self, email):
         return next(iter(self.find_documents(("email", "==", email), limit=1)), None)
 

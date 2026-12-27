@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
+
+from .health import Pingable
 
 
-class CacheRepository(ABC):
+class CacheRepository(Pingable):
     """A short-lived copy of answers that are slow to build (Redis). It only stores and returns what it is given: the service
     asks it first, and on a miss reads the real database and stores the result (cache-aside). It never refreshes anything itself.
     The backend wraps it in CircuitBreakerCache, so connection errors may simply propagate."""

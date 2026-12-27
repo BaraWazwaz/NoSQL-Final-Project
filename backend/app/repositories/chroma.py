@@ -67,6 +67,16 @@ class ChromaSearchRepository(abstract.SearchRepository):
         self.url = f"http://{host}:{port}/api/v2/tenants/default_tenant/databases/default_database/collections"
         self.prefix = prefix
 
+    def ping(self):
+        """Chroma's heartbeat route."""
+        base = self.url.split("/tenants")[0]
+        try:
+            with urllib.request.urlopen(base + "/heartbeat", timeout=5):
+                pass
+        except OSError as error:
+            raise RepositoryUnavailable("ChromaDB is unreachable") from error
+        return f"ChromaDB at {base.split('/api')[0]}"
+
     def post_json(self, path: str, body: dict) -> dict:
         """Send one JSON request to the Chroma server and return its JSON answer. Any failure becomes RepositoryUnavailable (the API answers 503)."""
         request = urllib.request.Request(

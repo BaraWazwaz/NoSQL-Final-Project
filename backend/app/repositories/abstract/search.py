@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
+
+from .health import Pingable
 
 from ...models.enums import SearchKind
 
 
-class SearchRepository(ABC):
+class SearchRepository(Pingable):
     """ChromaDB + embeddings: one collection for sites, one for guesthouses; the text is the bilingual name, description, city and services."""
 
     @abstractmethod

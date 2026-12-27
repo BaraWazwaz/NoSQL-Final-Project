@@ -89,6 +89,7 @@ One dashboard page; each chart is one call. `listing_type` is `TOUR`, `SITE` or 
 | Sites | List, create, edit, delete (a site used by a tour cannot be deleted). Fields: names, descriptions, `lat`, `lng`, `city`, nearby site and guesthouse ids, photos | `GET /sites`, `POST /sites`, `PUT /sites/{id}`, `DELETE /sites/{id}` |
 | Guesthouses | Same, plus services; rooms (persons, price per night, free dates `available_from` to `available_to`) and contact lines (phone, WhatsApp, email, ...) | `POST/PUT/DELETE /guesthouses`, `POST /guesthouses/{id}/rooms`, `PUT/DELETE .../rooms/{room_id}`, `POST .../contacts`, `DELETE .../contacts/{position}` |
 | Staff accounts | Create a guide (with expertise sites), desk, analyst or admin account | `POST /accounts/guides`, `/desk`, `/analysts`, `/admins` |
+| System health | One card per database with a green or red state and its `detail`; refresh button | `GET /health/firestore`, `/redis`, `/influxdb`, `/chromadb` |
 | Everything of Desk and Analyst | The admin menu includes both | |
 
 ## Edge cases worth a screen state

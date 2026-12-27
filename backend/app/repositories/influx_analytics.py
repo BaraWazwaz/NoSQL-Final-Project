@@ -65,6 +65,11 @@ class InfluxAnalyticsRepository(AnalyticsRepository):
         except OSError as error:  # refused, unreachable or timed out
             raise RepositoryUnavailable("InfluxDB is unreachable") from error
 
+    def ping(self):
+        """InfluxDB's /health route."""
+        self.request("GET", "/health")
+        return f"InfluxDB at {self.url}, bucket {self.bucket}"
+
     def record(self, events: list[AnalyticsEvent]) -> None:
         """InMemoryCollection the events. InfluxDB keeps one point per tags-and-time, so a second one would replace the first: everybody who
         attends a tour has the same tags and time, so each event gets its own nanoseconds inside its millisecond."""

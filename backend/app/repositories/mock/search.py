@@ -75,6 +75,9 @@ def words(text: str) -> list[str]:
 class MockSearchRepository(abstract.SearchRepository):
     """Shared words instead of embeddings, and a small word list instead of an embedding model."""
 
+    def ping(self):
+        return "in-memory mock"
+
     def __init__(self) -> None:
         self.docs: dict[tuple[str, str], set[str]] = {}
 

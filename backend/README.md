@@ -120,6 +120,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 | Guide | `POST /tours`, `PUT /tours/{id}`, `GET /bookings?listing_id=<own tour>`, `POST /bookings/{id}/attend`, `POST /tours/{id}/start\|complete\|cancel`, `PATCH /accounts/{id}` |
 | Desk | all bookings (`visitor_id`, `status`), `POST /bookings/{id}/cancel`, `DELETE /reviews/{id}`, `POST /bookings/{id}/attend` for guesthouse arrivals |
 | Admin | create accounts (`POST /accounts/guides\|desk\|analysts\|admins`); sites and guesthouses: `POST`, `PUT`, `DELETE`; rooms `POST /guesthouses/{id}/rooms`, `PUT`/`DELETE .../rooms/{room_id}`; contacts `POST .../contacts`, `DELETE .../contacts/{position}` |
+| Admin health | `GET /health/firestore`, `/redis`, `/influxdb`, `/chromadb`: `{database, status: UP or DOWN, detail}`; a database that does not answer is `DOWN` with 200, not an error. Mocks answer `UP` ("in-memory mock") |
 | Analyst | `/analytics/top-listings`, `/totals`, `/timeseries`, `/distribution?by=month\|weekday\|season`, `/top-rated`, `/lead-times` |
 | Photos | `POST /photos` (file field `file`, jpg/png/webp, 5 MB) returns `{url, ...}`; send the url in a form's `photo_urls`. `GET /media/{filename}` serves it without an account, so prefix it with the API's address in `<img src>`. The mock stores files in `backend/media/` (git-ignored) |
 

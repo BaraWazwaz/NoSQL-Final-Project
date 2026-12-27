@@ -10,6 +10,9 @@ from .store import InMemoryCollection, copies
 
 @traced
 class MockAccountRepository(InMemoryCollection[Account], abstract.AccountRepository):
+    def ping(self):
+        return "in-memory mock"
+
     def get_by_email(self, email):
         return next((a.model_copy(deep=True) for a in self.rows.values() if a.email == email), None)
 
