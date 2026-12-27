@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -45,7 +46,9 @@ def create_app(container: AppServices | None = None, settings: Settings | None =
             app.state.services.context.repositories.search.prepare()
         except RepositoryUnavailable as error:  # the API starts anyway; the collections are also made on first use
             log.warning("Search store not prepared: %s", error)
-        if settings.seed_on_start:
+        if settings.seed_on_start and not os.getenv(
+            "FIRESTORE_PROJECT_ID"
+        ):  # Firestore is cloud: only scripts/seed.sh fills it
             seed(app.state.services)
         yield
 
