@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Field } from "@/components/fields";
 import { Avatar } from "@/components/photo";
 import { useLanguage, useSession } from "@/components/providers";
+import ShowMore from "@/components/show-more";
 import { Empty, Loaded } from "@/components/states";
 import { Button, Page, Table } from "@/components/ui";
 import { query } from "@/util/api";
@@ -14,14 +15,16 @@ export default function AccountsPage() {
   const { t, pick } = useLanguage();
   const { account } = useSession();
   const [role, setRole] = useState("");
+  const [words, setWords] = useState("");
   const accounts = useApi(`/accounts${query({ role })}`);
   return (
     <Page
       title={t("Accounts", "الحسابات")}
       actions={account.role === "ADMIN" && <Button href="/desk/accounts/new">{t("New staff account", "حساب موظف جديد")}</Button>}
     >
+      <div className="mb-7 grid max-w-2xl gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <Field type="search" label={t("Name or id", "الاسم أو المعرّف")} maxLength={80} value={words} onChange={(event) => setWords(event.target.value)} />
       <Field
-        className="mb-7 max-w-sm"
         label={t("Role", "الدور")}
         value={role}
         onChange={(event) => setRole(event.target.value)}
@@ -30,11 +33,16 @@ export default function AccountsPage() {
           ...Object.entries(ROLE_NAMES).map(([value, label]) => ({ value, label: t(...label) })),
         ]}
       />
+      </div>
       <Loaded from={accounts}>
-        {(list) =>
-          list.length ? (
+        {(all) => {
+          const wanted = words.trim().toLowerCase();
+          const list = all.filter((person) => [person.name.en, person.name.ar, person.id].some((text) => text?.toLowerCase().includes(wanted)));
+          return list.length ? (
+            <ShowMore key={`${role}${wanted}`} list={list} step={25}>
+              {(shown) => (
             <Table wide={false} label={t("Accounts", "الحسابات")} head={[t("Name", "الاسم"), t("Role", "الدور")]}>
-              {list.map((person) => (
+              {shown.map((person) => (
                 <tr key={person.id}>
                   <td>
                     <span className="flex items-center gap-3 font-semibold">
@@ -49,10 +57,12 @@ export default function AccountsPage() {
                 </tr>
               ))}
             </Table>
+              )}
+            </ShowMore>
           ) : (
-            <Empty title={t("No accounts with this role", "لا توجد حسابات بهذا الدور")} />
-          )
-        }
+            <Empty title={t("No accounts match", "لا توجد حسابات مطابقة")} />
+          );
+        }}
       </Loaded>
     </Page>
   );

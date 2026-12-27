@@ -7,6 +7,7 @@ import { useApi } from "@/util/hooks";
 import { TourCard, TourGrid } from "./cards";
 import { Field } from "./fields";
 import { useLanguage } from "./providers";
+import ShowMore from "./show-more";
 import { Empty, Loaded } from "./states";
 import { Page, useStatusName } from "./ui";
 
@@ -21,6 +22,7 @@ export default function TourList({ title, hrefOf, actions, startWith = "SCHEDULE
   const [site, setSite] = useState("");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState("");
+  const [words, setWords] = useState("");
   const sites = useApi("/sites");
   const tours = useApi(
     `/tours${query({
@@ -30,11 +32,24 @@ export default function TourList({ title, hrefOf, actions, startWith = "SCHEDULE
     })}`,
   );
 
-  const found = tours.data?.filter((tour) => !status || tour.status === status);
+  const wanted = words.trim().toLowerCase();
+  const found = tours.data?.filter(
+    (tour) =>
+      (!status || tour.status === status) &&
+      [tour.title.en, tour.title.ar, tour.guide.name.en, tour.guide.name.ar].some((text) => text?.toLowerCase().includes(wanted)),
+  );
 
   return (
     <Page title={title} actions={actions}>
       <div className="mb-9 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Field
+          className="col-span-2 lg:col-span-4"
+          type="search"
+          label={t("Tour or guide", "الجولة أو المرشد")}
+          maxLength={80}
+          value={words}
+          onChange={(event) => setWords(event.target.value)}
+        />
         <Field
           label={t("Site", "الموقع")}
           value={site}
@@ -65,14 +80,18 @@ export default function TourList({ title, hrefOf, actions, startWith = "SCHEDULE
       <Loaded from={tours}>
         {() =>
           found.length ? (
-            <TourGrid>
-              {found.map((tour) => (
-                <TourCard key={tour.id} tour={tour} href={hrefOf?.(tour)} />
-              ))}
-            </TourGrid>
+            <ShowMore key={`${status}${site}${from}${to}${wanted}`} list={found} step={24}>
+              {(shown) => (
+                <TourGrid>
+                  {shown.map((tour) => (
+                    <TourCard key={tour.id} tour={tour} href={hrefOf?.(tour)} />
+                  ))}
+                </TourGrid>
+              )}
+            </ShowMore>
           ) : (
             <Empty title={t("No tours match", "لا توجد جولات مطابقة")}>
-              <p>{t("Try another site or other dates.", "جرّب موقعًا آخر أو تواريخ أخرى.")}</p>
+              <p>{t("Try other words, another site or other dates.", "جرّب كلمات أخرى أو موقعًا آخر أو تواريخ أخرى.")}</p>
             </Empty>
           )
         }
