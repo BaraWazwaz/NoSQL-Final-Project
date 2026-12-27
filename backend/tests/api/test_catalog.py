@@ -88,7 +88,7 @@ def test_embedded_copies_follow_edits_and_deletes(world: Api):
     assert (
         w.client.get(f"/guesthouses/{w.house}", headers=H).json()["nearby_sites"][0]["name"]["en"] == "Nativity Church"
     )
-    assert w.client.get(f"/tours/{t}", headers=H).json()["sites"][0]["name"]["en"] == "Nativity Church"
+    assert w.client.get(f"/tours/{t}/details", headers=H).json()["sites"][0]["name"]["en"] == "Nativity Church"
     assert w.client.get(f"/guides/{w.guide}", headers=H).json()["expertise"][0]["name"]["en"] == "Nativity Church"
     # a visitor's rename reaches the tour's participants and the booking
     w.client.patch(f"/accounts/{w.visitors[0]}", data={"name_en": "Visitor Zero"}, headers=w.h(w.visitors[0]))
@@ -194,10 +194,11 @@ def test_nothing_internal_or_private_reaches_the_wrong_reader(world: Api):
     ]
     assert not any("referenced_at" in b for b in bodies)
     assert not any("@test.example" in b for b in bodies)  # no email of a guide in public pages
-    assert w.client.get(f"/tours/{t}", headers=V).json()["participants"] == []  # other visitors do not see who booked
-    assert len(w.client.get(f"/tours/{t}", headers=w.h(w.guide)).json()["participants"]) == 1
-    assert len(w.client.get(f"/tours/{t}", headers=w.h(w.desk)).json()["participants"]) == 1
-    assert w.client.get(f"/tours/{t}", headers=w.h(w.guide2)).json()["participants"] == []  # another guide neither
+    assert "participants" not in w.client.get(f"/tours/{t}/details", headers=V).json()  # nobody else is named
+    for who, ok in ((V, False), (w.h(w.guide2), False), (w.h(w.guide), True), (w.h(w.desk), True)):
+        r = w.client.get(f"/tours/{t}/participants", headers=who)
+        assert (r.status_code == 200 and len(r.json()) == 1) if ok else r.status_code == 403
+        assert w.client.get(f"/tours/{t}", headers=who).status_code == (200 if ok else 403)
     assert "referenced_at" not in w.client.get("/accounts/me", headers=w.h(w.guide)).text
 
 

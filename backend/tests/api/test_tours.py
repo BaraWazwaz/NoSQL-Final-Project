@@ -8,7 +8,7 @@ from ..conftest import Api
 def test_only_guides_create_tours_and_the_guide_is_the_actor(world: Api):
     w = world
     assert w.client.post("/tours", data=w.tour_body(), headers=w.h(w.visitors[0])).status_code == 403
-    t = w.client.get(f"/tours/{w.make_tour()}", headers=w.h(w.visitors[0])).json()
+    t = w.client.get(f"/tours/{w.make_tour()}/details", headers=w.h(w.visitors[0])).json()
     assert (t["guide"]["id"], t["status"], t["sites"][0]["id"]) == (w.guide, "SCHEDULED", w.site)
     assert (
         t["guide"]["name"]["en"] == "Guide One" and t["sites"][0]["name"]["en"] == "Church of the Nativity"
@@ -66,7 +66,7 @@ def test_aborting_a_running_tour_refunds_everyone(world: Api):
         ("CANCELLED", 100),
         ("CANCELLED", 0),
     ]
-    assert w.client.get(f"/tours/{t}", headers=H).json()["participants"] == []
+    assert "participants" not in w.client.get(f"/tours/{t}/details", headers=H).json()
 
 
 def test_tour_filters(world: Api):
@@ -120,3 +120,12 @@ def test_tour_listing_follows_every_seat_and_never_names_the_holders(world: Api)
     assert len(w.client.get(f"/tours/{t}", headers=w.h(w.guide)).json()["participants"]) == 1  # the guide may see them
     w.client.post(f"/bookings/{booking}/cancel", headers=w.h(w.visitors[0]))
     assert seats_left() == [(t, 3)]
+
+
+def test_tour_details_count_seats_and_say_only_whether_you_are_booked(world: Api):
+    w = world
+    t = w.make_tour()
+    w.book(w.visitors[0], t)
+    mine = w.client.get(f"/tours/{t}/details", headers=w.h(w.visitors[0])).json()
+    other = w.client.get(f"/tours/{t}/details", headers=w.h(w.visitors[1])).json()
+    assert (mine["seats_taken"], mine["booked"], other["seats_taken"], other["booked"]) == (1, True, 1, False)

@@ -72,7 +72,7 @@ def test_analytics_dashboards(world: Api):
     w = world
     A = w.h(w.analyst)
     t, b = attended_booking(w, w.visitors[0])
-    w.client.get(f"/tours/{t}", headers=w.h(w.visitors[1]))
+    w.client.get(f"/tours/{t}/details", headers=w.h(w.visitors[1]))
     w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[1]))
     w.client.get(f"/guesthouses/{w.house}/details", headers=w.h(w.visitors[1]))
     review(w, w.visitors[0], b, "SITE", w.site, 5, "Wonderful beautiful place")

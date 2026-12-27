@@ -166,8 +166,23 @@ class Tour(Entity, Referenced):
     status: TourStatus = TourStatus.SCHEDULED
 
 
-class TourView(Tour):
+class TourDetails(BaseModel):
+    """What a tour page shows to anybody: how many seats are taken, whether the signed-in account holds one, never who does."""
+
+    id: str
+    title: LocalizedText
+    description: LocalizedText
+    guide: GuideRef
+    sites: list[SiteRef]
+    starts_at: datetime
+    ends_at: datetime
+    capacity: int
+    price_per_person: int
+    photos: list[PhotoMeta]
+    status: TourStatus
+    seats_taken: int
     seats_left: int
+    booked: bool = Field(description="True when the signed-in account holds a seat")
 
 
 # ------------------------------------------------------------------ bookings and reviews

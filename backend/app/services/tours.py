@@ -6,7 +6,7 @@ from datetime import datetime
 
 from ..tracing import traced
 from ..errors import Conflict, Forbidden, Invalid
-from ..models.entities import Account, Guide, Tour, TourView
+from ..models.entities import Account, Guide, Tour, TourDetails, VisitorRef
 from ..models.enums import TourStatus
 from ..models.inputs import TourIn
 from ..models.summaries import TourRef
@@ -31,11 +31,23 @@ class TourService:
         self.bookings.expire_due()
         return get_tour_or_raise(self.repositories, id)
 
-    def view(self, t: Tour) -> TourView:
-        return TourView(
-            **t.model_dump(),
+    def details(self, id: str, actor: Account) -> TourDetails:
+        """The public page of a tour. The holders of the seats are not in it (see `participants`)."""
+        t = self.get(id)
+        return TourDetails(
+            **t.model_dump(exclude={"participants", "referenced_at"}),
+            seats_taken=len(t.participants),
             seats_left=seats_left(t),
+            booked=any(p.id == actor.id for p in t.participants),
         )
+
+    def record(self, id: str, actor: Account) -> Tour:
+        """The tour as stored, with its participants: for its guide and the staff."""
+        return self._own(id, actor, desk_ok=True)
+
+    def participants(self, id: str, actor: Account) -> list[VisitorRef]:
+        """Who holds a seat: for the tour's guide and the staff only."""
+        return self._own(id, actor, desk_ok=True).participants
 
     def _sites(self, site_ids: list[str]):
         found = {s.id: s for s in self.repositories.sites.get_many_by_ids(list(dict.fromkeys(site_ids)))}

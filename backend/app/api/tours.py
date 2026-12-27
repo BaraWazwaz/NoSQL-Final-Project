@@ -5,19 +5,12 @@ from datetime import datetime
 from fastapi import APIRouter, status
 
 from ..models.summaries import TourRef
-from ..models.entities import Account, Tour, TourView
-from ..models.enums import ListingType, Role, TourStatus
+from ..models.entities import Tour, TourDetails, VisitorRef
+from ..models.enums import ListingType, TourStatus
 from .dependencies import Actor, AppServicesDep
 from .forms import TourFormData
 
 router = APIRouter()
-
-
-def seen_by(view: TourView, actor: Account) -> TourView:
-    """Who holds a seat is for the tour's guide and the staff only; other visitors see just `seats_left`."""
-    if actor.role in (Role.DESK, Role.ADMIN) or actor.id == view.guide.id:
-        return view
-    return view.model_copy(update={"participants": []})
 
 
 @router.get(
@@ -37,11 +30,36 @@ def list_tours(
     return services.tours.list_tours(site_id, status, from_date, to_date)
 
 
-@router.get("/tours/{id}", tags=["Tours"], response_model=TourView, summary="Detail; counts as a view")
+@router.get(
+    "/tours/{id}",
+    tags=["Tours"],
+    response_model=Tour,
+    summary="The tour as stored, with its participants (for edit forms): its guide, desk and admin; counts nothing",
+)
 def get_tour(id: str, services: AppServicesDep, actor: Actor):
-    view = seen_by(services.tours.view(services.tours.get(id)), actor)
+    return services.tours.record(id, actor)
+
+
+@router.get(
+    "/tours/{id}/details",
+    tags=["Tours"],
+    response_model=TourDetails,
+    summary="The tour page for anybody: seats taken and left, whether you hold one, never who holds the others; counts a view",
+)
+def tour_details(id: str, services: AppServicesDep, actor: Actor):
+    details = services.tours.details(id, actor)
     services.analytics.view(ListingType.TOUR, id)
-    return view
+    return details
+
+
+@router.get(
+    "/tours/{id}/participants",
+    tags=["Tours"],
+    response_model=list[VisitorRef],
+    summary="Who holds a seat: the tour's guide, desk and admin",
+)
+def tour_participants(id: str, services: AppServicesDep, actor: Actor):
+    return services.tours.participants(id, actor)
 
 
 @router.post(

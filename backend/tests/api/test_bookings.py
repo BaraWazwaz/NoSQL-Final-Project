@@ -21,7 +21,7 @@ def test_tour_seats_are_one_per_booking(world: Api):
     assert w.book(w.visitors[1], t).status_code == 201
     refused = w.book(w.visitors[2], t, key="retry-key-1")
     assert (refused.status_code, refused.json()["error"]["code"]) == (409, "CAPACITY_EXCEEDED")
-    assert w.client.get(f"/tours/{t}", headers=w.h(w.visitors[2])).json()["seats_left"] == 0
+    assert w.client.get(f"/tours/{t}/details", headers=w.h(w.visitors[2])).json()["seats_left"] == 0
     assert [p["id"] for p in w.client.get(f"/tours/{t}", headers=w.h(w.guide)).json()["participants"]] == w.visitors[:2]
     w.client.post(f"/bookings/{first.json()['id']}/cancel", headers=w.h(w.visitors[0]))  # a seat is free again
     assert w.book(w.visitors[2], t, key="retry-key-1").status_code == 201  # and a refused request did not burn its key
@@ -63,7 +63,9 @@ def test_unpaid_booking_expires_after_20_minutes(world: Api):
     w.clock.advance(minutes=21)
     assert w.pay(b2["id"], w.visitors[1]).json()["error"]["code"] == "BOOKING_EXPIRED"
     assert w.client.get(f"/bookings/{b2['id']}", headers=w.h(w.visitors[1])).json()["status"] == "EXPIRED"
-    assert w.client.get(f"/tours/{t}", headers=w.h(w.visitors[1])).json()["seats_left"] == 4  # the seat is free again
+    assert (
+        w.client.get(f"/tours/{t}/details", headers=w.h(w.visitors[1])).json()["seats_left"] == 4
+    )  # the seat is free again
 
 
 def test_refund_policy(world: Api):
