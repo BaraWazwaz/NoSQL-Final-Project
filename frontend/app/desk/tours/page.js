@@ -5,5 +5,5 @@ import TourList from "@/components/tour-list";
 
 export default function DeskToursPage() {
   const { t } = useLanguage();
-  return <TourList title={t("Tours", "الجولات")} hrefOf={(tour) => `/desk/tours/${tour.id}`} />;
+  return <TourList startWith="" title={t("Tours", "الجولات")} hrefOf={(tour) => `/desk/tours/${tour.id}`} />;
 }

@@ -19,7 +19,12 @@ export default function SitePage() {
 function SiteDetails({ site, guides, upcoming_tours: tours, reviews, rating }) {
   const { t, pick } = useLanguage();
   return (
-    <PicturePage photo={site.photos[0]} id={site.id} title={pick(site.name)} note={<City city={site.city} />}>
+    <PicturePage photo={site.photos[0]} id={site.id} title={pick(site.name)} note={
+        <>
+          <City city={site.city} />
+          {rating.count > 0 && <RatingLine {...rating} />}
+        </>
+      }>
       <div className="mt-8 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-12">
           <div>
@@ -59,7 +64,7 @@ function SiteDetails({ site, guides, upcoming_tours: tours, reviews, rating }) {
             </Section>
           )}
           {site.nearby_guesthouses.length > 0 && (
-            <Section title={t("Stay nearby", "الإقامة بالقرب")}>
+            <Section title={t("Nearby guesthouses", "بيوت ضيافة قريبة")}>
               <PlaceLinks places={site.nearby_guesthouses} base="/guesthouses" />
             </Section>
           )}

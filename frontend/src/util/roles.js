@@ -4,7 +4,7 @@
 export const ROLE_NAMES = {
   VISITOR: ["Visitor", "زائر"],
   GUIDE: ["Guide", "مرشد"],
-  DESK: ["Desk", "مكتب الاستقبال"],
+  DESK: ["Desk", "موظف استقبال"],
   ANALYST: ["Analyst", "محلل"],
   ADMIN: ["Admin", "مدير"],
 };

@@ -10,7 +10,7 @@ function NewGuesthousePage() {
   const { t } = useLanguage();
   const router = useRouter();
   return (
-    <Page title={t("New guesthouse", "بيت ضيافة جديد")} note={t("Rooms and contacts come after this step.", "تُضاف الغرف وجهات التواصل بعد هذه الخطوة.")}>
+    <Page title={t("New guesthouse", "بيت ضيافة جديد")} note={t("Rooms and contacts come after this step.", "تُضاف الغرف ووسائل التواصل بعد هذه الخطوة.")}>
       <PlaceForm api="/guesthouses" backTo="/admin/guesthouses" onSaved={(house) => router.replace(`/admin/guesthouses/${house.id}`)} />
     </Page>
   );

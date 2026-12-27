@@ -16,7 +16,7 @@ export default function ManageList({ title, newLabel, api, base }) {
   const places = useApi(`${api}${query({ city: useDebounced(city.trim()) })}`);
   return (
     <Page title={title} actions={<Button href={`${base}/new`}>{newLabel}</Button>}>
-      <Field className="mb-6 max-w-sm" type="search" label={t("City", "المدينة")} maxLength={80} value={city} onChange={(event) => setCity(event.target.value)} />
+      <Field className="mb-6 max-w-sm" type="search" label={t("City", "المدينة")} placeholder={t("Like: Bethlehem", "مثل: بيت لحم")} maxLength={80} value={city} onChange={(event) => setCity(event.target.value)} />
       <Loaded from={places}>
         {(list) =>
           list.length ? (

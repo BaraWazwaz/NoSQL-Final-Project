@@ -3,7 +3,7 @@
 @theme {
   --color-brand: #8f1d2c;
   --color-brand-dark: #6b1420;
-  --color-brand-soft: #c9a3a9;
+  --color-brand-soft: #b5727c;
   --color-brand-tint: #f8eeef;
   --color-ink: #221a1c;
   --color-soft: #5e5356;
@@ -19,7 +19,8 @@
 @layer base {
   html {
     color-scheme: light;
-    scroll-padding-top: 5rem;
+    scroll-padding-top: 7rem;
+    scroll-padding-bottom: 6rem;
   }
   body {
     @apply bg-white font-sans text-base text-ink antialiased;
@@ -35,6 +36,9 @@
     outline: 3px solid var(--color-focus);
     outline-offset: 2px;
   }
+  .bg-brand :focus-visible {
+    outline-color: white;
+  }
 }
 
 /* The embroidery (tatreez) stripe. */
@@ -45,5 +49,5 @@
 }
 
 @utility field {
-  @apply min-h-11 w-full rounded-md border border-soft bg-white px-3 py-2 text-base text-ink disabled:bg-line/50 disabled:text-soft aria-invalid:border-brand aria-invalid:border-2;
+  @apply min-h-11 w-full rounded-md border border-soft bg-white px-3 py-2 text-base text-ink placeholder:text-soft disabled:bg-line/50 disabled:text-soft aria-invalid:border-brand aria-invalid:border-2;
 }

@@ -35,7 +35,6 @@ export default function TourForm({ tour, onSaved, backTo }) {
     <Form
       submitLabel={tour ? t("Save changes", "حفظ التغييرات") : t("Create tour", "إنشاء الجولة")}
       onSend={send}
-      disabled={!siteIds.length}
       extra={
         <Button kind="outline" href={backTo}>
           {t("Go back", "رجوع")}
@@ -52,6 +51,8 @@ export default function TourForm({ tour, onSaved, backTo }) {
             options={list}
             value={siteIds}
             onChange={setSiteIds}
+            max={10}
+            needed={t("Choose at least one site.", "اختر موقعًا واحدًا على الأقل.")}
           />
         )}
       </Loaded>
@@ -99,7 +100,7 @@ export default function TourForm({ tour, onSaved, backTo }) {
           defaultValue={tour?.price_per_person}
         />
       </div>
-      <PhotosField label={t("Photos", "الصور")} value={photos} onChange={setPhotos} artId={tour?.id} />
+      <PhotosField label={t("Photos, optional", "الصور، اختيارية")} value={photos} onChange={setPhotos} artId={tour?.id} />
     </Form>
   );
 }

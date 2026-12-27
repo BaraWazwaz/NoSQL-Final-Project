@@ -29,7 +29,7 @@ export default function PlaceList({ title, base, searchHint }) {
 
   return (
     <Page title={title}>
-      <div role="search" className="mb-8 grid gap-4 sm:grid-cols-2 lg:max-w-3xl">
+      <div role="search" className="grid gap-4 sm:grid-cols-2 lg:max-w-3xl">
         <Field
           type="search"
           label={t("Search", "بحث")}
@@ -44,7 +44,7 @@ export default function PlaceList({ title, base, searchHint }) {
         <Field
           type="search"
           label={t("City", "المدينة")}
-          placeholder={t("Bethlehem", "بيت لحم")}
+          placeholder={t("Like: Bethlehem", "مثل: بيت لحم")}
           maxLength={80}
           value={city}
           onChange={(event) => {
@@ -53,6 +53,11 @@ export default function PlaceList({ title, base, searchHint }) {
           }}
         />
       </div>
+      <p className="mt-2 mb-8 text-sm text-soft">{t("Search by words or by city, one at a time.", "ابحث بالكلمات أو بالمدينة، كلٌّ على حدة.")}</p>
+      <h2 className="sr-only">{t("Results", "النتائج")}</h2>
+      <p role="status" className="sr-only">
+        {places.data && t(`Results: ${places.data.length}`, `عدد النتائج: ${places.data.length}`)}
+      </p>
       <Loaded from={places}>
         {(list) =>
           list.length ? (

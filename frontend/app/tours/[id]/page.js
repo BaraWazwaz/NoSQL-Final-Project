@@ -9,7 +9,7 @@ import { useLanguage, useSession } from "@/components/providers";
 import { RatingLine, ReviewList, averageOf } from "@/components/reviews";
 import { ErrorNote, Loaded } from "@/components/states";
 import { Button, PicturePage, Price, Section, Status, TextLink } from "@/components/ui";
-import { formatDate, formatTime } from "@/util/format";
+import { formatDate, formatDateTime, formatTime } from "@/util/format";
 import { useApi, useNow } from "@/util/hooks";
 
 export default function TourPage() {
@@ -19,7 +19,7 @@ export default function TourPage() {
 }
 
 function Tour({ tour }) {
-  const { t, pick } = useLanguage();
+  const { t, pick, language } = useLanguage();
   const reviews = useApi(`/reviews?target_id=${tour.id}`);
   const guide = <TextLink href={`/guides/${tour.guide.id}`}>{pick(tour.guide.name)}</TextLink>;
   return (
@@ -29,7 +29,11 @@ function Tour({ tour }) {
       title={pick(tour.title)}
       note={
         <>
-          {t("With", "مع")} {guide}
+          <span className="font-semibold text-ink">{formatDateTime(tour.starts_at, language)}</span>
+          <span>
+            {t("With", "مع")} {guide}
+          </span>
+          {reviews.data?.length > 0 && <RatingLine average={averageOf(reviews.data)} count={reviews.data.length} />}
         </>
       }
     >
@@ -39,7 +43,7 @@ function Tour({ tour }) {
             <p className="max-w-prose text-lg">{pick(tour.description)}</p>
             <MorePhotos photos={tour.photos} id={tour.id} />
           </div>
-          <Section title={tour.sites.length === 1 ? t("Site you will visit", "الموقع الذي ستزوره") : t("Sites you will visit", "المواقع التي ستزورها")}>
+          <Section title={tour.sites.length === 1 ? t("Site you will visit", "الموقع الذي ستزوره") : t("Sites you will visit", "المواقع التي ستزورها")} className="order-1">
             <PlaceLinks places={tour.sites} base="/sites" />
           </Section>
           <Section title={t("Reviews", "التقييمات")} className="order-last">
@@ -70,7 +74,7 @@ function BookingBox({ tour }) {
   const rows = [
     [t("Date", "التاريخ"), formatDate(tour.starts_at, language)],
     [t("Starts", "البداية"), formatTime(tour.starts_at, language)],
-    [t("Ends", "النهاية"), `${sameDay ? "" : `${formatDate(tour.ends_at, language)}, `}${formatTime(tour.ends_at, language)}`],
+    [t("Ends", "النهاية"), `${sameDay ? "" : `${formatDate(tour.ends_at, language)}${language === "ar" ? "،" : ","} `}${formatTime(tour.ends_at, language)}`],
   ];
   return (
     <aside className="self-start rounded-md border-[1.5px] border-ink p-6">
@@ -102,27 +106,39 @@ function BookingBox({ tour }) {
           <div className="h-full bg-brand" style={{ width: `${(tour.seats_taken / tour.capacity) * 100}%` }} />
         </div>
       </div>
-      {tour.booked && (
-        <div className="mt-5 rounded-md bg-olive-tint p-4">
-          <p className="mb-1 font-semibold text-olive">{t("You have a seat on this tour", "لديك مقعد في هذه الجولة")}</p>
-          <TextLink href="/bookings">{t("Open my bookings", "افتح حجوزاتي")}</TextLink>
-        </div>
-      )}
+      {tour.booked && <MySeat tourId={tour.id} />}
       {scheduled && !open && <p className="mt-5 text-soft">{t("Booking has closed: the tour is about to begin.", "أُغلق الحجز: الجولة على وشك أن تبدأ.")}</p>}
       {account.role === "VISITOR" && open && !tour.booked && (
         <>
           <Button className="mt-5 min-h-13 w-full text-lg" disabled={tour.seats_left === 0} busy={busy} onClick={() => book(`/tours/${tour.id}/bookings`)}>
-            {tour.seats_left === 0 ? t("No seats left", "لا توجد مقاعد") : t("Book a seat", "احجز مقعدًا")}
+            {tour.seats_left === 0 ? t("No seats left", "لا توجد مقاعد متاحة") : t("Book a seat", "احجز مقعدًا")}
           </Button>
           <ErrorNote error={error} className="mt-4" />
           <p className="mt-4 text-[0.9375rem] text-soft">
             {t(
               "Your seat is held for 20 minutes while you pay. Cancel at least 48 hours before the start for a full refund.",
-              "نحجز مقعدك 20 دقيقة حتى تدفع. تسترد المبلغ كاملًا إذا ألغيت قبل البداية بـ48 ساعة على الأقل.",
+              "نحتفظ بمقعدك لمدة 20 دقيقة حتى تدفع. تسترد المبلغ كاملًا إذا ألغيت قبل البداية بـ48 ساعة على الأقل.",
             )}
           </p>
         </>
       )}
     </aside>
+  );
+}
+
+/** The visitor's own booking of this tour, which may still wait for the payment. */
+function MySeat({ tourId }) {
+  const { t } = useLanguage();
+  const bookings = useApi("/bookings/mine");
+  if (!bookings.data && !bookings.error) return null;
+  const mine = bookings.data?.find(({ listing, status }) => listing.id === tourId && !["CANCELLED", "EXPIRED"].includes(status));
+  const unpaid = mine?.status === "PENDING_PAYMENT";
+  return (
+    <div className={`mt-5 rounded-md p-4 ${unpaid ? "bg-brand-tint" : "bg-olive-tint"}`}>
+      <p className={`mb-1 font-semibold ${unpaid ? "text-brand" : "text-olive"}`}>
+        {unpaid ? t("Your seat is held. Pay to keep it.", "مقعدك محجوز مؤقتًا. ادفع لتأكيده.") : t("You have a seat on this tour", "لديك مقعد في هذه الجولة")}
+      </p>
+      <TextLink href={mine ? `/bookings/${mine.id}` : "/bookings"}>{unpaid ? t("Pay now", "ادفع الآن") : t("Open my booking", "افتح حجزي")}</TextLink>
+    </div>
   );
 }

@@ -12,12 +12,12 @@ import { Page, useStatusName } from "./ui";
 
 const STATUSES = ["SCHEDULED", "RUNNING", "COMPLETED", "CANCELLED"];
 
-/** Every tour, soonest first, starting from today. The API filters by site and dates; the status is chosen here. */
-export default function TourList({ title, hrefOf, actions }) {
+/** Every tour, soonest first, starting from today. `startWith` is the status chosen at first. The API filters by site and dates; the status is chosen here. */
+export default function TourList({ title, hrefOf, actions, startWith = "SCHEDULED" }) {
   const { t, pick } = useLanguage();
   const nameOf = useStatusName();
   const [today] = useState(() => toDateInput(Date.now()));
-  const [status, setStatus] = useState("SCHEDULED");
+  const [status, setStatus] = useState(startWith);
   const [site, setSite] = useState("");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState("");
@@ -30,15 +30,17 @@ export default function TourList({ title, hrefOf, actions }) {
     })}`,
   );
 
+  const found = tours.data?.filter((tour) => !status || tour.status === status);
+
   return (
     <Page title={title} actions={actions}>
-      <div className="mb-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-9 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Field
           label={t("Site", "الموقع")}
           value={site}
           onChange={(event) => setSite(event.target.value)}
           options={[
-            { value: "", label: t("Every site", "كل المواقع") },
+            { value: "", label: t("All sites", "كل المواقع") },
             ...(sites.data || []).map((place) => ({ value: place.id, label: pick(place.name) })),
           ]}
         />
@@ -51,17 +53,20 @@ export default function TourList({ title, hrefOf, actions }) {
             if (event.target.value !== "SCHEDULED" && from === today) setFrom("");
             if (event.target.value === "SCHEDULED" && !from) setFrom(today);
           }}
-          options={[{ value: "", label: t("Any status", "كل الحالات") }, ...STATUSES.map((value) => ({ value, label: nameOf(value) }))]}
+          options={[{ value: "", label: t("All statuses", "كل الحالات") }, ...STATUSES.map((value) => ({ value, label: nameOf(value) }))]}
         />
         <Field type="date" label={t("From", "من")} value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} />
         <Field type="date" label={t("To", "إلى")} value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
       </div>
+      <h2 className="sr-only">{t("Results", "النتائج")}</h2>
+      <p role="status" className="sr-only">
+        {found && t(`Results: ${found.length}`, `عدد النتائج: ${found.length}`)}
+      </p>
       <Loaded from={tours}>
-        {(all) => {
-          const list = status ? all.filter((tour) => tour.status === status) : all;
-          return list.length ? (
+        {() =>
+          found.length ? (
             <TourGrid>
-              {list.map((tour) => (
+              {found.map((tour) => (
                 <TourCard key={tour.id} tour={tour} href={hrefOf?.(tour)} />
               ))}
             </TourGrid>
@@ -69,8 +74,8 @@ export default function TourList({ title, hrefOf, actions }) {
             <Empty title={t("No tours match", "لا توجد جولات مطابقة")}>
               <p>{t("Try another site or other dates.", "جرّب موقعًا آخر أو تواريخ أخرى.")}</p>
             </Empty>
-          );
-        }}
+          )
+        }
       </Loaded>
     </Page>
   );

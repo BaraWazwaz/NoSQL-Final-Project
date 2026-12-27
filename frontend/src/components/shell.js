@@ -38,12 +38,12 @@ function Frame({ children }) {
 
   if (goTo) return <Splash />;
   if (signedOut) return <GuestFrame>{children}</GuestFrame>;
-  if (session.error) {
+  if (session.error && !session.account) {
     return (
       <GuestFrame>
         <Wrap className="py-10">
-          <Loaded from={session} />
-          <Button kind="outline" onClick={session.signOut}>
+          <Loaded page from={session} />
+          <Button kind="outline" className="mt-4" onClick={session.signOut}>
             {t("Sign in with another account", "الدخول بحساب آخر")}
           </Button>
         </Wrap>
@@ -57,7 +57,8 @@ function Frame({ children }) {
     children
   ) : (
     <Wrap className="py-10">
-      <Empty title={t("This page is not for your account", "هذه الصفحة ليست لحسابك")}>
+      <Empty page title={t("This page is not for your account", "هذه الصفحة ليست لحسابك")}>
+        <p>{t("Another account can open it.", "يمكن لحساب آخر فتحها.")}</p>
         <Button href={homeOf(role)}>{t("Go to your home page", "إلى صفحتك الرئيسية")}</Button>
       </Empty>
     </Wrap>
@@ -102,7 +103,8 @@ function ProfileLink({ showName = "hidden xl:inline" }) {
   const { pick, t } = useLanguage();
   const { account } = useSession();
   return (
-    <Link href="/profile" aria-label={`${t("My profile", "ملفي الشخصي")}: ${pick(account.name)}`} className="flex min-h-11 items-center gap-2.5 hover:underline">
+    <Link href="/profile" className="flex min-h-11 min-w-11 items-center justify-end gap-2.5 hover:underline">
+      <span className="sr-only">{t("My profile", "ملفي الشخصي")}</span>
       <Avatar person={account} className="size-9 text-sm" />
       <span className={showName}>{pick(account.name)}</span>
     </Link>
@@ -129,6 +131,8 @@ function GuestFrame({ children }) {
 function VisitorFrame({ menu, active, children }) {
   const { t } = useLanguage();
   const current = (item) => (item.href === active?.href ? "page" : undefined);
+  // Guides have no place at the bottom of a phone; people reach them from the tours.
+  const currentOnPhone = active?.phone === false ? "/tours" : active?.href;
   return (
     <div className="flex min-h-dvh flex-col pb-16 lg:pb-0">
       <SkipLink />
@@ -166,7 +170,7 @@ function VisitorFrame({ menu, active, children }) {
             <Link
               key={item.href}
               href={item.href}
-              aria-current={current(item)}
+              aria-current={item.href === currentOnPhone ? "page" : undefined}
               className="flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-center text-xs text-soft aria-[current=page]:font-semibold aria-[current=page]:text-brand"
             >
               <Icon name={item.icon} />

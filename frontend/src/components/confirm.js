@@ -11,6 +11,8 @@ export default function ConfirmButton({ label, title, children, confirmLabel, on
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const action = useAction();
+  // Not while it is still working, or nobody would see it fail.
+  const close = () => action.busy || setOpen(false);
   const confirm = () =>
     action.run(async () => {
       await onConfirm();
@@ -29,14 +31,14 @@ export default function ConfirmButton({ label, title, children, confirmLabel, on
         {label}
       </Button>
       {open && (
-        <Dialog title={title} onClose={() => setOpen(false)}>
+        <Dialog title={title} onClose={close}>
           <div className="text-soft">{children}</div>
           <ErrorNote error={action.error} className="mt-4" />
           <div className="mt-6 flex flex-wrap gap-3">
             <Button onClick={confirm} busy={action.busy}>
               {confirmLabel}
             </Button>
-            <Button kind="outline" onClick={() => setOpen(false)}>
+            <Button kind="outline" disabled={action.busy} onClick={close}>
               {t("Go back", "رجوع")}
             </Button>
           </div>

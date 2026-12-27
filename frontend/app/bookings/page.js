@@ -34,7 +34,7 @@ export default function MyBookingsPage() {
                 {list.length ? (
                   <BookingRows bookings={list} base="/bookings" />
                 ) : (
-                  <Empty title={view === "next" ? t("Nothing booked yet", "لا توجد حجوزات قادمة") : t("Nothing here yet", "لا يوجد شيء هنا بعد")}>
+                  <Empty title={view === "next" ? t("No upcoming bookings", "لا توجد حجوزات قادمة") : t("Nothing here yet", "لا يوجد شيء هنا بعد")}>
                     <Button href="/tours">{t("Browse tours", "تصفح الجولات")}</Button>
                   </Empty>
                 )}

@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { get } from "./api";
 
-const EMPTY = { path: null, data: null, error: null };
+const EMPTY = { path: null, round: 0, data: null, error: null };
 
-/** Reads `path` and keeps the answer. Pass null to read nothing yet. */
+/** Reads `path` and keeps the answer. Pass null to read nothing yet. After a failed reload `data` is still the last answer, next to `error`. */
 export function useApi(path) {
   const [answer, setAnswer] = useState(EMPTY);
   const [round, setRound] = useState(0);
@@ -14,8 +14,12 @@ export function useApi(path) {
     if (!path) return;
     let current = true;
     get(path, { fresh: round > 0 }).then(
-      (data) => current && setAnswer({ path, data, error: null }),
-      (error) => current && setAnswer({ path, data: null, error }),
+      (data) => current && setAnswer({ path, round, data, error: null }),
+      (error) => {
+        if (!current) return;
+        const temporary = error.status === 0 || error.status >= 500;
+        setAnswer((old) => ({ path, round, error, data: temporary && old.path === path ? old.data : null }));
+      },
     );
     return () => {
       current = false;
@@ -23,7 +27,7 @@ export function useApi(path) {
   }, [path, round]);
 
   const reload = useCallback(() => {
-    setAnswer((old) => (old.error ? EMPTY : old));
+    setAnswer((old) => (old.data ? old : EMPTY));
     setRound((n) => n + 1);
   }, []);
 
@@ -31,7 +35,7 @@ export function useApi(path) {
   return {
     data: arrived ? answer.data : null,
     error: arrived ? answer.error : null,
-    loading: Boolean(path) && !arrived,
+    loading: Boolean(path) && !(arrived && answer.round === round),
     reload,
   };
 }

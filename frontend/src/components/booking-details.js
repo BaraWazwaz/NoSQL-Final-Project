@@ -11,6 +11,8 @@ import { WriteReview } from "./reviews";
 import { ErrorNote, Loaded } from "./states";
 import { Button, Page, Price, Section, Status, TextLink } from "./ui";
 
+const FREE_CANCEL_MS = 48 * 3600000;
+
 /** One booking with the buttons its state allows. `staff` is the desk's view: full refunds and guest arrivals. */
 export default function BookingDetails({ booking, onChange, staff = false }) {
   const { t, pick, language } = useLanguage();
@@ -19,7 +21,8 @@ export default function BookingDetails({ booking, onChange, staff = false }) {
   const arrive = useAction();
   const { listing, status } = booking;
   const isTour = listing.type === "TOUR";
-  const listingUrl = `${isTour ? "/tours" : "/guesthouses"}/${listing.id}`;
+  const listingUrl = `${!isTour ? "/guesthouses" : staff ? "/desk/tours" : "/tours"}/${listing.id}`;
+  const freeUntil = Date.parse(booking.window_start) - FREE_CANCEL_MS;
   const started = Date.parse(booking.window_start) <= now;
   const active = status === "PENDING_PAYMENT" || status === "PAID";
   const refund = refundFor(booking, staff);
@@ -34,7 +37,7 @@ export default function BookingDetails({ booking, onChange, staff = false }) {
       t("Cancelled on", "تاريخ الإلغاء"),
       formatDateTime(booking.cancelled_at, language),
     ],
-    booking.refund_amount !== null && [t("Refund", "المبلغ المسترد"), <Price key="r" amount={booking.refund_amount} />],
+    booking.paid_at && booking.refund_amount !== null && [t("Refund", "المبلغ المسترد"), <Price key="r" amount={booking.refund_amount} />],
     [t("Booking number", "رقم الحجز"), <bdi key="n" className="text-sm wrap-anywhere">{booking.id}</bdi>],
   ].filter(Boolean);
 
@@ -69,6 +72,26 @@ export default function BookingDetails({ booking, onChange, staff = false }) {
             <Button href={listingUrl}>{t("Book again", "احجز من جديد")}</Button>
           </div>
         )}
+        {!staff && (
+          <div role="status" className="empty:hidden">
+            {status === "PAID" && !started && (
+              <div className="rounded-md bg-olive-tint p-5">
+                <p className="font-semibold text-olive">{t("Your booking is confirmed", "تم تأكيد حجزك")}</p>
+                <p className="mt-1">
+                  {freeUntil > now
+                    ? t(`Cancel before ${formatDateTime(freeUntil, language)} for a full refund.`, `تسترد المبلغ كاملًا إذا ألغيت قبل ${formatDateTime(freeUntil, language)}.`)
+                    : t("It is too late to cancel for a refund.", "فات موعد الإلغاء مع استرداد المبلغ.")}
+                </p>
+              </div>
+            )}
+            {status === "CANCELLED" && (
+              <div className="rounded-md border border-line p-5">
+                <p className="mb-4 font-semibold">{t("This booking is cancelled", "تم إلغاء هذا الحجز")}</p>
+                <Button href={listingUrl}>{t("Book again", "احجز من جديد")}</Button>
+              </div>
+            )}
+          </div>
+        )}
         <dl>
           {rows.map(([name, value]) => (
             <div key={name} className="flex flex-wrap justify-between gap-x-6 border-t border-line py-3 last:border-b">
@@ -92,7 +115,7 @@ export default function BookingDetails({ booking, onChange, staff = false }) {
                 })
               }
             >
-              {started ? t("Mark as arrived", "سجّل الوصول") : t("Stay has not started", "لم تبدأ الإقامة")}
+              {started ? t("Mark as arrived", "تسجيل الوصول") : t("Stay has not started", "لم تبدأ الإقامة")}
             </Button>
           )}
           {active && !started && (

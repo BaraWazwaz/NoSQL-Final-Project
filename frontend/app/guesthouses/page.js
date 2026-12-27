@@ -7,7 +7,7 @@ import { useLanguage } from "@/components/providers";
 function GuesthousesPage() {
   const { t } = useLanguage();
   return (
-    <PlaceList title={t("Guesthouses", "بيوت الضيافة")} base="/guesthouses" searchHint={t("Garden and breakfast", "حديقة وإفطار")} />
+    <PlaceList title={t("Guesthouses", "بيوت الضيافة")} base="/guesthouses" searchHint={t("Like: garden and breakfast", "مثل: حديقة وإفطار")} />
   );
 }
 

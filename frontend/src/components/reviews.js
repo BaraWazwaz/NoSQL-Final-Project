@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { patch, post, remove } from "@/util/api";
-import { formatDate, formatNumber } from "@/util/format";
+import { countArabic, formatDate, formatNumber } from "@/util/format";
 import { Form, Field } from "./fields";
 import ConfirmButton from "./confirm";
 import Icon from "./icon";
@@ -13,15 +13,22 @@ import { Button, Stars, Status } from "./ui";
 export const averageOf = (reviews) =>
   reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : null;
 
+/** "4 reviews" */
+export function ReviewCount({ count }) {
+  const { t } = useLanguage();
+  return t(count === 1 ? "1 review" : `${count} reviews`, countArabic(count, ["تقييم واحد", "تقييمان", "تقييمات", "تقييمًا", "تقييم"]));
+}
+
 export function RatingLine({ average, count }) {
   const { t, language } = useLanguage();
   if (!count) return <p className="text-soft">{t("No reviews yet", "لا توجد تقييمات بعد")}</p>;
-  const arabic = count === 1 ? "تقييم واحد" : count === 2 ? "تقييمان" : count <= 10 ? `${count} تقييمات` : `${count} تقييمًا`;
   return (
     <p className="flex flex-wrap items-center gap-2">
       <Stars rating={average} />
       <strong>{formatNumber(Math.round(average * 10) / 10, language)}</strong>
-      <span className="text-soft">{t(count === 1 ? "1 review" : `${count} reviews`, arabic)}</span>
+      <span className="text-soft">
+        <ReviewCount count={count} />
+      </span>
     </p>
   );
 }
@@ -46,7 +53,7 @@ function ReviewItem({ review, onChange, title }) {
   const sees = account.role === "ANALYST" || account.role === "ADMIN";
 
   return (
-    <li className="flex gap-4 py-5">
+    <li className="flex flex-wrap gap-x-4 gap-y-3 py-5 sm:flex-nowrap">
       <Avatar person={review.commentor} className="size-11 text-sm" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -54,12 +61,13 @@ function ReviewItem({ review, onChange, title }) {
           <Stars rating={review.rating} className="size-4" />
           <span className="text-sm text-soft">
             {formatDate(review.created_at, language)}
-            {review.edited_at && ` (${t("edited", "معدّل")})`}
+            {review.edited_at && ` (${t("edited", "تم تعديله")})`}
           </span>
           {(sees || staff) && <Status value={review.sentiment} />}
           {sees && review.sentiment_score != null && (
             <span className="text-sm text-soft">
-              {t("Score", "الدرجة")} <bdi dir="ltr">{review.sentiment_score.toFixed(2)}</bdi>
+              {t("Sentiment", "الانطباع")} <bdi dir="ltr">{review.sentiment_score.toFixed(2)}</bdi> 
+              ({t("from", "من")} <bdi dir="ltr">-1</bdi> {t("to", "إلى")} 1)
             </span>
           )}
         </div>
@@ -81,27 +89,30 @@ function ReviewItem({ review, onChange, title }) {
             <bdi lang={review.lang}>{review.text}</bdi>
           </p>
         )}
-        {onChange && !editing && (own || staff) && (
-          <div className="mt-3 flex flex-wrap gap-3">
-            {own && (
-              <Button kind="outline" onClick={() => setEditing(true)}>
-                {t("Edit", "تعديل")}
-              </Button>
-            )}
-            <ConfirmButton
-              label={t("Delete", "حذف")}
-              title={t("Delete this review?", "حذف هذا التقييم؟")}
-              confirmLabel={t("Delete review", "حذف التقييم")}
-              onConfirm={async () => {
-                await remove(`/reviews/${review.id}`);
-                onChange();
-              }}
-            >
-              {t("It cannot be brought back.", "لا يمكن استعادته بعد الحذف.")}
-            </ConfirmButton>
-          </div>
-        )}
       </div>
+      {onChange && !editing && (own || staff) && (
+        <div className="flex w-full shrink-0 items-start gap-3 ps-15 sm:w-auto sm:ps-0">
+          {own && (
+            <Button kind="outline" onClick={() => setEditing(true)}>
+              {t("Edit", "تعديل")}
+            </Button>
+          )}
+          <ConfirmButton
+            label={t("Delete", "حذف")}
+            title={t("Delete this review?", "حذف هذا التقييم؟")}
+            confirmLabel={t("Delete review", "حذف التقييم")}
+            onConfirm={async () => {
+              await remove(`/reviews/${review.id}`);
+              onChange();
+            }}
+          >
+            <span className="mb-3 block text-ink">
+              {pick(review.commentor.name)}: <bdi className="wrap-anywhere">{review.text}</bdi>
+            </span>
+            {t("This cannot be undone.", "لا يمكن التراجع عن ذلك.")}
+          </ConfirmButton>
+        </div>
+      )}
     </li>
   );
 }
@@ -111,10 +122,11 @@ function ReviewForm({ review, onSend, onClose }) {
   const [rating, setRating] = useState(review?.rating || 0);
   return (
     <Form
+      focusFirst
       submitLabel={review ? t("Save", "حفظ") : t("Send review", "إرسال التقييم")}
       onSend={(fields) => onSend({ rating, text: fields.text })}
       extra={
-        <Button kind="outline" onClick={onClose}>
+        <Button kind="outline" data-leave onClick={onClose}>
           {t("Go back", "رجوع")}
         </Button>
       }

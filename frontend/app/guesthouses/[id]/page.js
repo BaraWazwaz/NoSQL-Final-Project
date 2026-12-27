@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useBooking } from "@/components/booking";
 import { PlaceLinks } from "@/components/cards";
@@ -9,10 +9,10 @@ import LoadPage from "@/components/load-page";
 import MorePhotos from "@/components/more-photos";
 import Photo from "@/components/photo";
 import { useLanguage, useSession } from "@/components/providers";
-import { RatingLine, ReviewList } from "@/components/reviews";
+import { RatingLine, ReviewList, averageOf } from "@/components/reviews";
 import { ErrorNote, Loaded } from "@/components/states";
 import { Button, City, PicturePage, Price, Section } from "@/components/ui";
-import { directionsUrl, formatNight, isFree, nightsBetween } from "@/util/format";
+import { countArabic, directionsUrl, formatNight, isFree, nightsBetween } from "@/util/format";
 import { useApi } from "@/util/hooks";
 
 // Stays start at 14:00 and end at 11:00 (UTC); the API counts whole nights between the two dates.
@@ -30,8 +30,14 @@ export default function GuesthousePage() {
 function Guesthouse({ house }) {
   const { t, pick } = useLanguage();
   const reviews = useApi(`/reviews?target_id=${house.id}`);
+  const rating = reviews.data?.length > 0 && <RatingLine average={averageOf(reviews.data)} count={reviews.data.length} />;
   return (
-    <PicturePage photo={house.photos[0]} id={house.id} title={pick(house.name)} note={<City city={house.city} />}>
+    <PicturePage photo={house.photos[0]} id={house.id} title={pick(house.name)} note={
+        <>
+          <City city={house.city} />
+          {rating}
+        </>
+      }>
       <div className="mt-8 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-12">
           <div>
@@ -40,8 +46,14 @@ function Guesthouse({ house }) {
           </div>
           <Rooms house={house} />
           <Section title={t("Reviews", "التقييمات")}>
-            <RatingLine {...house.rating} />
-            <Loaded from={reviews}>{(list) => <ReviewList reviews={list} onChange={reviews.reload} />}</Loaded>
+            <Loaded from={reviews}>
+              {(list) => (
+                <>
+                  <RatingLine average={averageOf(list)} count={list.length} />
+                  <ReviewList reviews={list} onChange={reviews.reload} />
+                </>
+              )}
+            </Loaded>
           </Section>
         </div>
         <aside className="flex min-w-0 flex-col gap-10">
@@ -103,6 +115,9 @@ function Rooms({ house }) {
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
   const [arrival, setArrival] = useState("");
   const [departure, setDeparture] = useState("");
+  const [asked, setAsked] = useState(null); // the room whose button was pressed
+  const arrivalBox = useRef(null);
+  const departureBox = useRef(null);
   const booking = useBooking();
   const visitor = account.role === "VISITOR";
   const nights = nightsBetween(arrival, departure);
@@ -114,6 +129,7 @@ function Rooms({ house }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               type="date"
+              ref={arrivalBox}
               label={t("Arrival", "الوصول")}
               min={dayAfter(today)}
               value={arrival}
@@ -124,16 +140,22 @@ function Rooms({ house }) {
             />
             <Field
               type="date"
+              ref={departureBox}
               label={t("Departure", "المغادرة")}
               min={dayAfter(arrival || dayAfter(today))}
               value={departure}
               onChange={(event) => setDeparture(event.target.value)}
             />
           </div>
-          {nights < 1 && <p className="mt-3 text-soft">{t("Choose both dates to see prices and book.", "اختر التاريخين لترى السعر وتحجز.")}</p>}
+          {nights < 1 && <p className="mt-3 font-semibold">{t("Choose both dates to see the total and book.", "اختر التاريخين لترى المجموع وتحجز.")}</p>}
+          <p className="mt-3 text-[0.9375rem] text-soft">
+            {t(
+              "Your room is held for 20 minutes while you pay. Cancel at least 48 hours before arrival for a full refund.",
+              "نحتفظ بغرفتك لمدة 20 دقيقة حتى تدفع. تسترد المبلغ كاملًا إذا ألغيت قبل الوصول بـ48 ساعة على الأقل.",
+            )}
+          </p>
         </div>
       )}
-      <ErrorNote error={booking.error} className="mb-6" />
       {house.rooms.length === 0 && <p className="text-soft">{t("No rooms yet.", "لا توجد غرف بعد.")}</p>}
       <ul className="divide-y divide-line">
         {house.rooms.map((room) => (
@@ -143,13 +165,18 @@ function Rooms({ house }) {
             today={today}
             nights={nights}
             free={nights > 0 && isFree(room, arrival, departure)}
-            busy={booking.busy}
+            busy={booking.busy && asked === room.id}
+            error={asked === room.id ? booking.error : null}
             onBook={
               visitor &&
-              (() =>
+              (() => {
+                if (nights < 1) return (arrival ? departureBox : arrivalBox).current.focus();
+                if (booking.busy) return;
+                setAsked(room.id);
                 booking.book(
                   `/guesthouses/${house.id}/rooms/${room.id}/bookings?arrival=${arrival}${ARRIVAL_HOUR}&departure=${departure}${DEPARTURE_HOUR}`,
-                ))
+                );
+              })
             }
           />
         ))}
@@ -158,7 +185,7 @@ function Rooms({ house }) {
   );
 }
 
-function RoomRow({ room, today, nights, free, busy, onBook }) {
+function RoomRow({ room, today, nights, free, busy, error, onBook }) {
   const { t, pick, language } = useLanguage();
   const ranges = room.available_dates.filter(({ end }) => end.slice(0, 10) >= today);
   const sleeps = room.persons_per_room;
@@ -168,7 +195,7 @@ function RoomRow({ room, today, nights, free, busy, onBook }) {
       <div className="min-w-44 flex-1">
         <h3 className="text-lg font-semibold">{pick(room.name)}</h3>
         <p className="text-soft">
-          {t(sleeps === 1 ? "For 1 person" : `For ${sleeps} people`, sleeps === 1 ? "لشخص واحد" : sleeps === 2 ? "لشخصين" : sleeps <= 10 ? `لعدد ${sleeps} أشخاص` : `لعدد ${sleeps} شخصًا`)}
+          {t(sleeps === 1 ? "For 1 person" : `For ${sleeps} people`, `ل${countArabic(sleeps, ["شخص واحد", "شخصين", "أشخاص", "شخصًا", "شخص"])}`)}
         </p>
         <p className="text-sm text-soft">
           {ranges.map(({ start, end }) => {
@@ -176,30 +203,31 @@ function RoomRow({ room, today, nights, free, busy, onBook }) {
             const last = formatNight(end, language);
             return (
               <span key={start} className="block">
-                {t(`Free ${first} to ${last}`, `متاحة من ${first} إلى ${last}`)}
+                {t(`Available ${first} to ${last}`, `متاحة من ${first} إلى ${last}`)}
               </span>
             );
           })}
-          {ranges.length === 0 && t("No free nights", "لا توجد ليالٍ متاحة")}
+          {ranges.length === 0 && t("No nights available", "لا توجد ليالٍ متاحة")}
         </p>
       </div>
-      <div className="flex items-center gap-5">
-        <div className="text-end">
+      <div className="flex w-full items-center justify-between gap-5 sm:w-auto">
+        <div className="sm:text-end">
           <p className="text-lg font-semibold">
             <Price amount={nights > 0 ? nights * room.price_per_night : room.price_per_night} />
           </p>
           <p className="text-sm text-soft">
             {nights > 0
-              ? t(nights === 1 ? "for 1 night" : `for ${nights} nights`, nights === 1 ? "لليلة واحدة" : nights === 2 ? "لليلتين" : `عن ${nights} ${nights <= 10 ? "ليالٍ" : "ليلة"}`)
+              ? t(nights === 1 ? "for 1 night" : `for ${nights} nights`, `ل${countArabic(nights, ["ليلة واحدة", "ليلتين", "ليالٍ", "ليلة", "ليلة"])}`)
               : t("per night", "لليلة")}
           </p>
         </div>
         {onBook && (
-          <Button disabled={!free} busy={busy} onClick={onBook}>
-            {nights > 0 && !free ? t("Not free", "غير متاحة") : t("Book", "احجز")}
+          <Button kind={nights > 0 ? "main" : "outline"} disabled={nights > 0 && !free} busy={busy} onClick={onBook}>
+            {nights < 1 ? t("Choose dates", "اختر التاريخين") : free ? t("Book", "احجز") : t("Not available", "غير متاحة")}
           </Button>
         )}
       </div>
+      <ErrorNote error={error} className="w-full" />
     </li>
   );
 }

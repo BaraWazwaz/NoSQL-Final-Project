@@ -73,7 +73,7 @@ function SearchBox() {
   return (
     <form
       role="search"
-      className="mt-6 flex max-w-lg overflow-hidden rounded-md border-[1.5px] border-ink bg-white"
+      className="mt-6 flex max-w-lg rounded-md border-[1.5px] border-ink bg-white focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus"
       onSubmit={(event) => {
         event.preventDefault();
         const text = new FormData(event.currentTarget).get("q").trim();
@@ -87,11 +87,11 @@ function SearchBox() {
           name="q"
           maxLength={200}
           aria-label={words}
-          placeholder={words}
+          placeholder={t("Name or idea", "الاسم أو الفكرة")}
           className="h-13 w-full min-w-0 placeholder:text-soft focus:outline-none"
         />
       </label>
-      <button type="submit" className="bg-brand px-6 font-semibold text-white hover:bg-brand-dark">
+      <button type="submit" className="rounded-e-[4px] bg-brand px-6 font-semibold text-white hover:bg-brand-dark focus-visible:-outline-offset-5 focus-visible:outline-white">
         {t("Search", "بحث")}
       </button>
     </form>

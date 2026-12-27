@@ -13,7 +13,6 @@ const plex = IBM_Plex_Sans_Arabic({
 });
 
 export const metadata = {
-  title: "Palestinian Heritage",
   description: "Heritage sites, guided tours and guesthouses in Palestine",
 };
 

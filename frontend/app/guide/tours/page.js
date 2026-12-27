@@ -28,14 +28,15 @@ export default function MyToursPage() {
                 onChange={setView}
                 options={[
                   { value: "open", label: `${t("Upcoming", "القادمة")} (${open.length})` },
-                  { value: "closed", label: `${t("Finished and cancelled", "المنتهية والملغاة")} (${own.length - open.length})` },
+                  { value: "closed", label: `${t("Completed and cancelled", "المنتهية والملغاة")} (${own.length - open.length})` },
                 ]}
               />
+              <h2 className="sr-only">{t("Results", "النتائج")}</h2>
               <div className="mt-7">
                 {list.length ? (
                   <TourGrid>
                     {list.map((tour) => (
-                      <TourCard key={tour.id} tour={tour} href={`/guide/tours/${tour.id}`} />
+                      <TourCard key={tour.id} tour={tour} own href={`/guide/tours/${tour.id}`} />
                     ))}
                   </TourGrid>
                 ) : (

@@ -18,11 +18,11 @@ export default function GuidesPage() {
     <Page title={t("Guides", "المرشدون")}>
       <Field
         className="mb-8 max-w-sm"
-        label={t("Knows this site", "يعرف هذا الموقع")}
+        label={t("Site the guide knows", "موقع يعرفه المرشد")}
         value={site}
         onChange={(event) => setSite(event.target.value)}
         options={[
-          { value: "", label: t("Every site", "كل المواقع") },
+          { value: "", label: t("All sites", "كل المواقع") },
           ...(sites.data || []).map((place) => ({ value: place.id, label: pick(place.name) })),
         ]}
       />

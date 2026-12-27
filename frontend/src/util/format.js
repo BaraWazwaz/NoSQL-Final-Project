@@ -11,6 +11,9 @@ export const formatDate = (value, language) =>
 
 export const formatTime = (value, language) => format(value, language, { hour: "2-digit", minute: "2-digit", hour12: false });
 
+/** "11:00:42" */
+export const formatClock = (value, language) => format(value, language, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+
 /** "Fri, 22 Jan 2027, 11:00" */
 export const formatDateTime = (value, language) =>
   `${formatDate(value, language)}${language === "ar" ? "،" : ","} ${formatTime(value, language)}`;
@@ -19,12 +22,28 @@ export const formatDateTime = (value, language) =>
 export const formatNight = (value, language) =>
   format(value, language, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-export const formatMonth = (value, language) => format(value, language, { month: "short", year: "2-digit", timeZone: "UTC" });
+export const formatMonth = (value, language) => format(value, language, { month: "short", year: "numeric", timeZone: "UTC" });
 
 export const monthName = (number, language) => format(Date.UTC(2024, number - 1, 15), language, { month: "short", timeZone: "UTC" });
 
 /** 0 is Monday, as the API counts. 1 January 2024 was a Monday. */
 export const weekdayName = (number, language) => format(Date.UTC(2024, 0, 1 + number), language, { weekday: "short", timeZone: "UTC" });
+
+/** "17 Jan", a day of the charts. */
+export const formatDay = (value, language) => format(value, language, { day: "numeric", month: "short", timeZone: "UTC" });
+
+const PLURALS = new Intl.PluralRules("ar");
+
+/** Arabic counts five ways: countArabic(5, ["تقييم واحد", "تقييمان", "تقييمات", "تقييمًا", "تقييم"]) is "5 تقييمات". */
+export function countArabic(count, [one, two, few, many, other]) {
+  const form = PLURALS.select(count);
+  if (form === "one") return one;
+  if (form === "two") return two;
+  return `${count} ${{ few, many }[form] || other}`;
+}
+
+/** Puts a tour's date after its title. */
+export const withDate = (title, date, language) => `${title}${language === "ar" ? "،" : ","} ${formatDate(date, language)}`;
 
 export const formatNumber = (value, language) => new Intl.NumberFormat(LOCALES[language]).format(value);
 

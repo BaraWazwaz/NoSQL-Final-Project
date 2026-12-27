@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { cityName, formatNumber } from "@/util/format";
 import Icon from "./icon";
@@ -14,10 +14,22 @@ const KINDS = {
 };
 
 /** A button, or a link that looks like one when it gets `href`. */
-export function Button({ kind = "main", href, className = "", busy = false, disabled = false, type = "button", ...rest }) {
-  const look = `inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 py-2 text-center font-semibold transition-colors disabled:cursor-not-allowed disabled:border-transparent disabled:bg-line disabled:text-soft ${KINDS[kind]} ${className}`;
-  if (href) return <Link href={href} className={look} {...rest} />;
-  return <button type={type} disabled={disabled || busy} aria-busy={busy || undefined} className={look} {...rest} />;
+export function Button({ kind = "main", href, className = "", busy = false, disabled = false, type = "button", children, ...rest }) {
+  const look = `inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 py-2 text-center font-semibold transition-colors aria-busy:cursor-progress disabled:cursor-not-allowed disabled:border-transparent disabled:bg-line disabled:text-soft ${KINDS[kind]} ${className}`;
+  if (href) {
+    return (
+      <Link href={href} className={look} {...rest}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    // A busy button is not `disabled`, because that would take the keyboard focus away; useAction() ignores a second press.
+    <button type={type} disabled={disabled} aria-disabled={busy || undefined} aria-busy={busy || undefined} className={look} {...rest}>
+      {busy && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-current border-e-transparent motion-reduce:animate-none" />}
+      {children}
+    </button>
+  );
 }
 
 export function TextLink({ className = "", ...rest }) {
@@ -29,21 +41,34 @@ export function Wrap({ className = "", ...rest }) {
   return <div className={`mx-auto w-full max-w-6xl px-5 sm:px-8 ${className}`} {...rest} />;
 }
 
-function useTitle(title) {
+export function useTitle(title) {
   useEffect(() => {
     if (title) document.title = title;
   }, [title]);
 }
 
+let firstPage = true;
+
+/** A new page starts at its title, so a screen reader says where the person is. The first page of a visit starts at the top as usual. */
+function useTitleFocus() {
+  const heading = useRef(null);
+  useEffect(() => {
+    if (!firstPage && document.activeElement === document.body) heading.current.focus({ preventScroll: true });
+    firstPage = false;
+  }, []);
+  return heading;
+}
+
 /** A plain page: title, an optional line under it, and buttons at the end of the row. */
 export function Page({ title, note, actions, children }) {
   useTitle(title);
+  const heading = useTitleFocus();
   return (
     <Wrap className="py-8 sm:py-10">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-3xl leading-tight font-bold wrap-anywhere">{title}</h1>
-          {note && <p className="mt-1.5 text-soft">{note}</p>}
+          <h1 ref={heading} tabIndex={-1} className="text-3xl leading-tight font-bold wrap-anywhere outline-none rtl:leading-normal">{title}</h1>
+          {note && <div className="mt-1.5 text-soft">{note}</div>}
         </div>
         {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
       </div>
@@ -55,6 +80,7 @@ export function Page({ title, note, actions, children }) {
 /** A page about one thing: its picture across the top, then the title. */
 export function PicturePage({ photo, id, title, note, children }) {
   useTitle(title);
+  const heading = useTitleFocus();
   return (
     <>
       <div className="h-56 overflow-hidden sm:h-72">
@@ -62,8 +88,8 @@ export function PicturePage({ photo, id, title, note, children }) {
       </div>
       <div className="stitch" />
       <Wrap className="py-9">
-        <h1 className="text-3xl leading-tight font-bold wrap-anywhere sm:text-4xl">{title}</h1>
-        {note && <div className="mt-2 text-soft">{note}</div>}
+        <h1 ref={heading} tabIndex={-1} className="text-3xl leading-tight font-bold wrap-anywhere outline-none sm:text-4xl rtl:leading-normal">{title}</h1>
+        {note && <div className="mt-2 flex flex-col items-start gap-1.5 text-soft">{note}</div>}
         {children}
       </Wrap>
     </>
@@ -96,7 +122,7 @@ const STATUSES = {
   // tours
   SCHEDULED: ["Scheduled", "مجدولة", "olive"],
   RUNNING: ["Running now", "جارية الآن", "solid"],
-  COMPLETED: ["Completed", "مكتملة", "grey"],
+  COMPLETED: ["Completed", "منتهية", "grey"],
   // bookings
   PENDING_PAYMENT: ["Waiting for payment", "بانتظار الدفع", "red"],
   PAID: ["Paid", "مدفوع", "olive"],
@@ -132,12 +158,25 @@ export function Status({ value }) {
   );
 }
 
+/** `part` is how much of the star is reached: 1 or more fills it, from 0.25 up to 0.75 fills half. */
+function Star({ part, className }) {
+  if (part < 0.25 || part >= 0.75) return <Icon name={part >= 0.75 ? "starFull" : "star"} className={className} />;
+  return (
+    <span className="relative">
+      <Icon name="star" className={className} />
+      <span className="absolute inset-y-0 start-0 flex w-1/2 overflow-hidden">
+        <Icon name="starFull" className={className} />
+      </span>
+    </span>
+  );
+}
+
 export function Stars({ rating, className = "size-5" }) {
   const { t } = useLanguage();
   return (
     <span role="img" aria-label={t(`${rating} out of 5`, `${rating} من 5`)} className="inline-flex text-brand">
       {[1, 2, 3, 4, 5].map((n) => (
-        <Icon key={n} name={n <= Math.round(rating) ? "starFull" : "star"} className={className} />
+        <Star key={n} part={rating - n + 1} className={className} />
       ))}
     </span>
   );
@@ -148,7 +187,8 @@ export function Dialog({ title, onClose, children }) {
   const { t } = useLanguage();
   const box = useRef(null);
   const id = useId();
-  useEffect(() => {
+  // A layout effect, so the window closes while it is still on the page and the focus returns to the button that opened it.
+  useLayoutEffect(() => {
     const dialog = box.current;
     dialog.showModal();
     return () => dialog.close();
@@ -157,6 +197,13 @@ export function Dialog({ title, onClose, children }) {
     <dialog
       ref={box}
       aria-labelledby={id}
+      // Escape is handled here because Chrome closes the window on a second Escape whatever onCancel says.
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        onClose();
+      }}
+      // The back gesture on a phone.
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -196,10 +243,10 @@ export function Choices({ label, options, value, onChange }) {
 }
 
 /** A table that scrolls sideways on narrow screens. */
-export function Table({ head, children }) {
+export function Table({ label, head, wide = true, children }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-line">
-      <table className="w-full min-w-2xl text-start">
+    <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto rounded-md border border-line">
+      <table className={`w-full text-start ${wide ? "min-w-2xl" : ""}`}>
         <thead>
           <tr className="border-b border-ink text-sm">
             {head.map((name, i) => (

@@ -7,6 +7,7 @@ import fresh from "@/components/fresh";
 import InterestsField from "@/components/interests-field";
 import { sourceOf } from "@/components/photo";
 import { useLanguage, useSession } from "@/components/providers";
+import { Loaded } from "@/components/states";
 import { Button, Page } from "@/components/ui";
 import { patch } from "@/util/api";
 import { useApi } from "@/util/hooks";
@@ -76,7 +77,7 @@ function ProfilePage() {
           </>
         )}
         {visitor && <InterestsField value={interests} onChange={setInterests} />}
-        {guide && <PickMany label={t("Sites you know", "المواقع التي تعرفها")} options={sites.data || []} value={expertise} onChange={setExpertise} />}
+        {guide && <Loaded from={sites}>{(list) => <PickMany label={t("Sites you know", "المواقع التي تعرفها")} options={list} value={expertise} onChange={setExpertise} />}</Loaded>}
         {emptied && <p className="text-brand">{t("Keep at least one; an empty list is not saved.", "أبقِ خيارًا واحدًا على الأقل، فالقائمة الفارغة لا تُحفظ.")}</p>}
       </Form>
     </Page>

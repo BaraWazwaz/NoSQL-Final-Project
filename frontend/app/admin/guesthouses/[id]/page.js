@@ -11,7 +11,7 @@ import PlaceForm from "@/components/place-form";
 import { useLanguage } from "@/components/providers";
 import { Button, Page, Price, Section, TextLink } from "@/components/ui";
 import { post, put, remove } from "@/util/api";
-import { formatNight } from "@/util/format";
+import { countArabic, formatNight } from "@/util/format";
 import { useApi } from "@/util/hooks";
 
 function EditGuesthousePage() {
@@ -26,12 +26,7 @@ function EditGuesthouse({ house, reload }) {
   return (
     <Page
       title={pick(house.name)}
-      note={<TextLink href={`/guesthouses/${house.id}`}>{t("See the public page", "عرض الصفحة العامة")}</TextLink>}
-      actions={
-        <DeletePlace api="/guesthouses" place={house} backTo={list}>
-          {t("Its rooms and contacts are deleted too.", "تُحذف غرفه وجهات التواصل أيضًا.")}
-        </DeletePlace>
-      }
+      note={<TextLink href={`/guesthouses/${house.id}`}>{t("See the public page", "عرض صفحة بيت الضيافة")}</TextLink>}
     >
       <div className="flex max-w-3xl flex-col gap-14">
         <Rooms house={house} reload={reload} />
@@ -46,6 +41,9 @@ function EditGuesthouse({ house, reload }) {
           />
         </Section>
       </div>
+      <DeletePlace api="/guesthouses" place={house} backTo={list} label={t("Delete guesthouse", "حذف بيت الضيافة")}>
+        {t("Its rooms and contacts are deleted too.", "تُحذف غرفه ووسائل التواصل أيضًا.")}
+      </DeletePlace>
     </Page>
   );
 }
@@ -69,25 +67,26 @@ function Rooms({ house, reload }) {
                 <div className="min-w-48 flex-1">
                   <p className="font-semibold">{pick(room.name)}</p>
                   <p className="text-soft">
-                    {t(`Sleeps ${room.persons_per_room}`, `تتسع لـ ${room.persons_per_room}`)}, <Price amount={room.price_per_night} />{" "}
+                    {t(`Sleeps ${room.persons_per_room},`, `تتسع ل${countArabic(room.persons_per_room, ["شخص واحد", "شخصين", "أشخاص", "شخصًا", "شخص"])}،`)} <Price amount={room.price_per_night} />{" "}
                     {t("per night", "لليلة")}
                   </p>
                   <p className="text-sm text-soft">
                     {room.available_dates.length
                       ? room.available_dates.map(({ start, end }) => (
                           <span key={start} className="block">
-                            {t(`Free ${formatNight(start, language)} to ${formatNight(end, language)}`, `متاحة من ${formatNight(start, language)} إلى ${formatNight(end, language)}`)}
+                            {t(`Available ${formatNight(start, language)} to ${formatNight(end, language)}`, `متاحة من ${formatNight(start, language)} إلى ${formatNight(end, language)}`)}
                           </span>
                         ))
-                      : t("No free nights", "لا توجد ليالٍ متاحة")}
+                      : t("No nights available", "لا توجد ليالٍ متاحة")}
                   </p>
                 </div>
                 <div className="flex gap-3">
-                  <Button kind="outline" onClick={() => setEditing(room.id)}>
+                  <Button kind="outline" aria-label={t(`Edit ${pick(room.name)}`, `تعديل ${pick(room.name)}`)} onClick={() => setEditing(room.id)}>
                     {t("Edit", "تعديل")}
                   </Button>
                   <ConfirmButton
                     label={t("Delete", "حذف")}
+                    aria-label={t(`Delete ${pick(room.name)}`, `حذف ${pick(room.name)}`)}
                     title={t(`Delete ${pick(room.name)}?`, `حذف ${pick(room.name)}؟`)}
                     confirmLabel={t("Delete room", "حذف الغرفة")}
                     onConfirm={async () => {
@@ -108,7 +107,7 @@ function Rooms({ house, reload }) {
           <RoomForm house={house} onDone={done} onClose={() => setEditing(null)} />
         ) : (
           <Button kind="outline" onClick={() => setEditing("new")}>
-            {t("Add a room", "أضف غرفة")}
+            {t("Add a room", "إضافة غرفة")}
           </Button>
         )}
       </div>
@@ -123,6 +122,7 @@ function RoomForm({ house, room, onDone, onClose }) {
   const base = `/guesthouses/${house.id}/rooms`;
   return (
     <Form
+      focusFirst
       submitLabel={room ? t("Save room", "حفظ الغرفة") : t("Add room", "إضافة الغرفة")}
       onSend={async (fields) => {
         const body = { ...fields, photo_urls: photos };
@@ -130,7 +130,7 @@ function RoomForm({ house, room, onDone, onClose }) {
         onDone();
       }}
       extra={
-        <Button kind="outline" onClick={onClose}>
+        <Button kind="outline" data-leave onClick={onClose}>
           {t("Go back", "رجوع")}
         </Button>
       }
@@ -140,9 +140,9 @@ function RoomForm({ house, room, onDone, onClose }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("People", "عدد الأشخاص")} name="persons_per_room" type="number" min={1} max={20} required defaultValue={room?.persons_per_room} />
         <Field label={t("Price per night (₪)", "السعر لليلة (₪)")} name="price_per_night" type="number" min={0} max={100000} required defaultValue={room?.price_per_night} />
-        <Field label={t("First free night", "أول ليلة متاحة")} name="available_from" type="date" required value={from} onChange={(event) => setFrom(event.target.value)} />
+        <Field label={t("First available night", "أول ليلة متاحة")} name="available_from" type="date" required value={from} onChange={(event) => setFrom(event.target.value)} />
         <Field
-          label={t("Last free night", "آخر ليلة متاحة")}
+          label={t("Last available night", "آخر ليلة متاحة")}
           name="available_to"
           type="date"
           required
@@ -151,7 +151,7 @@ function RoomForm({ house, room, onDone, onClose }) {
         />
       </div>
       {room && <p className="text-sm text-soft">{t("Nights that are already booked stay taken.", "تبقى الليالي المحجوزة محجوزة.")}</p>}
-      <PhotosField label={t("Photos", "الصور")} value={photos} onChange={setPhotos} artId="room" />
+      <PhotosField label={t("Photos, optional", "الصور، اختيارية")} value={photos} onChange={setPhotos} artId="room" />
     </Form>
   );
 }
@@ -170,7 +170,7 @@ function Contacts({ house, reload }) {
   };
   const isPhone = method === "PHONE" || method === "WHATSAPP";
   return (
-    <Section title={t("Contacts", "جهات التواصل")}>
+    <Section title={t("Contacts", "وسائل التواصل")}>
       <ul className="divide-y divide-line border-y border-line">
         {house.contacts.map((contact, i) => (
           <li key={i} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -182,7 +182,8 @@ function Contacts({ house, reload }) {
             </span>
             <ConfirmButton
               label={t("Remove", "إزالة")}
-              title={t("Remove this contact?", "إزالة جهة التواصل هذه؟")}
+              aria-label={t(`Remove ${pick(contact.line_name)}`, `إزالة ${pick(contact.line_name)}`)}
+              title={t("Remove this contact?", "إزالة وسيلة التواصل هذه؟")}
               confirmLabel={t("Remove", "إزالة")}
               onConfirm={async () => {
                 await remove(`/guesthouses/${house.id}/contacts/${i}`);
@@ -197,14 +198,15 @@ function Contacts({ house, reload }) {
       <div className="mt-5">
         {adding ? (
           <Form
-            submitLabel={t("Add contact", "إضافة جهة التواصل")}
+            focusFirst
+            submitLabel={t("Add contact", "إضافة وسيلة التواصل")}
             onSend={async (fields) => {
               await post(`/guesthouses/${house.id}/contacts`, fields);
               setAdding(false);
               reload();
             }}
             extra={
-              <Button kind="outline" onClick={() => setAdding(false)}>
+              <Button kind="outline" data-leave onClick={() => setAdding(false)}>
                 {t("Go back", "رجوع")}
               </Button>
             }
@@ -232,7 +234,7 @@ function Contacts({ house, reload }) {
           </Form>
         ) : (
           <Button kind="outline" onClick={() => setAdding(true)}>
-            {t("Add a contact", "أضف جهة تواصل")}
+            {t("Add a contact", "إضافة وسيلة تواصل")}
           </Button>
         )}
       </div>

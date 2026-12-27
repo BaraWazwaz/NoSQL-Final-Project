@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { formatDateTime } from "@/util/format";
+import { countArabic, formatDateTime } from "@/util/format";
 import Photo, { Avatar } from "./photo";
 import { useLanguage } from "./providers";
 import { City, Price, Status } from "./ui";
@@ -29,23 +29,23 @@ export function PlaceCard({ place, base }) {
 export function SeatsLeft({ seats }) {
   const { t } = useLanguage();
   if (seats === 0) return <span className="font-semibold text-soft">{t("Full", "اكتمل العدد")}</span>;
-  const arabic = seats === 1 ? "بقي مقعد واحد" : seats === 2 ? "بقي مقعدان" : seats <= 10 ? `بقي ${seats} مقاعد` : `بقي ${seats} مقعدًا`;
+  const arabic = `بقي ${countArabic(seats, ["مقعد واحد", "مقعدان", "مقاعد", "مقعدًا", "مقعد"])}`;
   return <span className="font-semibold text-olive">{t(seats === 1 ? "1 seat left" : `${seats} seats left`, arabic)}</span>;
 }
 
-/** A tour of a list. `href` changes where it leads (a guide opens the page that runs the tour). */
-export function TourCard({ tour, href = `/tours/${tour.id}` }) {
+/** A tour of a list. `href` changes where it leads (a guide opens the page that runs the tour); `own` leaves out the guide's name. */
+export function TourCard({ tour, href = `/tours/${tour.id}`, own = false }) {
   const { pick, language, t } = useLanguage();
   return (
     <li>
       <Link href={href} className="group flex gap-4">
         <Photo photo={tour.photo} id={tour.id} className="size-28 shrink-0 rounded-md sm:size-32" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <h3 className="text-[1.0625rem] leading-snug font-semibold group-hover:underline">{pick(tour.title)}</h3>
+          <h3 className="text-[1.0625rem] leading-snug font-semibold rtl:leading-relaxed group-hover:underline">{pick(tour.title)}</h3>
           <span className="text-[0.9375rem] text-soft">
             {formatDateTime(tour.starts_at, language)}
           </span>
-          <span className="text-[0.9375rem] text-soft">{t(`With ${pick(tour.guide.name)}`, `مع ${pick(tour.guide.name)}`)}</span>
+          {!own && <span className="text-[0.9375rem] text-soft">{t(`With ${pick(tour.guide.name)}`, `مع ${pick(tour.guide.name)}`)}</span>}
           <span className="mt-auto flex flex-wrap items-center justify-between gap-x-3 pt-1 text-[0.9375rem]">
             <span className="font-semibold">
               <Price amount={tour.price_per_person} />

@@ -50,16 +50,15 @@ export default function PlaceForm({ api, place, backTo, onSaved, showSaved }) {
         required
         maxLength={80}
         defaultValue={place?.city}
-        dir="auto"
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("Latitude", "خط العرض")} name="lat" type="number" step="any" min={-90} max={90} required defaultValue={place?.location.lat} dir="ltr" />
-        <Field label={t("Longitude", "خط الطول")} name="lng" type="number" step="any" min={-180} max={180} required defaultValue={place?.location.lng} dir="ltr" />
+        <Field label={t("Latitude", "خط العرض")} name="lat" type="number" step="any" min={-90} max={90} required defaultValue={place?.location.lat} dir="ltr" hint={t("Example: 31.7043. Right-click the place on Google Maps to copy it.", "مثال: 31.7043. انقر بالزر الأيمن على المكان في خرائط Google لنسخه.")} />
+        <Field label={t("Longitude", "خط الطول")} name="lng" type="number" step="any" min={-180} max={180} required defaultValue={place?.location.lng} dir="ltr" hint={t("Example: 35.2024", "مثال: 35.2024")} />
       </div>
       {isHouse && <Services value={services} onChange={setServices} />}
-      <PickMany label={t("Nearby sites", "مواقع قريبة")} options={others(sites)} value={nearbySites} onChange={setNearbySites} />
-      <PickMany label={t("Nearby guesthouses", "بيوت ضيافة قريبة")} options={others(houses)} value={nearbyHouses} onChange={setNearbyHouses} />
-      <PhotosField label={t("Photos", "الصور")} value={photos} onChange={setPhotos} artId={place?.id} />
+      <PickMany label={t("Nearby sites, optional", "مواقع قريبة، اختيارية")} options={others(sites)} value={nearbySites} onChange={setNearbySites} />
+      <PickMany label={t("Nearby guesthouses, optional", "بيوت ضيافة قريبة، اختيارية")} options={others(houses)} value={nearbyHouses} onChange={setNearbyHouses} />
+      <PhotosField label={t("Photos, optional", "الصور، اختيارية")} value={photos} onChange={setPhotos} artId={place?.id} />
     </Form>
   );
 }
@@ -69,10 +68,10 @@ function Services({ value, onChange }) {
   const change = (index, language, text) => onChange(value.map((service, i) => (i === index ? { ...service, [language]: text } : service)));
   return (
     <fieldset>
-      <legend className="mb-2 font-semibold">{t("Services", "الخدمات")}</legend>
+      <legend className="mb-2 font-semibold">{t("Services, optional", "الخدمات، اختيارية")}</legend>
       <div className="flex flex-col gap-3">
         {value.map((service, i) => (
-          <div key={i} className="flex flex-wrap gap-3">
+          <div key={i} className="grid grid-cols-2 gap-3 max-sm:border-b max-sm:border-line max-sm:pb-3 sm:grid-cols-[1fr_1fr_auto]">
             <input
               aria-label={t(`Service ${i + 1} in English`, `الخدمة ${i + 1} بالإنجليزية`)}
               placeholder="Breakfast"
@@ -80,7 +79,7 @@ function Services({ value, onChange }) {
               dir="ltr"
               value={service.en || ""}
               onChange={(event) => change(i, "en", event.target.value)}
-              className="field min-w-32 flex-1"
+              className="field"
             />
             <input
               aria-label={t(`Service ${i + 1} in Arabic`, `الخدمة ${i + 1} بالعربية`)}
@@ -89,16 +88,16 @@ function Services({ value, onChange }) {
               dir="rtl"
               value={service.ar || ""}
               onChange={(event) => change(i, "ar", event.target.value)}
-              className="field min-w-32 flex-1"
+              className="field"
             />
-            <Button kind="outline" onClick={() => onChange(value.filter((_, other) => other !== i))}>
+            <Button kind="outline" className="max-sm:justify-self-start" aria-label={t(`Remove service ${i + 1}`, `إزالة الخدمة ${i + 1}`)} onClick={() => onChange(value.filter((_, other) => other !== i))}>
               {t("Remove", "إزالة")}
             </Button>
           </div>
         ))}
         {value.length < 30 && (
           <Button kind="outline" className="self-start" onClick={() => onChange([...value, { en: "", ar: "" }])}>
-            {t("Add a service", "أضف خدمة")}
+            {t("Add a service", "إضافة خدمة")}
           </Button>
         )}
       </div>

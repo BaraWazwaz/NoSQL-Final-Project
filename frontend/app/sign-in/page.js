@@ -15,6 +15,7 @@ export default function SignInPage() {
     <Page title={t("Sign in", "تسجيل الدخول")}>
       <div className="max-w-md">
         <Form
+          guard={false}
           submitLabel={t("Sign in", "تسجيل الدخول")}
           onSend={async ({ id }) => {
             const account = await get("/accounts/me", { accountId: id.trim() });
@@ -28,6 +29,7 @@ export default function SignInPage() {
             name="id"
             required
             pattern="\s*[A-Za-z0-9_\-]{1,64}\s*"
+            title={t("Letters, numbers, - and _ only. It is not your email.", "أحرف إنجليزية وأرقام و- و_ فقط، وليس بريدك الإلكتروني.")}
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}

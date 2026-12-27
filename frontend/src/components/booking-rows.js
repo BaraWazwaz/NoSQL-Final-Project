@@ -24,8 +24,8 @@ export default function BookingRows({ bookings, base, showVisitor = false }) {
           <Link href={`${base}/${booking.id}`} className="group flex items-center gap-4 py-4">
             <Photo id={booking.listing.id} className="h-16 w-24 shrink-0 rounded-md max-sm:hidden" />
             <span className="min-w-0 flex-1">
-              <span className="block font-title font-semibold group-hover:underline">{pick(booking.listing.title)}</span>
-              {showVisitor && <span className="block">{pick(booking.visitor.name)}</span>}
+              <span className="block font-title font-semibold group-hover:underline">{pick(showVisitor ? booking.visitor.name : booking.listing.title)}</span>
+              {showVisitor && <span className="block">{pick(booking.listing.title)}</span>}
               <span className="block text-[0.9375rem] text-soft">
                 <BookingDates booking={booking} />
               </span>

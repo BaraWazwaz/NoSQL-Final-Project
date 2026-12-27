@@ -26,26 +26,26 @@ export default function AccountsPage() {
         value={role}
         onChange={(event) => setRole(event.target.value)}
         options={[
-          { value: "", label: t("Every role", "كل الأدوار") },
+          { value: "", label: t("All roles", "كل الأدوار") },
           ...Object.entries(ROLE_NAMES).map(([value, label]) => ({ value, label: t(...label) })),
         ]}
       />
       <Loaded from={accounts}>
         {(list) =>
           list.length ? (
-            <Table head={[t("Name", "الاسم"), t("Role", "الدور"), t("Account ID", "معرّف الحساب")]}>
+            <Table wide={false} label={t("Accounts", "الحسابات")} head={[t("Name", "الاسم"), t("Role", "الدور")]}>
               {list.map((person) => (
                 <tr key={person.id}>
                   <td>
                     <span className="flex items-center gap-3 font-semibold">
                       <Avatar person={person} className="size-10 text-sm" />
-                      {pick(person.name)}
+                      <span className="min-w-0">
+                        <span className="block">{pick(person.name)}</span>
+                        <bdi className="block text-sm font-normal text-soft wrap-anywhere">{person.id}</bdi>
+                      </span>
                     </span>
                   </td>
                   <td>{t(...ROLE_NAMES[person.role])}</td>
-                  <td>
-                    <bdi className="text-soft">{person.id}</bdi>
-                  </td>
                 </tr>
               ))}
             </Table>

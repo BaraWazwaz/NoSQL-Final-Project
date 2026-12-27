@@ -23,7 +23,7 @@ function Guide({ guide }) {
   const tours = useApi(`/tours?from_date=${now}`);
   const reviews = useApi(`/reviews?target_id=${guide.id}`);
   return (
-    <Page title={pick(guide.name)}>
+    <Page title={pick(guide.name)} note={reviews.data?.length > 0 && <RatingLine average={averageOf(reviews.data)} count={reviews.data.length} />}>
       <div className="flex flex-col gap-12">
         <div className="flex flex-wrap items-start gap-6">
           <Avatar person={guide} className="size-24 text-3xl" />

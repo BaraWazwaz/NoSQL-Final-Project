@@ -11,7 +11,7 @@ function NewSitePage() {
   const router = useRouter();
   return (
     <Page title={t("New site", "موقع جديد")}>
-      <PlaceForm api="/sites" backTo="/admin/sites" onSaved={(site) => router.replace(`/sites/${site.id}`)} />
+      <PlaceForm api="/sites" backTo="/admin/sites" onSaved={(site) => router.replace(`/admin/sites/${site.id}`)} />
     </Page>
   );
 }

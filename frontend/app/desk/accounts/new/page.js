@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import AccountId from "@/components/account-id";
 import { BilingualField, Field, Form, PhotosField, PickMany } from "@/components/fields";
 import fresh from "@/components/fresh";
 import { useLanguage, useSession } from "@/components/providers";
@@ -36,9 +37,7 @@ function NewAccountPage() {
           <p>
             {t(`Give ${pick(created.name)} this account ID to sign in.`, `أعطِ ${pick(created.name)} معرّف الحساب هذا لتسجيل الدخول.`)}
           </p>
-          <p dir="ltr" className="w-full rounded-md bg-olive-tint p-4 text-center text-xl font-semibold wrap-anywhere select-all">
-            {created.id}
-          </p>
+          <AccountId id={created.id} />
           <Button href="/desk/accounts" onClick={() => setCreated(null)}>
             {t("Back to accounts", "العودة إلى الحسابات")}
           </Button>
@@ -74,9 +73,9 @@ function NewAccountPage() {
         <Field label={t("Email", "البريد الإلكتروني")} name="email" type="email" required maxLength={120} dir="ltr" />
         {guide && (
           <>
-            <BilingualField label={t("About the guide", "نبذة عن المرشد")} name="bio" rows={3} maxLength={2000} />
-            <PickMany label={t("Sites this guide knows", "المواقع التي يعرفها")} options={sites.data || []} value={expertise} onChange={setExpertise} />
-            <PhotosField label={t("Photo", "الصورة")} value={photo} onChange={setPhoto} max={1} />
+            <BilingualField label={t("About the guide, optional", "نبذة عن المرشد، اختيارية")} name="bio" rows={3} maxLength={2000} />
+            <PickMany label={t("Sites this guide knows, optional", "المواقع التي يعرفها، اختيارية")} options={sites.data || []} value={expertise} onChange={setExpertise} />
+            <PhotosField label={t("Photo, optional", "الصورة، اختيارية")} value={photo} onChange={setPhoto} max={1} />
           </>
         )}
       </Form>
