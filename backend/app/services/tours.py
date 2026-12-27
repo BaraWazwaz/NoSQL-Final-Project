@@ -127,11 +127,12 @@ class TourService:
         return get_tour_or_raise(self.repositories, id), count
 
     def list_tours(
-        self, site_id: str | None, guide_id: str | None, status: TourStatus | None, starting_after: datetime | None
+        self, site_id: str | None, status: TourStatus | None, from_date: datetime | None, to_date: datetime | None
     ) -> list[TourRef]:
-        """Soonest first. One of site, guide and status at a time (the database keeps one index per combination)."""
-        if sum(f is not None for f in (site_id, guide_id, status)) > 1:
-            raise Invalid("Filter tours by one of site_id, guide_id and status at a time")
+        """Soonest first. One of site and status at a time (the database keeps one index per combination); from_date and
+        to_date bound the start."""
+        if site_id is not None and status is not None:
+            raise Invalid("Filter tours by site_id or by status, not both")
         self.bookings.expire_due()  # expired holds give their seats back first
-        tours = self.repositories.tours.list_tours(site_id, guide_id, status, starting_after)
+        tours = self.repositories.tours.list_tours(site_id, status, from_date, to_date)
         return [tour_ref(t) for t in tours]

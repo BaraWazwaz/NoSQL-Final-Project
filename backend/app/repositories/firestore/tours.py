@@ -18,12 +18,12 @@ class FirestoreTourRepository(FirestoreCollection[Tour], abstract.TourRepository
     def to_stored_document(self, entity):
         return super().to_stored_document(entity) | {"site_ids": [s.id for s in entity.sites]}
 
-    def list_tours(self, site_id, guide_id, status, starting_after):
+    def list_tours(self, site_id, status, from_date, to_date):
         return self.find_documents(
             ("site_ids", "array_contains", site_id),
-            ("guide.id", "==", guide_id),
             ("status", "==", status),
-            ("starts_at", ">=", starting_after),
+            ("starts_at", ">=", from_date),
+            ("starts_at", "<=", to_date),
             order_by="starts_at",
         )
 

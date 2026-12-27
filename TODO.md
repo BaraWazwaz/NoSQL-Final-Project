@@ -9,7 +9,6 @@ Tours, bookings and reviews filter by one field and sort by another inside Fires
 | Collection | Fields |
 |---|---|
 | tours | `site_ids` (array contains) + `starts_at` ascending |
-| tours | `guide.id` + `starts_at` ascending |
 | tours | `status` + `starts_at` ascending |
 | bookings | `visitor.id` + `window_start` ascending |
 | bookings | `listing.id` + `window_start` ascending |

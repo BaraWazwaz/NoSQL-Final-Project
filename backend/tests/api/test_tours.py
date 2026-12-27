@@ -71,14 +71,16 @@ def test_aborting_a_running_tour_refunds_everyone(world: Api):
 
 def test_tour_filters(world: Api):
     w = world
-    a, b = w.make_tour(), w.make_tour(guide=w.guide2, days=20)
+    a, b = w.make_tour(), w.make_tour(days=20)
     w.client.post(f"/tours/{a}/start", headers=w.h(w.guide))
     get = lambda q: [t["id"] for t in w.client.get(f"/tours?{q}", headers=w.h(w.visitors[0])).json()]  # noqa: E731
     assert sorted(get("")) == sorted([a, b])
-    assert get(f"guide_id={w.guide2}") == [b]
     assert get("status=RUNNING") == [a]
     assert get(f"site_id={w.site}") == [a, b]  # soonest first
     assert get(f"from_date={(w.clock.now() + timedelta(days=15)).isoformat().replace('+', '%2B')}") == [b]
+    day = lambda n: (w.clock.now() + timedelta(days=n)).isoformat().replace("+", "%2B")  # noqa: E731
+    assert get(f"to_date={day(15)}") == [a]
+    assert get(f"from_date={day(15)}&to_date={day(25)}") == [b]
     assert w.client.get(f"/tours?site_id={w.site}&status=RUNNING", headers=w.h(w.visitors[0])).status_code == 422
 
 

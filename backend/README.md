@@ -114,7 +114,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 | For you | `GET /sites/recommended`, `GET /guesthouses/recommended`: best match with the signed-in visitor's `interests` first (`PATCH /accounts/{id}` changes them). Empty when the profile has no interests or nothing fits; `403` for other roles |
 | Sites | `GET /sites?city=` (the start of a word of the city), `/sites/search?q=`, `/sites/{id}`, `/sites/{id}/details` (site, guides, upcoming tours, 5 newest reviews, rating) |
 | Guesthouses | `GET /guesthouses` (same filters), `/search?q=`, `/{id}`: rooms with free nights, contacts, nearby, rating. There are no room routes for visitors: rooms are read inside the guesthouse |
-| Guides, tours | `GET /guides?site_id=`, `GET /tours?` one of `site_id=`, `guide_id=`, `status=` (soonest first; `from_date=` hides earlier ones), `GET /tours/{id}` |
+| Guides, tours | `GET /guides?site_id=`, `GET /tours?` `site_id=` or `status=` (not both), `from_date=` and `to_date=` bound the start; soonest first, `GET /tours/{id}` |
 | My bookings | `GET /bookings?` one of `visitor_id=` (desk), `listing_id=`, `status=`; soonest first; visitors get their own, unfiltered |
 | Reviews | `GET /reviews?target_id=` (newest first), `POST /reviews`, `PATCH`/`DELETE /reviews/{id}` |
 | Guide | `POST /tours`, `PUT /tours/{id}`, `GET /bookings?listing_id=<own tour>`, `POST /bookings/{id}/attend`, `POST /tours/{id}/start\|complete\|cancel`, `PATCH /accounts/{id}` |

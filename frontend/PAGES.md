@@ -31,9 +31,9 @@ What to build so every backend call has a screen and every role can do its job. 
 | Site page | Name, photos, description, map, nearby sites and guesthouses, the guides who know it, upcoming tours (Book buttons), the newest reviews and the average rating. One call fills all of it and counts one view | `GET /sites/{id}/details` |
 | Guesthouses | Same as Sites, for guesthouses | `GET /guesthouses?city=`, `GET /guesthouses/search?q=` |
 | Guesthouse page | Photos, description, map, services, contact lines, rating, and the rooms with their free nights; a date picker and a Book button per room | `GET /guesthouses/{id}` (rooms, contacts and rating are inside) |
-| Tours | Upcoming tours, soonest first. Filter by site, guide or status (**one at a time**; two together is a 422) | `GET /tours`, `GET /tours?site_id=`, `?guide_id=`, `?status=`, `?from_date=` |
+| Tours | Upcoming tours, soonest first. Filter by site **or** status (one at a time; both together is a 422) and by a date range. Every card carries its `guide`, so "tours of this guide" is a filter in the browser | `GET /tours`, `GET /tours?site_id=`, `?status=`, `?from_date=&to_date=` |
 | Tour page | Title, description, sites visited, guide (link), start and end, price, **seats left**, Book button, reviews | `GET /tours/{id}`, `GET /reviews?target_id=<tour id>` |
-| Guide profile | Bio, photo, the sites they know, their tours and their reviews | `GET /guides/{id}`, `GET /tours?guide_id=`, `GET /reviews?target_id=<guide id>` |
+| Guide profile | Bio, photo, the sites they know, their tours and their reviews | `GET /guides/{id}`, `GET /tours` (keep the ones whose `guide.id` matches), `GET /reviews?target_id=<guide id>` |
 | Guides | Cards, optional "knows this site" filter | `GET /guides?site_id=` |
 | Book | See *Booking flow* below | `POST /bookings` |
 | My bookings | Own bookings, soonest first, each with its status and the buttons its status allows (Pay, Cancel). The list takes **no filter** for visitors; filter on the page if needed | `GET /bookings`, `GET /bookings/{id}` |
@@ -53,7 +53,7 @@ What to build so every backend call has a screen and every role can do its job. 
 
 | Page | What it shows | Calls |
 |---|---|---|
-| My tours | Own tours (soonest first) with status | `GET /tours?guide_id=<my id>` |
+| My tours | `GET /tours`, then keep the cards whose `guide.id` is the signed-in guide (there is no guide filter on the server: the list is small) | `GET /tours` |
 | Create / edit tour | Title, description, sites (at least one), start, end, capacity, price per person, photos. Editing only while `SCHEDULED`, and not below the seats already booked | `POST /tours`, `PUT /tours/{id}` |
 | Run a tour | The list of booked visitors; tick the ones who showed up, then Start, later Complete. Cancel refunds everybody in full | `GET /bookings?listing_id=<tour id>`, `POST /bookings/{id}/attend`, `POST /tours/{id}/start`, `/complete`, `/cancel` |
 | My profile | As above, plus expertise sites | `PATCH /accounts/{id}` |

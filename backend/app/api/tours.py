@@ -24,17 +24,17 @@ def seen_by(view: TourView, actor: Account) -> TourView:
     "/tours",
     tags=["Tours"],
     response_model=list[TourRef],
-    summary="Soonest first; filter by one of site_id, guide_id, status; from_date hides earlier tours",
+    summary="Soonest first; filter by site_id or status (not both); from_date and to_date bound the start",
 )
 def list_tours(
     services: AppServicesDep,
     actor: Actor,
     site_id: str | None = None,
-    guide_id: str | None = None,
     status: TourStatus | None = None,
     from_date: datetime | None = None,
+    to_date: datetime | None = None,
 ):
-    return services.tours.list_tours(site_id, guide_id, status, from_date)
+    return services.tours.list_tours(site_id, status, from_date, to_date)
 
 
 @router.get("/tours/{id}", tags=["Tours"], response_model=TourView, summary="Detail; counts as a view")

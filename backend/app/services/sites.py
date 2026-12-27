@@ -130,7 +130,7 @@ class SiteService:
             "guides": [guide_ref(g).model_dump(mode="json") for g in self.repositories.accounts.list_guides(id)],
             "upcoming_tours": [
                 tour_ref(t).model_dump(mode="json")
-                for t in self.repositories.tours.list_tours(id, None, None, self.context.now())
+                for t in self.repositories.tours.list_tours(id, None, self.context.now(), None)
                 if t.status == TourStatus.SCHEDULED
             ],
             "reviews": [

@@ -23,12 +23,12 @@ class TourRepository(Referable):
     def list_tours(
         self,
         site_id: str | None,
-        guide_id: str | None,
         status: TourStatus | None,
-        starting_after: datetime | None,
+        from_date: datetime | None,
+        to_date: datetime | None,
     ) -> list[Tour]:
         """Soonest first (by starts_at). `site_id` matches tours whose `sites` contain it. The callers pass at most one of
-        `site_id`, `guide_id` and `status`; `starting_after` only keeps tours that start at or after it."""
+        `site_id` and `status`; `from_date` and `to_date` keep the tours that start between them (both ends included)."""
 
     @abstractmethod
     def add_participant(self, id: str, visitor: VisitorRef) -> None:

@@ -11,8 +11,8 @@ from app.models.enums import TourStatus
 from .samples import text, tour
 
 
-def ids(tours, site_id=None, guide_id=None, status=None, starting_after=None):
-    return [t.id for t in tours.list_tours(site_id, guide_id, status, starting_after)]
+def ids(tours, site_id=None, status=None, from_date=None, to_date=None):
+    return [t.id for t in tours.list_tours(site_id, status, from_date, to_date)]
 
 
 def visitor(id):
@@ -30,9 +30,10 @@ def test_tours_are_listed_soonest_first_with_one_filter(tours):
 
     assert ids(tours) == ["t3", "t1", "t2"]
     assert ids(tours, site_id="s2") == ["t2"]
-    assert ids(tours, guide_id="g2") == ["t2"]
     assert ids(tours, status=TourStatus.COMPLETED) == ["t3"]
-    assert ids(tours, starting_after=tour("x", day=0).starts_at) == ["t1", "t2"]
+    assert ids(tours, from_date=tour("x", day=0).starts_at) == ["t1", "t2"]
+    assert ids(tours, to_date=tour("x", day=5).starts_at) == ["t3", "t1"]
+    assert ids(tours, site_id="s2", from_date=tour("x", day=0).starts_at, to_date=tour("x", day=20).starts_at) == ["t2"]
 
 
 def test_seats_are_one_per_visitor_never_more_than_the_capacity_and_given_back(tours):

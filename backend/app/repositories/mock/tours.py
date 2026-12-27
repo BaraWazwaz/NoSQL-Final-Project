@@ -11,16 +11,16 @@ from .store import InMemoryCollection, copies, lock
 
 @traced
 class MockTourRepository(InMemoryCollection[Tour], abstract.TourRepository):
-    def list_tours(self, site_id, guide_id, status, starting_after):
+    def list_tours(self, site_id, status, from_date, to_date):
         rows = self.all()
         if site_id:
             rows = [t for t in rows if any(site.id == site_id for site in t.sites)]
-        if guide_id:
-            rows = [t for t in rows if t.guide.id == guide_id]
         if status:
             rows = [t for t in rows if t.status == status]
-        if starting_after:
-            rows = [t for t in rows if t.starts_at >= starting_after]
+        if from_date:
+            rows = [t for t in rows if t.starts_at >= from_date]
+        if to_date:
+            rows = [t for t in rows if t.starts_at <= to_date]
         return copies(sorted(rows, key=lambda t: t.starts_at))
 
     def add_participant(self, id, visitor: VisitorRef):
