@@ -109,7 +109,7 @@ class SiteService:
         return [place_ref(p) for p in self.repositories.sites.list_by_city(city)]
 
     def search(self, q: str) -> list[PlaceRef]:
-        ids = self.repositories.search.search(SearchKind.SITE, q, SEARCH_CAP)
+        ids = self.context.search_ids(SearchKind.SITE, q, SEARCH_CAP)
         return [place_ref(p) for p in self.repositories.sites.get_many_by_ids(ids)]
 
     def recommended(self, actor: Account) -> list[PlaceRef]:

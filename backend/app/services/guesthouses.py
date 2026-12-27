@@ -99,7 +99,7 @@ class GuestHouseService:
         return [place_ref(p) for p in self.repositories.guesthouses.list_by_city(city)]
 
     def search(self, q: str) -> list[PlaceRef]:
-        ids = self.repositories.search.search(SearchKind.GUESTHOUSE, q, SEARCH_CAP)
+        ids = self.context.search_ids(SearchKind.GUESTHOUSE, q, SEARCH_CAP)
         return [place_ref(p) for p in self.repositories.guesthouses.get_many_by_ids(ids)]
 
     def recommended(self, actor: Account) -> list[PlaceRef]:

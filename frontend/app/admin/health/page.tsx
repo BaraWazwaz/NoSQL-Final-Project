@@ -83,7 +83,7 @@ function CacheCard({ cache }: { cache?: any }) {
   return (
     <section className="mb-5 rounded-md border border-line p-5">
       <h2 className="text-lg font-semibold">{t("Cache", "الذاكرة المؤقتة")}</h2>
-      <p className="mb-4 text-soft">{t("Only site pages are cached, for 60 seconds: opening the same site again within a minute is a hit. Counted since the backend started.", "تُخزَّن صفحات المواقع فقط، لمدة 60 ثانية: فتح الموقع نفسه خلال دقيقة إصابة. العدّ منذ تشغيل الخادم.")}</p>
+      <p className="mb-4 text-soft">{t("Site pages and search results are cached for 60 seconds: opening the same site, or repeating a search, within a minute is a hit. Counted since the backend started.", "تُخزَّن صفحات المواقع ونتائج البحث لمدة 60 ثانية: فتح الموقع نفسه أو تكرار البحث خلال دقيقة إصابة. العدّ منذ تشغيل الخادم.")}</p>
       {cache ? (
         <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
           {[

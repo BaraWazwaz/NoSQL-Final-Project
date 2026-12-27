@@ -272,3 +272,21 @@ def test_only_the_details_routes_count_a_view(world: Api):
 
     w.client.get(f"/guesthouses/{w.house}/details", headers=H)
     assert views() == 1
+
+
+def test_a_repeated_search_is_answered_from_the_cache(world: Api, monkeypatch):
+    from app import monitor
+
+    w = world
+    search = w.c.context.repositories.search
+    asked = []
+    real = search.search
+    monkeypatch.setattr(search, "search", lambda *args: asked.append(args) or real(*args))
+    before = dict(monitor.cache)
+
+    first = w.client.get("/sites/search", params={"q": "Nativity"}, headers=w.h(w.visitors[0])).json()
+    again = w.client.get("/sites/search", params={"q": "  nativity "}, headers=w.h(w.visitors[1])).json()
+
+    assert first and again == first
+    assert len(asked) == 1
+    assert monitor.cache["hits"] == before["hits"] + 1 and monitor.cache["misses"] == before["misses"] + 1

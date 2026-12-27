@@ -11,6 +11,8 @@ from ..clock import Clock
 from ..config import Settings
 from ..repositories.abstract import Repositories
 
+SEARCH = "search:"  # the key of a cached search: this, the kind, the words in lower case
+SEARCH_TTL = 60
 SITE_PAGE = "site-page:"  # the cache key of a site page is this followed by the site id
 
 
@@ -33,6 +35,14 @@ class ServiceContext:
         value = factory()
         self.repositories.cache.set(key, value, ttl)
         return value, False
+
+    def search_ids(self, kind, q: str, limit: int) -> list[str]:
+        """The ids a semantic search finds, best first. Cached for SEARCH_TTL seconds (only the ids, so a place renamed meanwhile shows its new name):
+        the same question asked again skips the embedding and ChromaDB. A new or edited place can take that long to appear."""
+        ids, _ = self.cache_aside(
+            f"{SEARCH}{kind}:{q.strip().lower()}", lambda: self.repositories.search.search(kind, q, limit), SEARCH_TTL
+        )
+        return ids
 
     def forget_cached_site_pages(self, *site_ids: str) -> None:
         """After a write that changes what these sites' pages show: delete their cached pages so the next read rebuilds them."""
