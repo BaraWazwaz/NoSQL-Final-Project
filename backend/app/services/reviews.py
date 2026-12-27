@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from ..tracing import traced
-from ..errors import Conflict, Forbidden, NotFound
+from ..errors import Conflict, Forbidden, Invalid, NotFound
 from ..models.entities import Account, Booking, Review
 from ..models.enums import BookableType, BookingStatus, ReviewTarget, Role, Sentiment
 from ..models.inputs import ReviewIn
@@ -114,9 +116,20 @@ class ReviewService:
         self.analytics.record(self.analytics.review_events(review, -1, self.context.now()))
         self.drop_page(review)
 
-    def list_reviews(self, actor: Account, target_id: str | None) -> list[Review]:
-        """Newest first. Only analysts and admins get the numeric score."""
-        reviews = self.repositories.reviews.list_reviews(target_id)
+    def list_reviews(
+        self,
+        actor: Account,
+        target_id: str | None,
+        target_type: ReviewTarget | None = None,
+        sentiment: Sentiment | None = None,
+        from_date: datetime | None = None,
+        to_date: datetime | None = None,
+    ) -> list[Review]:
+        """Newest first. One of target_id, target_type and sentiment at a time (the database keeps one index per filter), and
+        optionally the dates the reviews were written between. Only analysts and admins get the numeric score."""
+        if sum(f is not None for f in (target_id, target_type, sentiment)) > 1:
+            raise Invalid("Filter reviews by one of target_id, target_type and sentiment at a time")
+        reviews = self.repositories.reviews.list_reviews(target_id, target_type, sentiment, from_date, to_date)
         if not actor_has_role(actor, Role.ANALYST):
             for r in reviews:
                 r.sentiment_score = None

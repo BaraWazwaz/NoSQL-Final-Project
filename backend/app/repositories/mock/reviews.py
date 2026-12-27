@@ -10,8 +10,16 @@ from .store import InMemoryCollection, copies
 
 @traced
 class MockReviewRepository(InMemoryCollection[Review], abstract.ReviewRepository):
-    def list_reviews(self, target_id):
-        rows = [r for r in self.all() if not target_id or r.target_id == target_id]
+    def list_reviews(self, target_id, target_type=None, sentiment=None, from_date=None, to_date=None):
+        rows = [
+            r
+            for r in self.all()
+            if (not target_id or r.target_id == target_id)
+            and (not target_type or r.target_type == target_type)
+            and (not sentiment or r.sentiment == sentiment)
+            and (not from_date or r.created_at >= from_date)
+            and (not to_date or r.created_at <= to_date)
+        ]
         return copies(sorted(rows, key=lambda r: r.created_at, reverse=True))
 
     def rating_summary(self, target_type, target_id):

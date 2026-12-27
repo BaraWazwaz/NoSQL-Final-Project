@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from fastapi import APIRouter
 
 from ..models.summaries import BookingRef
@@ -14,7 +16,7 @@ router = APIRouter()
     "/bookings",
     tags=["Bookings"],
     response_model=list[BookingRef],
-    summary="Desk and admin: every booking, soonest first; filter by one of visitor_id, listing_id, status",
+    summary="Desk and admin: every booking, soonest first; filter by one of visitor_id, listing_id, status; from_date and to_date bound the start",
 )
 def list_bookings(
     services: AppServicesDep,
@@ -22,8 +24,10 @@ def list_bookings(
     visitor_id: str | None = None,
     listing_id: str | None = None,
     status: BookingStatus | None = None,
+    from_date: datetime | None = None,
+    to_date: datetime | None = None,
 ):
-    return services.bookings.list_all(actor, visitor_id, listing_id, status)
+    return services.bookings.list_all(actor, visitor_id, listing_id, status, from_date, to_date)
 
 
 @router.get(
