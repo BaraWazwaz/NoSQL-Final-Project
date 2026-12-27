@@ -105,7 +105,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 
 * **Bodies are form fields** (not JSON), so /docs shows one box per field. Bilingual text is two fields (`name_ar`, `name_en`; one is enough), lists are repeated fields (`site_ids=a&site_ids=b`). Formats are checked: emails, phone numbers, URLs, coordinates, lengths. A bad field answers `422 INVALID` naming it.
 * **Text** is `{ "ar", "en" }`. **Money**: integer ILS. **Dates**: ISO 8601 UTC.
-* **Lists** are plain arrays with everything that matches: no pagination. Search returns the 20 best, `/analytics/top-listings` takes `limit`.
+* **Lists** are plain arrays with everything that matches: no pagination. Each item is a small **Ref** body (just enough for a card); open the full thing by its id. Sites, guesthouses, search and recommendations answer `{id, name, city, photo}`. Search returns the 20 best, `/analytics/top-listings` takes `limit`.
 * **Errors** are `{ "error": { "code", "message", "details" } }`: `CAPACITY_EXCEEDED`, `DUPLICATE_BOOKING`, `DUPLICATE_REQUEST`, `BOOKING_EXPIRED`, `INVALID_TRANSITION`, `FORBIDDEN`, `UNAUTHORIZED`, `NOT_FOUND`, `INVALID`, `SERVICE_UNAVAILABLE` (a database is down).
 * **Maps**: places have `location {lat, lng}`; directions: `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`.
 

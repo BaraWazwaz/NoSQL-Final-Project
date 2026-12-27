@@ -9,7 +9,8 @@ from ..models.enums import ReviewTarget, SearchKind, TourStatus
 from ..models.inputs import PlaceIn
 from .context import SITE_PAGE, ServiceContext
 from .helpers import new_entity_id, SEARCH_CAP
-from .references import References, nearby_ref
+from ..models.summaries import PlaceRef
+from .references import References, nearby_ref, place_ref
 
 SITE_PAGE_TTL = 60
 
@@ -104,14 +105,14 @@ class SiteService:
         self.repositories.sites.delete(id)
         self.context.forget_cached_site_pages(id)
 
-    def list_by_city(self, city: str | None) -> list[Site]:
-        return self.repositories.sites.list_by_city(city)
+    def list_by_city(self, city: str | None) -> list[PlaceRef]:
+        return [place_ref(p) for p in self.repositories.sites.list_by_city(city)]
 
-    def search(self, q: str) -> list[Site]:
+    def search(self, q: str) -> list[PlaceRef]:
         ids = self.repositories.search.search(SearchKind.SITE, q, SEARCH_CAP)
-        return self.repositories.sites.get_many_by_ids(ids)
+        return [place_ref(p) for p in self.repositories.sites.get_many_by_ids(ids)]
 
-    def recommended(self, actor: Account) -> list[Site]:
+    def recommended(self, actor: Account) -> list[PlaceRef]:
         """The closest to the visitor's interests, best first; nothing while the profile has no interests."""
         interests = interests_of(actor)
         return self.search(interests) if interests else []

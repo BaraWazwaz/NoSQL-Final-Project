@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
+from ..models.summaries import PlaceRef
 from ..models.entities import GuestHouse, GuestHouseView, Site
 from ..models.enums import ListingType
 from .dependencies import Actor, Admin, AppServicesDep
@@ -18,12 +19,12 @@ Search = Annotated[str, Query(min_length=1, max_length=200, description="What th
 
 
 # ---------------------------------------------------------------- sites
-@router.get("/sites", tags=["Sites"], response_model=list[Site], summary="All sites; filter by city")
+@router.get("/sites", tags=["Sites"], response_model=list[PlaceRef], summary="All sites; filter by city")
 def list_sites(services: AppServicesDep, _: Actor, city: City = None):
     return services.sites.list_by_city(city)
 
 
-@router.get("/sites/search", tags=["Sites"], response_model=list[Site], summary="Semantic search")
+@router.get("/sites/search", tags=["Sites"], response_model=list[PlaceRef], summary="Semantic search")
 def search_sites(q: Search, services: AppServicesDep, _: Actor):
     return services.sites.search(q)
 
@@ -31,7 +32,7 @@ def search_sites(q: Search, services: AppServicesDep, _: Actor):
 @router.get(
     "/sites/recommended",
     tags=["Sites"],
-    response_model=list[Site],
+    response_model=list[PlaceRef],
     summary="For the signed-in visitor: sites that match their interests, best first",
 )
 def recommended_sites(services: AppServicesDep, actor: Actor):
@@ -92,13 +93,13 @@ def delete_site(id: str, services: AppServicesDep, _: Admin):
 
 # ---------------------------------------------------------------- guesthouses (rooms are read inside the guesthouse)
 @router.get(
-    "/guesthouses", tags=["Guesthouses"], response_model=list[GuestHouse], summary="All guesthouses; filter by city"
+    "/guesthouses", tags=["Guesthouses"], response_model=list[PlaceRef], summary="All guesthouses; filter by city"
 )
 def list_guesthouses(services: AppServicesDep, _: Actor, city: City = None):
     return services.guesthouses.list_by_city(city)
 
 
-@router.get("/guesthouses/search", tags=["Guesthouses"], response_model=list[GuestHouse], summary="Semantic search")
+@router.get("/guesthouses/search", tags=["Guesthouses"], response_model=list[PlaceRef], summary="Semantic search")
 def search_guesthouses(q: Search, services: AppServicesDep, _: Actor):
     return services.guesthouses.search(q)
 
@@ -106,7 +107,7 @@ def search_guesthouses(q: Search, services: AppServicesDep, _: Actor):
 @router.get(
     "/guesthouses/recommended",
     tags=["Guesthouses"],
-    response_model=list[GuestHouse],
+    response_model=list[PlaceRef],
     summary="For the signed-in visitor: guesthouses that match their interests, best first",
 )
 def recommended_guesthouses(services: AppServicesDep, actor: Actor):

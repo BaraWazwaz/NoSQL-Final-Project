@@ -11,7 +11,8 @@ from ..models.inputs import GuestHouseIn, RoomIn
 from .context import ServiceContext
 from .helpers import new_entity_id, nights_between, nights_of_stay, SEARCH_CAP
 from .bookings import BookingService
-from .references import References
+from ..models.summaries import PlaceRef
+from .references import References, place_ref
 from .sites import index_text, interests_of, nearby_of
 
 
@@ -93,14 +94,14 @@ class GuestHouseService:
         self.repositories.search.delete(SearchKind.GUESTHOUSE, id)
         self.repositories.guesthouses.delete(id)
 
-    def list_by_city(self, city: str | None) -> list[GuestHouse]:
-        return self.repositories.guesthouses.list_by_city(city)
+    def list_by_city(self, city: str | None) -> list[PlaceRef]:
+        return [place_ref(p) for p in self.repositories.guesthouses.list_by_city(city)]
 
-    def search(self, q: str) -> list[GuestHouse]:
+    def search(self, q: str) -> list[PlaceRef]:
         ids = self.repositories.search.search(SearchKind.GUESTHOUSE, q, SEARCH_CAP)
-        return self.repositories.guesthouses.get_many_by_ids(ids)
+        return [place_ref(p) for p in self.repositories.guesthouses.get_many_by_ids(ids)]
 
-    def recommended(self, actor: Account) -> list[GuestHouse]:
+    def recommended(self, actor: Account) -> list[PlaceRef]:
         """The closest to the visitor's interests, best first; nothing while the profile has no interests."""
         interests = interests_of(actor)
         return self.search(interests) if interests else []

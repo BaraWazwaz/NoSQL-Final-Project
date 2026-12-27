@@ -222,3 +222,21 @@ def test_a_site_edit_or_review_drops_its_cached_page(world: Api):
         headers=w.h(w.visitors[0]),
     )
     assert len(page()["reviews"]) == 1
+
+
+def test_lists_search_and_recommendations_answer_with_place_refs_only(world: Api):
+    w = world
+    H = w.h(w.visitors[0])
+    w.client.patch(f"/accounts/{w.visitors[0]}", data={"interests": ["fortress"]}, headers=H)
+
+    for url in (
+        "/sites",
+        "/guesthouses",
+        "/sites/search?q=fortress",
+        "/guesthouses/search?q=olive",
+        "/sites/recommended",
+    ):
+        items = w.client.get(url, headers=H).json()
+
+        assert items, url
+        assert all(set(item) == {"id", "name", "city", "photo"} for item in items), url

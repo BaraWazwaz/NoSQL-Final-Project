@@ -23,6 +23,7 @@ from ..models.entities import (
     VisitorRef,
 )
 from ..models.enums import BookableType
+from ..models.summaries import PlaceRef
 from ..repositories.abstract import Repositories
 
 
@@ -40,6 +41,10 @@ def guide_ref(g: Guide) -> GuideRef:
 
 def site_ref(s: Site) -> SiteRef:
     return SiteRef(id=s.id, name=s.name, photo=first(s.photos))
+
+
+def place_ref(p: Site | GuestHouse) -> PlaceRef:
+    return PlaceRef(id=p.id, name=p.name, city=p.city, photo=first(p.photos))
 
 
 def nearby_ref(p: Site | GuestHouse) -> NearbyRef:
