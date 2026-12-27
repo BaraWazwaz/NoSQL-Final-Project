@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from typing import Literal
 
+import time
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from .. import monitor
 from ..errors import RepositoryUnavailable
 from ..repositories.abstract import Pingable
 from .dependencies import Admin, AppServicesDep
@@ -46,3 +49,39 @@ def influxdb(services: AppServicesDep, _: Admin):
 @router.get("/chromadb", response_model=Health, summary="Admin: does ChromaDB answer?")
 def chromadb(services: AppServicesDep, _: Admin):
     return check("chromadb", services.context.repositories.search)
+
+
+class Call(BaseModel):
+    seconds_ago: float
+    what: str
+    ms: float
+    ok: bool
+
+
+class CacheStats(BaseModel):
+    hits: int
+    misses: int
+    state: str
+
+
+class Monitor(BaseModel):
+    cache: CacheStats
+    calls: dict[str, list[Call]]
+
+
+@router.get(
+    "/monitor",
+    response_model=Monitor,
+    summary="Admin: the cache's hits and misses, and the last 3 calls to each database (shown for 10 seconds)",
+)
+def watch(services: AppServicesDep, _: Admin):
+    """Reads only the backend's own memory (no database is called), so the page can ask every second."""
+    now = time.time()
+    cache = services.context.repositories.cache
+    return Monitor(
+        cache=CacheStats(**monitor.cache, state=getattr(cache, "state", "closed")),
+        calls={
+            name: [Call(seconds_ago=now - at, what=what, ms=ms, ok=ok) for at, what, ms, ok in found]
+            for name, found in monitor.snapshot().items()
+        },
+    )

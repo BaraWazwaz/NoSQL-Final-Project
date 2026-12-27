@@ -20,6 +20,8 @@ import logging
 import time
 from contextvars import ContextVar
 
+from . import monitor
+
 log = logging.getLogger("trace")
 enabled = False
 request_id: ContextVar[str] = ContextVar("request_id", default="-")
@@ -45,10 +47,33 @@ def write(message: str, level: int = 0) -> None:
 
 def traced(cls):
     """Class decorator: every public method of the class writes a line when it starts and one when it ends (or fails)."""
+    database = monitor.database_of(cls.__module__)
     for name, method in list(vars(cls).items()):
         if not name.startswith("_") and inspect.isfunction(method):
-            setattr(cls, name, trace_method(cls.__name__, name, method))
+            wrapped = trace_method(cls.__name__, name, method)
+            setattr(
+                cls,
+                name,
+                noted(database, f"{cls.__name__}.{name}", wrapped) if database and name != "ping" else wrapped,
+            )
     return cls
+
+
+def noted(database: str, label: str, method):
+    """Also tell the monitor about every call (the System page; the health checks are left out so the page's own checks do not fill it)."""
+
+    @functools.wraps(method)
+    def run(*args, **kwargs):
+        started, ok = time.perf_counter(), True
+        try:
+            return method(*args, **kwargs)
+        except Exception:
+            ok = False
+            raise
+        finally:
+            monitor.note(database, label, started, ok)
+
+    return run
 
 
 def trace_method(class_name: str, method_name: str, method):
