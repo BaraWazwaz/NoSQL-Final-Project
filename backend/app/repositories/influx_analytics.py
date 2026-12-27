@@ -85,11 +85,11 @@ class InfluxAnalyticsRepository(AnalyticsRepository):
                 "" if e.lead_time_hours is None else f",lead_time_hours={float(e.lead_time_hours)}"
             )
             lines.append(f"listing_event,{tags} {fields} {ms * NS_PER_MS + random.randrange(NS_PER_MS)}")
-        if lines:
+        for first in range(0, len(lines), 5000):  # a few thousand points per request
             self.request(
                 "POST",
                 f"/api/v2/write?org={self.org}&bucket={self.bucket}&precision=ns",
-                "\n".join(lines).encode(),
+                "\n".join(lines[first : first + 5000]).encode(),
                 "text/plain",
             )
 
