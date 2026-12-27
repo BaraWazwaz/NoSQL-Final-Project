@@ -57,7 +57,6 @@ Run these from the project root (the scripts work from any directory):
 ./containers/scripts/setup.sh   # creates containers/.env from .env.example, downloads the images
 ./containers/scripts/build.sh   # creates the containers that do not exist yet; the ones that exist keep their data
 ./containers/scripts/start.sh   # starts them and waits until they are healthy
-./containers/scripts/test.sh    # backend tests that talk to the three databases (a skipped test means one is not reachable)
 ```
 
 *(Edit `containers/.env` before `build.sh` if you want other credentials. `INFLUXDB_PASSWORD` must be at least 8 characters, or InfluxDB's automated initialization will fail. The backend's `.env.example` uses the same values.)*
@@ -74,8 +73,6 @@ Run these from the project root (the scripts work from any directory):
 | `stop.sh` | Stops them. Their data stays. |
 | `reset.sh` | **Destructive:** deletes the containers and all their data after asking (`-y` does not ask), then builds them again, empty. |
 | `status.sh` | Which containers exist, run and are healthy. |
-| `logs.sh [service]` | Follows the logs of all containers, or of `redis`, `influxdb` or `chromadb`. |
-| `test.sh` | Runs the backend tests that need the containers. |
 
 ---
 

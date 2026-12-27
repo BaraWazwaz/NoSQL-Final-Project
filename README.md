@@ -17,12 +17,12 @@ Run everything from the project root with the scripts in [`scripts/`](scripts). 
 | Script | What it does |
 |---|---|
 | `./scripts/setup.sh` | installs the backend and frontend packages and the container images, and creates the `.env` files |
-| `./scripts/build.sh` | builds what is not built yet: the containers (empty) and the frontend. What exists is not touched |
-| `./scripts/start.sh` | runs what was built: the containers, the backend (http://127.0.0.1:8000/docs) and the frontend (http://localhost:3000) |
-| `./scripts/dev.sh` | the same in development mode: the backend restarts and the frontend updates when a file changes |
+| `./scripts/build.sh` | builds what is not built yet: the containers (empty) and the frontend (TypeScript compiled into JavaScript). What exists is not touched |
+| `./scripts/start.sh` | runs what was built (the compiled JavaScript): the containers, the backend (http://127.0.0.1:8000/docs) and the frontend (http://localhost:3000) |
+| `./scripts/dev.sh` | the same in development mode: the backend restarts and the frontend (the TypeScript source) updates when a file changes |
 | `./scripts/stop.sh` | stops the containers (their data stays) |
-| `./scripts/reset.sh` | deletes the built containers with their data and the built frontend, and builds them again |
-| `./scripts/seed.sh` | loads the sample data into the databases the backend uses |
+| `./scripts/reset.sh` | deletes the built containers with their data and the compiled frontend, and builds them again |
+| `./scripts/seed.sh` | loads the sample data into Redis, InfluxDB and ChromaDB, and asks whether Firestore (cloud) gets it too (`-y` yes, `-n` no, without asking) |
 | `./scripts/test.sh` | runs the backend tests (those that need the databases are skipped when the containers are not running) |
 | `./scripts/status.sh` | shows which containers, backend and frontend are up |
 

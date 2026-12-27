@@ -13,14 +13,14 @@ cd backend
 ./scripts/start.sh    # http://127.0.0.1:8000, interactive docs at /docs
 ./scripts/dev.sh      # the same, restarting when a file changes
 ./scripts/test.sh     # all tests
-./scripts/openapi.sh  # writes openapi.json for a typed frontend client
+./scripts/seed.sh     # sample data into the databases; asks about Firestore (-y / -n)
 ```
 
 Each real repository is used while its connection is set in `backend/.env`: Redis (`REDIS_URL`), InfluxDB (`INFLUXDB_URL`), ChromaDB (`CHROMA_HOST`) and Firestore (`FIRESTORE_PROJECT_ID`); remove a line to use the in-memory version. Start the containers with `containers/scripts/setup.sh`. The scripts load `.env` themselves.
 
 Set `TRACE_REQUESTS=true` in `backend/.env` to print the journey of every request: the route, each service method and each repository method it goes through, and how long they took (`app/tracing.py`; classes are marked with `@traced`).
 
-Sample data (Arabic and English) loads on every start while `SEED_ON_START=true`. The same dataset goes into real databases with `./scripts/seed.sh` (if the data is already there it only renews the search index).
+Sample data (Arabic and English, with drawn pictures stored as photos for the galleries) loads on every start while `SEED_ON_START=true`, but never when `FIRESTORE_PROJECT_ID` is set: Firestore is cloud and shared. `./scripts/seed.sh` loads it into the real databases and asks whether Firestore gets it too (`-y` yes, `-n` no, no question asked); without Firestore the documents only live in memory (if the data is already there it only renews the search index).
 
 ## Layout
 
@@ -42,7 +42,7 @@ app/
 │   ├── factory.py         # default_repositories(): which implementations the app runs on
 │   └── circuit_breaker.py # circuit breaker around the cache
 ├── models/            # entities, enums
-└── seed/              # sample_data.py (the dataset), loader.py (seed()), places, people, bookings and reviews (one step each), default_staff_accounts.py (mock only)
+└── seed/              # sample_data.py (the dataset), loader.py (seed()), images (the pictures) and places, people, bookings and reviews (one step each), default_staff_accounts.py (mock only)
 tests/                 # api/ (the routes on the mocks), adapters/ (Redis and InfluxDB), contract/ (every repository implementation against the mock)
 ```
 
