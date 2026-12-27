@@ -25,7 +25,7 @@ The service account in `backend/firebase-service-account.json` can read and writ
 
 City search (`GET /sites?city=` and `/guesthouses?city=`) uses an array `city_prefixes` stored with every site and guesthouse (every start of every word of the city, lowercase). Documents saved by the new code have it; the ones already in the live database do not, so no city search finds them.
 
-Either wipe the `sites` and `guesthouses` collections and run `./scripts/seed.sh`, or re-save each document through the repository (`insert_or_replace`).
+Run `backend/scripts/backfill_city_prefixes.sh` once: it re-saves every site and guesthouse (running it again changes nothing).
 
 ## 3. Rooms saved with one date per night
 
