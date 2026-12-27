@@ -5,7 +5,9 @@ from ..config import Settings
 from ..repositories.factory import default_repositories
 
 repositories = default_repositories(Settings.from_env())
-for places in (repositories.sites, repositories.guesthouses):
-    for place in places.list_by_city(None):
-        places.insert_or_replace(place)
-        print("saved", place.id)
+for site in repositories.sites.list_by_city(None):
+    repositories.sites.insert_or_replace(site)
+    print("saved", site.id)
+for house in repositories.guesthouses.list_by_city(None):
+    repositories.guesthouses.insert_or_replace(house)
+    print("saved", house.id)
