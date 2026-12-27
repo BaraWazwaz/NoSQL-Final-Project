@@ -37,7 +37,7 @@ def test_a_database_that_does_not_answer_is_down_not_an_error(world: Api, monkey
     assert answer.json() == {"database": "redis", "status": "DOWN", "detail": "Redis is unreachable"}
 
 
-def test_monitor_counts_cache_hits_and_shows_database_calls_for_a_few_seconds(world: Api, monkeypatch):
+def test_monitor_counts_cache_hits_and_shows_the_last_database_call(world: Api):
     from app import monitor
     from app.tracing import traced
 
@@ -57,11 +57,9 @@ def test_monitor_counts_cache_hits_and_shows_database_calls_for_a_few_seconds(wo
     shown = w.client.get("/health/monitor", headers=w.h(w.admin)).json()
 
     assert shown["cache"]["hits"] == before["hits"] + 1 and shown["cache"]["misses"] == before["misses"] + 1
-    assert shown["calls"]["firestore"][0]["what"] == "FakeFirestoreThing.read"
-    assert set(shown["calls"]) == set(DATABASES)
+    assert shown["last_call"]["firestore"]["what"] == "FakeFirestoreThing.read"
+    assert set(shown["last_call"]) == set(DATABASES)
     assert w.client.get("/health/monitor", headers=w.h(w.desk)).status_code == 403
-    monkeypatch.setattr(monitor, "SHOW_SECONDS", -1)
-    assert all(not found for found in w.client.get("/health/monitor", headers=w.h(w.admin)).json()["calls"].values())
 
 
 def test_the_system_page_does_not_fill_itself_with_its_own_account_lookups(world: Api, monkeypatch):
@@ -69,11 +67,11 @@ def test_the_system_page_does_not_fill_itself_with_its_own_account_lookups(world
     from app.tracing import noted
 
     w = world
-    monitor.calls["firestore"].clear()  # other tests may have left calls behind
+    monitor.calls["firestore"] = None  # other tests may have left calls behind
     accounts = type(w.c.context.repositories.accounts)
     monkeypatch.setattr(accounts, "get", noted("firestore", "Accounts.get", accounts.get))
-    seen = lambda: w.client.get("/health/monitor", headers=w.h(w.admin)).json()["calls"]["firestore"]  # noqa: E731
+    seen = lambda: w.client.get("/health/monitor", headers=w.h(w.admin)).json()["last_call"]["firestore"]  # noqa: E731
 
-    assert seen() == []  # the request itself looked the admin up
+    assert seen() is None  # the request itself looked the admin up
     w.client.get("/sites", headers=w.h(w.admin))
-    assert [c["what"] for c in seen()] == ["Accounts.get"]  # an ordinary request is noted
+    assert seen()["what"] == "Accounts.get"  # an ordinary request is noted

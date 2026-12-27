@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Literal
-
-import time
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -58,7 +57,7 @@ def chromadb(services: AppServicesDep, _: Admin):
 
 
 class Call(BaseModel):
-    seconds_ago: float
+    at: datetime
     what: str
     ms: float
     ok: bool
@@ -72,22 +71,25 @@ class CacheStats(BaseModel):
 
 class Monitor(BaseModel):
     cache: CacheStats
-    calls: dict[str, list[Call]]
+    last_call: dict[str, Call | None]
 
 
 @router.get(
     "/monitor",
     response_model=Monitor,
-    summary="Admin: the cache's hits and misses, and the last 3 calls to each database (shown for 10 seconds)",
+    summary="Admin: the cache's hits and misses, and the last call to each database with its time",
 )
 def watch(services: AppServicesDep, _: Admin):
-    """Reads only the backend's own memory (no database is called), so the page can ask every second."""
-    now = time.time()
+    """Reads only the backend's own memory (no database is called)."""
     cache = services.context.repositories.cache
     return Monitor(
         cache=CacheStats(**monitor.cache, state=getattr(cache, "state", "closed")),
-        calls={
-            name: [Call(seconds_ago=now - at, what=what, ms=ms, ok=ok) for at, what, ms, ok in found]
-            for name, found in monitor.snapshot().items()
-        },
+        last_call={name: last_call(call) for name, call in monitor.snapshot().items()},
     )
+
+
+def last_call(call) -> Call | None:
+    if call is None:
+        return None
+    at, what, ms, ok = call
+    return Call(at=datetime.fromtimestamp(at, timezone.utc), what=what, ms=ms, ok=ok)
