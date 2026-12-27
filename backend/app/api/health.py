@@ -6,7 +6,7 @@ from typing import Literal
 
 import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from .. import monitor
@@ -14,7 +14,13 @@ from ..errors import RepositoryUnavailable
 from ..repositories.abstract import Pingable
 from .dependencies import Admin, AppServicesDep
 
-router = APIRouter(prefix="/health", tags=["Admin: health"])
+
+async def stay_quiet() -> None:
+    """Runs first: the calls this request makes (the admin's own account lookup, the pings) are not noted for the System page."""
+    monitor.quiet.set(True)
+
+
+router = APIRouter(prefix="/health", tags=["Admin: health"], dependencies=[Depends(stay_quiet)])
 
 
 class Health(BaseModel):
