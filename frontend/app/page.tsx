@@ -69,18 +69,22 @@ function VisitorHome({ account }: { account?: any }) {
 function SearchBox() {
   const { t } = useLanguage();
   const router = useRouter();
-  const words = t("Search sites by name or idea", "ابحث عن موقع بالاسم أو الفكرة");
+  const words = t("Search by name or idea", "ابحث بالاسم أو الفكرة");
+  const button =
+    "px-5 font-semibold text-white hover:bg-brand-dark focus-visible:-outline-offset-5 focus-visible:outline-white";
   return (
     <form
       role="search"
-      className="mt-6 flex max-w-lg rounded-md border-[1.5px] border-ink bg-white focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus"
+      className="mt-6 flex max-w-xl flex-wrap rounded-md border-[1.5px] border-ink bg-white focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus"
       onSubmit={(event) => {
         event.preventDefault();
         const text = String(new FormData(event.currentTarget).get("q") ?? "").trim();
-        router.push(text ? `/sites?q=${encodeURIComponent(text)}` : "/sites");
+        // Enter in the box counts as the first button: sites.
+        const where = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ?? "/sites";
+        router.push(text ? `${where}?q=${encodeURIComponent(text)}` : where);
       }}
     >
-      <label className="flex min-w-0 flex-1 items-center gap-2.5 ps-3.5">
+      <label className="flex min-w-48 flex-1 items-center gap-2.5 ps-3.5">
         <Icon name="search" className="size-5.5" />
         <input
           type="search"
@@ -91,8 +95,11 @@ function SearchBox() {
           className="h-13 w-full min-w-0 placeholder:text-soft focus:outline-none"
         />
       </label>
-      <button type="submit" className="rounded-e-[4px] bg-brand px-6 font-semibold text-white hover:bg-brand-dark focus-visible:-outline-offset-5 focus-visible:outline-white">
-        {t("Search", "بحث")}
+      <button type="submit" value="/sites" className={`${button} bg-brand`}>
+        {t("Search sites", "ابحث في المواقع")}
+      </button>
+      <button type="submit" value="/guesthouses" className={`${button} rounded-e-[4px] bg-brand-dark`}>
+        {t("Search guesthouses", "ابحث في بيوت الضيافة")}
       </button>
     </form>
   );
