@@ -41,12 +41,21 @@ POSSIBLE_ID = re.compile(
 
 @contextmanager
 def firestore_errors():
-    """Firestore cannot be reached -> RepositoryUnavailable (503). Mistakes such as a missing permission stay as they are."""
+    """Firestore cannot be reached, or a query lacks its index -> RepositoryUnavailable (503) with what to do. Other mistakes, such as a missing permission, stay as they are."""
     try:
         yield
     except (google_errors.ServiceUnavailable, google_errors.DeadlineExceeded, google_errors.RetryError) as error:
         log.warning("Firestore: %s", error)
         raise RepositoryUnavailable("Firestore is unreachable") from error
+    except google_errors.FailedPrecondition as error:
+        if "requires an index" not in str(error):
+            raise
+        link = re.search(r"https://console\.firebase\.google\.com\S+", str(error))
+        log.error("Firestore: %s", error)
+        raise RepositoryUnavailable(
+            "Firestore needs an index for this query: deploy backend/firestore.indexes.json (see TODO.md)"
+            + (f", or open {link.group(0)}" if link else "")
+        ) from error
 
 
 @traced
