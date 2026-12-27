@@ -18,11 +18,13 @@ from .documents import FirestoreCollection
 class FirestoreBookingRepository(FirestoreCollection[Booking], abstract.BookingRepository):
     name, adapter = "bookings", TypeAdapter(Booking)
 
-    def list_bookings(self, visitor_id, listing_id, status):
+    def list_bookings(self, visitor_id, listing_id, status, from_date=None, to_date=None):
         return self.find_documents(
             ("visitor.id", "==", visitor_id),
             ("listing.id", "==", listing_id),
             ("status", "==", status),
+            ("window_start", ">=", from_date),
+            ("window_start", "<=", to_date),
             order_by="window_start",
         )
 

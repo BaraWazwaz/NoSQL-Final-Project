@@ -14,6 +14,8 @@ Tours, bookings and reviews filter by one field and sort by another inside Fires
 | bookings | `listing.id` + `window_start` ascending |
 | bookings | `status` + `window_start` ascending |
 | reviews | `target_id` + `created_at` descending |
+| reviews | `target_type` + `created_at` descending (new: the review board's kind filter) |
+| reviews | `sentiment` + `created_at` descending (new: the review board's sentiment filter) |
 
 They are all in `backend/firestore.indexes.json`. Deploy them with `./backend/scripts/indexes.sh` (it uses the root `firebase.json`), or create them by hand in the console (Firestore, Indexes). They take a few minutes to build.
 

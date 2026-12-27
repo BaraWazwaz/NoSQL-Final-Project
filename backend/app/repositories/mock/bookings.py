@@ -12,8 +12,12 @@ from .store import InMemoryCollection, copies, lock
 
 @traced
 class MockBookingRepository(InMemoryCollection[Booking], abstract.BookingRepository):
-    def list_bookings(self, visitor_id, listing_id, status):
+    def list_bookings(self, visitor_id, listing_id, status, from_date=None, to_date=None):
         rows = self.all()
+        if from_date:
+            rows = [b for b in rows if b.window_start >= from_date]
+        if to_date:
+            rows = [b for b in rows if b.window_start <= to_date]
         if visitor_id:
             rows = [b for b in rows if b.visitor.id == visitor_id]
         if listing_id:

@@ -156,15 +156,25 @@ class BookingService:
         return [booking_ref(b) for b in self.repositories.bookings.list_bookings(None, tour_id, None)]
 
     def list_all(
-        self, actor: Account, visitor_id: str | None, listing_id: str | None, status: BookingStatus | None
+        self,
+        actor: Account,
+        visitor_id: str | None,
+        listing_id: str | None,
+        status: BookingStatus | None,
+        from_date: datetime | None = None,
+        to_date: datetime | None = None,
     ) -> list[BookingRef]:
-        """The desk's list, soonest first. One filter at a time (the database keeps one index per filter)."""
+        """The desk's list, soonest first. One of the three filters at a time (the database keeps one index per filter), and
+        optionally the dates the bookings start between."""
         self.expire_due()
         if not actor_has_role(actor, Role.DESK):
             raise Forbidden("Only the desk lists every booking")
         if sum(f is not None for f in (visitor_id, listing_id, status)) > 1:
             raise Invalid("Filter bookings by one of visitor_id, listing_id and status at a time")
-        return [booking_ref(b) for b in self.repositories.bookings.list_bookings(visitor_id, listing_id, status)]
+        return [
+            booking_ref(b)
+            for b in self.repositories.bookings.list_bookings(visitor_id, listing_id, status, from_date, to_date)
+        ]
 
     # ------------------------------------------------------------- transitions
     def pay(self, id: str, actor: Account) -> Booking:

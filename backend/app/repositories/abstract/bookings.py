@@ -23,9 +23,15 @@ class BookingRepository(Editable):
 
     @abstractmethod
     def list_bookings(
-        self, visitor_id: str | None, listing_id: str | None, status: BookingStatus | None
+        self,
+        visitor_id: str | None,
+        listing_id: str | None,
+        status: BookingStatus | None,
+        from_date: datetime | None = None,
+        to_date: datetime | None = None,
     ) -> list[Booking]:
-        """Soonest first (by window_start). The callers pass at most one of the three filters."""
+        """Soonest first (by window_start). The callers pass at most one of the three filters; `from_date` and `to_date`
+        keep the bookings whose window_start lies between them (both ends included)."""
 
     @abstractmethod
     def active_for_listing(self, listing_id: str) -> list[Booking]:

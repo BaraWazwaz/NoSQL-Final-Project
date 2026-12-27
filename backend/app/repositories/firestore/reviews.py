@@ -14,8 +14,16 @@ from .documents import CALL, FirestoreCollection
 class FirestoreReviewRepository(FirestoreCollection[Review], abstract.ReviewRepository):
     name, adapter = "reviews", TypeAdapter(Review)
 
-    def list_reviews(self, target_id):
-        return self.find_documents(("target_id", "==", target_id), order_by="created_at", descending=True)
+    def list_reviews(self, target_id, target_type=None, sentiment=None, from_date=None, to_date=None):
+        return self.find_documents(
+            ("target_id", "==", target_id),
+            ("target_type", "==", target_type),
+            ("sentiment", "==", sentiment),
+            ("created_at", ">=", from_date),
+            ("created_at", "<=", to_date),
+            order_by="created_at",
+            descending=True,
+        )
 
     def ratings(self, target_type, target_id=None) -> dict[str, list[int]]:
         """target id -> its ratings. Only these two fields are read."""
