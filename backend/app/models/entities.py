@@ -10,6 +10,7 @@ from typing import Annotated, Literal, Union
 
 from pydantic import BaseModel, Field, TypeAdapter
 
+from .date_ranges import DateRange
 from .common import Entity, GeoPoint, LocalizedText, PhotoMeta
 from .enums import BookableType, BookingStatus, ContactMethod, ReviewTarget, Role, Sentiment, TourStatus
 
@@ -122,8 +123,8 @@ class Room(BaseModel):
     name: LocalizedText
     description: LocalizedText
     persons_per_room: int
-    available_dates: list[datetime] = Field(
-        default_factory=list, description="Nights still free (UTC midnight of each date)"
+    available_dates: list[DateRange] = Field(
+        default_factory=list, description="Nights still free, as inclusive ranges (UTC midnight of each date)"
     )
     price_per_night: int
     photos: list[PhotoMeta] = Field(default_factory=list)

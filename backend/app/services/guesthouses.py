@@ -5,6 +5,7 @@ from typing import cast
 
 from ..tracing import traced
 from ..errors import Conflict, Invalid, NotFound
+from ..models.date_ranges import to_ranges
 from ..models.entities import Account, Contact, GuestHouse, GuestHouseView, RatingSummary, Room
 from ..models.enums import ReviewTarget, SearchKind
 from ..models.inputs import GuestHouseIn, RoomIn
@@ -119,7 +120,9 @@ class GuestHouseService:
         if data.available_to < data.available_from:
             raise Invalid("available_to is before available_from")
         free = [n for n in nights_between(data.available_from, data.available_to) if n not in held]
-        return Room(id=id, **data.model_dump(exclude={"available_from", "available_to"}), available_dates=free)
+        return Room(
+            id=id, **data.model_dump(exclude={"available_from", "available_to"}), available_dates=to_ranges(free)
+        )
 
     def add_room(self, id: str, data: RoomIn) -> GuestHouse:
         room = self.room_from(data, new_entity_id("room"))

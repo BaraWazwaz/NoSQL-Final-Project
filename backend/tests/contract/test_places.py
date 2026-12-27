@@ -3,12 +3,13 @@
 import pytest
 
 from app.errors import CapacityExceeded
+from app.models.date_ranges import to_nights
 
 from .samples import guesthouse, night, site
 
 
 def free_days(guesthouses):
-    return [d.day for d in guesthouses.get("g1").rooms[0].available_dates]
+    return sorted(d.day for d in to_nights(guesthouses.get("g1").rooms[0].available_dates))
 
 
 def test_sites_are_read_by_id_and_listed_by_the_start_of_a_city_word(sites):
@@ -62,3 +63,12 @@ def test_guesthouses_are_listed_by_city(guesthouses):
 
     assert [g.id for g in guesthouses.list_by_city("c1")] == ["g1"]
     assert guesthouses.list_by_city("elsewhere") == []
+
+
+def test_free_nights_are_packed_into_ranges():
+    from app.models.date_ranges import to_nights, to_ranges
+
+    nights = [night(1), night(2), night(3), night(5), night(7), night(8)]
+    ranges = to_ranges(reversed(nights))
+    assert [(r.start.day, r.end.day) for r in ranges] == [(1, 3), (5, 5), (7, 8)]
+    assert to_nights(ranges) == set(nights)

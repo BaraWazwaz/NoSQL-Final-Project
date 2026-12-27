@@ -3,7 +3,7 @@ from __future__ import annotations
 import threading
 from datetime import timedelta
 
-from ..conftest import Api
+from ..conftest import Api, free_nights
 
 
 def test_tour_seats_are_one_per_booking(world: Api):
@@ -106,7 +106,7 @@ def test_guesthouse_room_nights(world: Api):
     assert w.stay(w.visitors[2], days_ahead=7).status_code == 201  # the day the first stay leaves is free
     assert w.stay(w.visitors[3], days_ahead=6).status_code == 409  # one night overlaps
     house = w.client.get(f"/guesthouses/{w.house}", headers=w.h(w.visitors[0])).json()
-    assert len(house["rooms"][0]["available_dates"]) == 60 + 1 - 4  # 61 free nights minus the two stays
+    assert free_nights(house["rooms"][0]) == 60 + 1 - 4  # 61 free nights minus the two stays
     w.client.post(f"/bookings/{r.json()['id']}/cancel", headers=w.h(w.visitors[0]))
     assert w.stay(w.visitors[3], days_ahead=6, nights=1).status_code == 201  # cancelling gave the nights back
 

@@ -6,6 +6,7 @@ from typing import TypeVar
 
 from ...tracing import traced
 from ...errors import CapacityExceeded, NotFound
+from ...models.date_ranges import to_nights, to_ranges
 from ...models.entities import GuestHouse, Site
 from .. import abstract
 from ..word_prefix import some_word_starts_with
@@ -43,13 +44,13 @@ class MockGuestHouseRepository(InMemoryPlaces[GuestHouse], abstract.GuestHouseRe
     def take_dates(self, id, room_id, dates):
         with lock:
             room = self.room(id, room_id)
-            if not set(dates) <= set(room.available_dates):
+            if not set(dates) <= to_nights(room.available_dates):
                 raise CapacityExceeded("The room is not free on all of these nights")
-            room.available_dates = [d for d in room.available_dates if d not in dates]
+            room.available_dates = to_ranges(to_nights(room.available_dates) - set(dates))
 
     def release_dates(self, id, room_id, dates):
         with lock:
             house = self.rows.get(id)
             room = next((r for r in house.rooms if r.id == room_id), None) if house else None
             if room:
-                room.available_dates = sorted(set(room.available_dates) | set(dates))
+                room.available_dates = to_ranges(to_nights(room.available_dates) | set(dates))

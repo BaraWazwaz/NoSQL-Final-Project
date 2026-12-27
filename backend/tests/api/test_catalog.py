@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ..conftest import Api
+from ..conftest import Api, free_nights
 
 
 def ids(r):
@@ -61,7 +61,7 @@ def test_site_page_has_everything_and_is_cached(world: Api):
 def test_guesthouse_detail_holds_rooms_nearby_and_rating(world: Api):
     w = world
     g = w.client.get(f"/guesthouses/{w.house}/details", headers=w.h(w.visitors[0])).json()
-    assert [r["id"] for r in g["rooms"]] == [w.room, w.room2] and len(g["rooms"][0]["available_dates"]) == 61
+    assert [r["id"] for r in g["rooms"]] == [w.room, w.room2] and len(g["rooms"][0]["available_dates"]) == 1
     assert g["nearby_sites"][0]["id"] == w.site and g["rating"] == {"count": 0, "average": None}
     assert (
         w.client.get(f"/guesthouses/{w.house}/rooms", headers=w.h(w.visitors[0])).status_code == 405
@@ -143,7 +143,7 @@ def test_admin_adds_edits_and_deletes_rooms_and_contacts(world: Api):
     # nights already booked stay taken when the room's dates are redefined
     w.stay(w.visitors[0])
     g = w.client.put(f"/guesthouses/{w.house}/rooms/{w.room}", data=w.room_body(), headers=H).json()
-    assert len(g["rooms"][0]["available_dates"]) == 61 - 2
+    assert free_nights(g["rooms"][0]) == 61 - 2
     assert (
         w.client.delete(f"/guesthouses/{w.house}/rooms/{w.room}", headers=H).status_code == 409
     )  # it has an active booking

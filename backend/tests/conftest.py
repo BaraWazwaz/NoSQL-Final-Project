@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import warnings
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -169,3 +169,11 @@ def world(api: Api) -> Api:
     ]
     w.room, w.room2 = rooms[0]["id"], rooms[1]["id"]
     return w
+
+
+def free_nights(room: dict[str, Any]) -> int:
+    """How many nights the ranges of a room (as the API shows it) cover."""
+    return sum(
+        (datetime.fromisoformat(r["end"]) - datetime.fromisoformat(r["start"])).days + 1
+        for r in room["available_dates"]
+    )

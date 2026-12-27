@@ -7,6 +7,7 @@ from pydantic import TypeAdapter
 
 from ...tracing import traced
 from ...errors import CapacityExceeded, NotFound
+from ...models.date_ranges import to_nights, to_ranges
 from ...models.entities import GuestHouse, Room, Site
 from .. import abstract
 from ..word_prefix import prefixes_of
@@ -45,9 +46,9 @@ class FirestoreGuestHouseRepository(FirestorePlaces[GuestHouse], abstract.GuestH
         def take(house):
             if (room := room_of(house, room_id)) is None:
                 raise NotFound("Guesthouse or room not found")
-            if not set(dates) <= set(room.available_dates):
+            if not set(dates) <= to_nights(room.available_dates):
                 raise CapacityExceeded("The room is not free on all of these nights")
-            room.available_dates = [d for d in room.available_dates if d not in dates]
+            room.available_dates = to_ranges(to_nights(room.available_dates) - set(dates))
             return house
 
         self.update_atomically(id, take)
@@ -56,7 +57,7 @@ class FirestoreGuestHouseRepository(FirestorePlaces[GuestHouse], abstract.GuestH
         def release(house):
             if (room := room_of(house, room_id)) is None:
                 return None
-            room.available_dates = sorted({*room.available_dates, *dates})
+            room.available_dates = to_ranges(to_nights(room.available_dates) | set(dates))
             return house
 
         self.update_atomically(id, release)

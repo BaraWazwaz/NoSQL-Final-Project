@@ -51,7 +51,7 @@ tests/                 # api/ (the routes on the mocks), adapters/ (Redis and In
 Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`, `NearbyRef`, `ListingRef`: id, name and a mini-photo), so a page needs no second read. Every document that others copy has `referenced_at` (internal: never in a response or a plain `model_dump`; real repositories store it with `to_document(model)`), the paths (`tours/tour_1`) of the documents that hold a copy. After an edit `services/references.py` rewrites every copy; a delete removes them.
 
 * **Accounts** have one shape per `role`: `Visitor` (bio, pfp, interests), `Guide` (bio, pfp, `expertise`: sites), and `Desk`, `Analyst`, `Admin` (name and email only).
-* **GuestHouse** holds its `rooms`; a room lists `available_dates` (free nights). Reserving takes the nights, cancelling or expiring gives them back. A **Tour** holds `participants`: one seat is one booking.
+* **GuestHouse** holds its `rooms`; a room lists `available_dates`: its free nights packed into inclusive ranges `[{start, end}]` (a month of free nights is one range). Reserving takes the nights, cancelling or expiring gives them back. A **Tour** holds `participants`: one seat is one booking.
 * **Booking** is one seat or one room (`visitor`, `listing`, `total_invoice_ils`). A group books several times. An `Idempotency-Key` is kept in the cache: a repeat answers `409 DUPLICATE_REQUEST`.
 * Privacy: only a tour's guide and the staff see `participants`; guide emails are not in public guide pages.
 * A **Review** has `commentor`, `sentiment` (label) and `sentiment_score`, which only analysts and admins receive.

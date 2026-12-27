@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from app.models.common import GeoPoint, LocalizedText
+from app.models.date_ranges import to_ranges
 from app.models.entities import (
     Booking,
     GuideRef,
@@ -53,7 +54,7 @@ def guesthouse(id: str = "g1") -> GuestHouse:
         description=text("d"),
         persons_per_room=2,
         price_per_night=100,
-        available_dates=[night(day) for day in range(1, 6)],
+        available_dates=to_ranges(night(day) for day in range(1, 6)),
     )
     return GuestHouse(id=id, name=text("House"), description=text("d"), location=LOCATION, city="c1", rooms=[room])  # type: ignore[arg-type]
 

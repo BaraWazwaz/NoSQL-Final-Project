@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 from ..app_services import AppServices
 from ..models.common import GeoPoint, PhotoMeta
+from ..models.date_ranges import to_ranges
 from ..models.entities import Contact, GuestHouse, Room, Site
 from ..models.enums import ContactMethod, SearchKind
 from ..repositories.abstract import Repositories
@@ -53,7 +54,7 @@ def save_guesthouses(repositories: Repositories, now: datetime) -> None:
                 description=k[1],
                 persons_per_room=k[2],
                 price_per_night=k[4],
-                available_dates=list(free),
+                available_dates=to_ranges(free),
                 photos=[photo("rooms", f"{id_}-{k[0]}")],
             )
             for k in kinds
