@@ -1,7 +1,5 @@
-import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
-  /* config options here */
+/** @type {import('next').NextConfig} */
+const nextConfig = {
   agentRules: false,
   cacheComponents: true,
   partialPrefetching: true,
@@ -13,9 +11,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  experimental: { agentUpgrade: false },
 };
-
-nextConfig.experimental = nextConfig.experimental ?? {};
-nextConfig.experimental.agentUpgrade = false;
 
 export default nextConfig;

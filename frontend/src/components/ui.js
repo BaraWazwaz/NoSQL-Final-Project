@@ -1,0 +1,216 @@
+"use client";
+
+import { useEffect, useId, useRef } from "react";
+import Link from "next/link";
+import { cityName, formatNumber } from "@/util/format";
+import Icon from "./icon";
+import Photo from "./photo";
+import { useLanguage } from "./providers";
+
+const KINDS = {
+  main: "bg-brand text-white hover:bg-brand-dark",
+  outline: "border-[1.5px] border-ink bg-white text-ink hover:bg-line/60",
+  danger: "border-[1.5px] border-brand bg-white text-brand hover:bg-brand-tint",
+};
+
+/** A button, or a link that looks like one when it gets `href`. */
+export function Button({ kind = "main", href, className = "", busy = false, disabled = false, type = "button", ...rest }) {
+  const look = `inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 py-2 text-center font-semibold transition-colors disabled:cursor-not-allowed disabled:border-transparent disabled:bg-line disabled:text-soft ${KINDS[kind]} ${className}`;
+  if (href) return <Link href={href} className={look} {...rest} />;
+  return <button type={type} disabled={disabled || busy} aria-busy={busy || undefined} className={look} {...rest} />;
+}
+
+export function TextLink({ className = "", ...rest }) {
+  return <Link className={`font-semibold text-brand underline underline-offset-4 hover:text-brand-dark ${className}`} {...rest} />;
+}
+
+/** The width every page keeps to. */
+export function Wrap({ className = "", ...rest }) {
+  return <div className={`mx-auto w-full max-w-6xl px-5 sm:px-8 ${className}`} {...rest} />;
+}
+
+function useTitle(title) {
+  useEffect(() => {
+    if (title) document.title = title;
+  }, [title]);
+}
+
+/** A plain page: title, an optional line under it, and buttons at the end of the row. */
+export function Page({ title, note, actions, children }) {
+  useTitle(title);
+  return (
+    <Wrap className="py-8 sm:py-10">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-3xl leading-tight font-bold wrap-anywhere">{title}</h1>
+          {note && <p className="mt-1.5 text-soft">{note}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
+      </div>
+      {children}
+    </Wrap>
+  );
+}
+
+/** A page about one thing: its picture across the top, then the title. */
+export function PicturePage({ photo, id, title, note, children }) {
+  useTitle(title);
+  return (
+    <>
+      <div className="h-56 overflow-hidden sm:h-72">
+        <Photo wide photo={photo} id={id} className="size-full" />
+      </div>
+      <div className="stitch" />
+      <Wrap className="py-9">
+        <h1 className="text-3xl leading-tight font-bold wrap-anywhere sm:text-4xl">{title}</h1>
+        {note && <div className="mt-2 text-soft">{note}</div>}
+        {children}
+      </Wrap>
+    </>
+  );
+}
+
+export function Section({ title, actions, children, className = "" }) {
+  return (
+    <section className={className}>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-xl font-semibold sm:text-2xl">{title}</h2>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function Price({ amount }) {
+  const { language } = useLanguage();
+  return <bdi dir="ltr">₪{formatNumber(amount, language)}</bdi>;
+}
+
+export function City({ city }) {
+  const { language } = useLanguage();
+  return cityName(city, language);
+}
+
+const STATUSES = {
+  // tours
+  SCHEDULED: ["Scheduled", "مجدولة", "olive"],
+  RUNNING: ["Running now", "جارية الآن", "solid"],
+  COMPLETED: ["Completed", "مكتملة", "grey"],
+  // bookings
+  PENDING_PAYMENT: ["Waiting for payment", "بانتظار الدفع", "red"],
+  PAID: ["Paid", "مدفوع", "olive"],
+  ATTENDED: ["Attended", "تم الحضور", "solid"],
+  CANCELLED: ["Cancelled", "تم الإلغاء", "grey"],
+  EXPIRED: ["Expired", "انتهت المهلة", "grey"],
+  // reviews
+  POSITIVE: ["Positive", "إيجابي", "olive"],
+  NEUTRAL: ["Neutral", "محايد", "grey"],
+  NEGATIVE: ["Negative", "سلبي", "red"],
+  // databases
+  UP: ["Working", "تعمل", "olive"],
+  DOWN: ["Not answering", "لا تستجيب", "red"],
+};
+const TONES = {
+  olive: "bg-olive-tint text-olive",
+  solid: "bg-olive text-white",
+  red: "bg-brand-tint text-brand",
+  grey: "bg-line/70 text-soft",
+};
+
+export const useStatusName = () => {
+  const { t } = useLanguage();
+  return (status) => t(...STATUSES[status]);
+};
+
+export function Status({ value }) {
+  const name = useStatusName();
+  return (
+    <span className={`inline-block rounded px-2 py-0.5 text-sm font-semibold whitespace-nowrap ${TONES[STATUSES[value][2]]}`}>
+      {name(value)}
+    </span>
+  );
+}
+
+export function Stars({ rating, className = "size-5" }) {
+  const { t } = useLanguage();
+  return (
+    <span role="img" aria-label={t(`${rating} out of 5`, `${rating} من 5`)} className="inline-flex text-brand">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Icon key={n} name={n <= Math.round(rating) ? "starFull" : "star"} className={className} />
+      ))}
+    </span>
+  );
+}
+
+/** A window over the page. It closes with Escape, the button, or `onClose`. */
+export function Dialog({ title, onClose, children }) {
+  const { t } = useLanguage();
+  const box = useRef(null);
+  const id = useId();
+  useEffect(() => {
+    const dialog = box.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      ref={box}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-md p-6 text-ink backdrop:bg-ink/60"
+    >
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <h2 id={id} className="text-xl font-semibold">
+          {title}
+        </h2>
+        <button type="button" onClick={onClose} aria-label={t("Close", "إغلاق")} className="-m-2.5 grid size-11 place-items-center">
+          <Icon name="close" />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+
+/** Buttons where one is chosen: [{ value, label }]. */
+export function Choices({ label, options, value, onChange }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={option.value === value}
+          onClick={() => onChange(option.value)}
+          className="min-h-11 rounded-md border-[1.5px] border-ink bg-white px-4 font-semibold hover:bg-line/60 aria-pressed:bg-ink aria-pressed:text-white"
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A table that scrolls sideways on narrow screens. */
+export function Table({ head, children }) {
+  return (
+    <div className="overflow-x-auto rounded-md border border-line">
+      <table className="w-full min-w-2xl text-start">
+        <thead>
+          <tr className="border-b border-ink text-sm">
+            {head.map((name, i) => (
+              <th key={i} scope="col" className="px-4 py-3 text-start font-semibold">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="[&_td]:px-4 [&_td]:py-3 [&_tr]:border-t [&_tr]:border-line [&_tr:first-child]:border-t-0">{children}</tbody>
+      </table>
+    </div>
+  );
+}
