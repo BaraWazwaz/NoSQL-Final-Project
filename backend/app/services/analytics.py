@@ -7,9 +7,11 @@ from typing import Literal
 
 from ..tracing import traced
 from ..models.entities import Booking, Review
+from ..models.summaries import TargetRef, TopListing, TopRated
 from ..models.enums import BookableType, ListingType, MetricKind, ReviewTarget, Sentiment
 from ..repositories.abstract import AnalyticsEvent
 from .context import ServiceContext
+from .references import first
 
 SEASONS = {"winter": (12, 1, 2), "spring": (3, 4, 5), "summer": (6, 7, 8), "autumn": (9, 10, 11)}
 
@@ -84,3 +86,38 @@ class AnalyticsService:
         if by != "season":
             return months
         return {name: sum(months[str(m)] for m in ms) for name, ms in SEASONS.items()}
+
+    def target_ref(self, type: ReviewTarget, id: str) -> TargetRef | None:
+        """The name and picture to draw a dashboard row with; None when the target is gone."""
+        r = self.repositories
+        if type == ReviewTarget.GUIDE:
+            guide = r.accounts.get(id)
+            return TargetRef(id=id, type=type, title=guide.name, photo=getattr(guide, "pfp", None)) if guide else None
+        found = {ReviewTarget.SITE: r.sites, ReviewTarget.GUESTHOUSE: r.guesthouses, ReviewTarget.TOUR: r.tours}[
+            type
+        ].get(id)
+        if found is None:
+            return None
+        title = found.title if type == ReviewTarget.TOUR else found.name  # type: ignore[union-attr]
+        return TargetRef(id=id, type=type, title=title, photo=first(found.photos))  # type: ignore[union-attr]
+
+    def top_listings(
+        self, listing_type: ListingType, kind: MetricKind, start: datetime | None, end: datetime | None, limit: int
+    ) -> list[TopListing]:
+        rows = self.repositories.analytics.top(listing_type, kind, start, end, limit)
+        refs = ((self.target_ref(ReviewTarget(listing_type), row.listing_id), row.value) for row in rows)
+        return [TopListing(listing=ref, kind=kind, count=n) for ref, n in refs if ref]
+
+    def totals_of_type(self, listing_type: ListingType, start: datetime | None, end: datetime | None) -> dict[str, int]:
+        """Every metric summed over all listings of one type."""
+        return {
+            kind.value: sum(
+                row.value for row in self.repositories.analytics.top(listing_type, kind, start, end, 100_000)
+            )
+            for kind in MetricKind
+        }
+
+    def top_rated(self, target_type: ReviewTarget) -> list[TopRated]:
+        rows = self.repositories.reviews.rating_ranking(target_type)
+        refs = ((self.target_ref(target_type, row.target_id), row) for row in rows)
+        return [TopRated(target=ref, review_count=row.count, average_rating=row.average) for ref, row in refs if ref]

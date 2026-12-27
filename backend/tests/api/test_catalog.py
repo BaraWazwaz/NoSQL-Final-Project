@@ -247,7 +247,7 @@ def test_only_the_details_routes_count_a_view(world: Api):
     w = world
     H = w.h(w.visitors[0])
     views = lambda: w.client.get(  # noqa: E731
-        f"/analytics/totals?listing_type=GUESTHOUSE&listing_id={w.house}", headers=w.h(w.analyst)
+        f"/analytics/listings/GUESTHOUSE/{w.house}/totals", headers=w.h(w.analyst)
     ).json()["VIEW"]
 
     w.client.get(f"/guesthouses/{w.house}", headers=H)

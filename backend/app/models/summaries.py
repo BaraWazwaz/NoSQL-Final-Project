@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from .common import LocalizedText, PhotoMeta
 from .entities import GuideRef, ListingRef, VisitorRef
-from .enums import BookingStatus, Role, TourStatus
+from .enums import BookingStatus, MetricKind, ReviewTarget, Role, TourStatus
 
 
 class PlaceRef(BaseModel):
@@ -54,3 +54,30 @@ class BookingRef(BaseModel):
     window_end: datetime
     total_invoice_ils: int
     expires_at: datetime | None = Field(default=None, description="Payment deadline while PENDING_PAYMENT")
+
+
+class TargetRef(BaseModel):
+    """What a dashboard row is about: a tour, site, guesthouse or (for ratings) a guide."""
+
+    id: str
+    type: ReviewTarget
+    title: LocalizedText
+    photo: PhotoMeta | None = Field(default=None, description="First photo, or the guide's picture")
+
+
+class TopListing(BaseModel):
+    """One row of the most viewed / booked / attended / reviewed listings."""
+
+    listing: TargetRef
+    kind: MetricKind
+    count: int = Field(
+        description="Events of this kind in the range (signed: undone bookings and reviews are taken off)"
+    )
+
+
+class TopRated(BaseModel):
+    """One row of the best rated targets."""
+
+    target: TargetRef
+    review_count: int
+    average_rating: float

@@ -74,11 +74,12 @@ One dashboard page; each chart is one call. `listing_type` is `TOUR`, `SITE` or 
 
 | Chart | Call |
 |---|---|
-| Most viewed, booked or attended listings (top N, default 10) | `GET /analytics/top-listings?listing_type=&kind=&limit=` |
-| One listing's counters | `GET /analytics/totals?listing_type=&listing_id=` |
+| Most viewed, booked, attended or reviewed listings (top N, default 10); rows are `{listing: {id, type, title, photo}, kind, count}` | `GET /analytics/top-listings?listing_type=&kind=&limit=` |
+| One listing's counters | `GET /analytics/listings/{listing_type}/{listing_id}/totals` |
+| All tours, sites or guesthouses together | `GET /analytics/listing-types/{listing_type}/totals` |
 | One listing over time (per day or month) | `GET /analytics/timeseries?listing_type=&listing_id=&kind=&bucket=` |
-| Peak months, weekdays or seasons | `GET /analytics/distribution?by=month\|weekday\|season&kind=&listing_type=` |
-| Best rated sites, guides, tours or guesthouses | `GET /analytics/top-rated?target_type=` |
+| Peak months (keys 1 to 12), weekdays (0 Monday to 6 Sunday) or seasons (winter, spring, summer, autumn) | `GET /analytics/activity-by-month`, `/activity-by-weekday`, `/activity-by-season` (all take `kind=` and optional `listing_type=`) |
+| Best rated sites, guides, tours or guesthouses (`target_type` required); rows are `{target, review_count, average_rating}` | `GET /analytics/top-rated?target_type=` |
 | Hours between booking and visit | `GET /analytics/lead-times?listing_type=` |
 | Review lists with the numeric `sentiment_score` (only analysts and admins get it) | `GET /reviews?target_id=` |
 

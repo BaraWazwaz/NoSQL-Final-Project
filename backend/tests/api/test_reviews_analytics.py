@@ -78,29 +78,36 @@ def test_analytics_dashboards(world: Api):
     review(w, w.visitors[0], b, "SITE", w.site, 5, "Wonderful beautiful place")
     review(w, w.visitors[0], b, "GUIDE", w.guide, 2, "Terrible and boring")
     q = lambda p: w.client.get(f"/analytics/{p}", headers=A)  # noqa: E731
-    assert q("totals?listing_type=TOUR&listing_id=" + t).json() == {
+    assert q(f"listings/TOUR/{t}/totals").json() == {
         "VIEW": 1,
         "BOOKING": 1,
         "ATTENDANCE": 1,
         "REVIEW_POSITIVE": 0,
         "REVIEW_NEGATIVE": 0,
     }
-    site_totals = q(f"totals?listing_type=SITE&listing_id={w.site}").json()
+    site_totals = q(f"listings/SITE/{w.site}/totals").json()
     assert (site_totals["VIEW"], site_totals["BOOKING"], site_totals["REVIEW_POSITIVE"]) == (
         1,
         1,
         1,
     )  # a tour booking counts for its sites
-    assert q("top-listings?listing_type=GUESTHOUSE").json()[0]["listing_id"] == w.house
-    assert q("top-listings?listing_type=SITE&kind=REVIEW_POSITIVE").json()[0]["listing_id"] == w.site
-    months = q("distribution?by=month&kind=BOOKING&listing_type=TOUR").json()
+    assert q("top-listings?listing_type=GUESTHOUSE").json()[0]["listing"]["id"] == w.house
+    assert q("top-listings?listing_type=SITE&kind=REVIEW_POSITIVE").json()[0]["count"] == 1
+    months = q("activity-by-month?kind=BOOKING&listing_type=TOUR").json()
     assert sum(months.values()) == 1 and months[str(w.clock.now().month)] == 1
-    assert sum(q("distribution?by=season&kind=BOOKING&listing_type=TOUR").json().values()) == 1
-    assert sum(q("distribution?by=weekday&kind=BOOKING&listing_type=TOUR").json().values()) == 1
+    assert sum(q("activity-by-season?kind=BOOKING&listing_type=TOUR").json().values()) == 1
+    assert sum(q("activity-by-weekday?kind=BOOKING&listing_type=TOUR").json().values()) == 1
     assert q(f"timeseries?listing_type=TOUR&listing_id={t}&kind=BOOKING&bucket=month").json()[0]["value"] == 1
-    assert q("top-rated?target_type=GUIDE").json() == [{"target_id": w.guide, "count": 1, "average": 2.0}]
+    assert (
+        q("top-rated?target_type=GUIDE").json()[0]["target"]["id"],
+        q("top-rated?target_type=GUIDE").json()[0]["average_rating"],
+    ) == (w.guide, 2.0)
+    assert q("top-rated").status_code == 422  # the target type is required
+    row = q("top-listings?listing_type=SITE").json()[0]
+    assert set(row) == {"listing", "kind", "count"} and row["listing"]["title"]["en"] == "Church of the Nativity"
+    assert q("listing-types/SITE/totals").json()["VIEW"] == 1 and q("listing-types/TOUR/totals").json()["BOOKING"] == 1
     assert q(f"lead-times?listing_type=TOUR&listing_id={t}").json()["mean_hours"] == 240.0  # the tour is 10 days away
     w.client.post(f"/tours/{t}/cancel", headers=w.h(w.guide))  # cancelling undoes the booking count
-    assert q("totals?listing_type=TOUR&listing_id=" + t).json()["BOOKING"] == 0
+    assert q(f"listings/TOUR/{t}/totals").json()["BOOKING"] == 0
     assert w.client.get("/analytics/top-listings?listing_type=SITE", headers=w.h(w.desk)).status_code == 403
     assert w.client.get("/analytics/top-listings?listing_type=SITE", headers=w.h(w.admin)).status_code == 200
