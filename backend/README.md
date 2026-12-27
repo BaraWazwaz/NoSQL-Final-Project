@@ -126,7 +126,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 
 ### Booking flow
 
-1. Create one `Idempotency-Key` (`crypto.randomUUID()`) per attempt and keep it.
+1. Create one `Idempotency-Key` (`crypto.randomUUID()`) per booking attempt. Create it **once** when the user starts a booking, keep it unchanged while the request is in flight and for every retry (timeout, dropped connection, double click) until a response arrives, and create a new one only for a new booking attempt. Never generate it inside the send function: a new key per send makes a retry a second booking, and it is the same key that lets the server recognise the retry (`409 DUPLICATE_REQUEST` means the first request already went through).
 2. Tour: `POST /tours/{id}/bookings`. Guesthouse: `POST /guesthouses/{id}/rooms/{room_id}/bookings?arrival=&departure=` (date and hour; the nights from arrival up to the day before departure). The same key again: `409 DUPLICATE_REQUEST`. Seat or nights taken: `409 CAPACITY_EXCEEDED`.
 3. The booking is `PENDING_PAYMENT` and holds the seat or nights for 20 minutes (`expires_at`). Pay button: `POST /bookings/{id}/pay`. Too late: `409 BOOKING_EXPIRED`.
 4. Unbook: `POST /bookings/{id}/cancel`; `refund_amount`: paid and at least 48 h before the start, full; later, nothing; Desk and tour cancellations, full. Bookings are never edited.

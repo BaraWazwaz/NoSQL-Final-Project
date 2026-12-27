@@ -43,7 +43,7 @@ What to build so every backend call has a screen and every role can do its job. 
 
 ### Booking flow
 
-1. Make one `Idempotency-Key` (`crypto.randomUUID()`) per attempt and keep it for retries.
+1. Make one `Idempotency-Key` (`crypto.randomUUID()`) per booking attempt. Create it **once** when the user starts a booking, keep it unchanged while the request is in flight and for every retry (timeout, dropped connection, double click) until a response arrives, and create a new one only for a new booking attempt. Never generate it inside the send function: a new key per send makes a retry a second booking, and it is the same key that lets the server recognise the retry (`409 DUPLICATE_REQUEST` means the first request already went through).
 2. A tour is `POST /tours/{id}/bookings`; a guesthouse stay is `POST /guesthouses/{id}/rooms/{room_id}/bookings?arrival=&departure=` (query string, date and hour; the nights from arrival up to the day before departure). Add the header `Idempotency-Key`.
 3. Answers to handle: `201` booking created (status `PENDING_PAYMENT`, go to Pay); `409 CAPACITY_EXCEEDED` (tour full or nights taken); `409 DUPLICATE_BOOKING` (already has a seat); `409 DUPLICATE_REQUEST` (same key again: the first request already went through, open My bookings).
 4. `Pay` within 20 minutes or the booking becomes `EXPIRED` and the seat is free again. One booking is one seat or one room: a group books several times.
