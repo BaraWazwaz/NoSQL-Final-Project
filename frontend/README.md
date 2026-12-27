@@ -53,10 +53,10 @@ All scripts inside `frontend/scripts/` are designed to be executed directly from
 | Script | Command | Description |
 | :--- | :--- | :--- |
 | **Setup** | `./scripts/setup.sh` | Installs Node dependencies (`npm install --legacy-peer-deps`). |
-| **Build** | `./scripts/build.sh` | Builds the production version into `.next`. Does nothing when it is built already. |
-| **Start** | `./scripts/start.sh` | Runs the built version (`npm run start`). Refuses to run when it is not built. |
-| **Dev** | `./scripts/dev.sh` | Runs the development server, which updates when a file changes (`npm run dev`). |
-| **Reset** | `./scripts/reset.sh` | Deletes `.next` and builds again. |
+| **Build** | `./scripts/build.sh` | Type-checks the TypeScript and compiles it into JavaScript (`.next`). |
+| **Start** | `./scripts/start.sh` | Runs the compiled JavaScript (`npm run start`). |
+| **Dev** | `./scripts/dev.sh` | Runs the TypeScript source in development mode; it updates when a file changes (`npm run dev`). |
+| **Reset** | `./scripts/reset.sh` | Deletes `.next` and compiles again. |
 
 * **Local App URL:** `http://localhost:3000`
 * **Demo only:** `Ctrl` + `.` opens a small menu to switch between the sample accounts of each role. To remove it, delete `src/components/demo-role-switcher.tsx` and its two lines in `src/components/shell.tsx`.

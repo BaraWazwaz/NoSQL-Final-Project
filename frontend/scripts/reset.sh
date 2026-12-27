@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Delete the built frontend and build it again.
+# Delete the compiled frontend and compile it again.
 cd "$(dirname "$0")/.." || exit 1
-rm -rf .next
-./scripts/build.sh
+rm -rf .next && ./scripts/build.sh
