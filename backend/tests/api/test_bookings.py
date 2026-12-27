@@ -152,3 +152,24 @@ def test_bookings_are_listed_soonest_first_and_visible_only_to_their_owner(world
     assert len(get(w.desk, f"?visitor_id={v}").json()) == 2
     assert get(v, "?status=PAID").status_code == 422  # one filter at a time, and a visitor already has one
     assert get(w.desk, f"?visitor_id={v}&status=PAID").status_code == 422
+
+
+def test_booking_lists_answer_with_refs_and_the_full_booking_has_the_rest(world: Api):
+    w = world
+    v = w.visitors[0]
+    t = w.make_tour()
+    booking = w.book(v, t).json()
+
+    listed = w.client.get("/bookings", headers=w.h(v)).json()[0]
+
+    assert set(listed) == {
+        "id",
+        "status",
+        "visitor",
+        "listing",
+        "window_start",
+        "window_end",
+        "total_invoice_ils",
+        "expires_at",
+    }
+    assert "refund_amount" in w.client.get(f"/bookings/{booking['id']}", headers=w.h(v)).json()

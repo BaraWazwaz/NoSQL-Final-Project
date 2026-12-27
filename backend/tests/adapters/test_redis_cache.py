@@ -61,7 +61,7 @@ def test_the_site_page_comes_from_redis_until_an_edit(cache, repositories, world
     assert first == second
     world.make_tour()  # a new tour on this site deletes its cached page
     third = world.client.get(url, headers=headers).json()
-    assert third["cached"] is False and len(third["current_tours"]) == 1
+    assert third["cached"] is False and len(third["upcoming_tours"]) == 1
 
 
 def test_a_repeated_booking_is_refused(cache, repositories, world: Api):

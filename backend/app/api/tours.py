@@ -4,6 +4,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, status
 
+from ..models.summaries import TourRef
 from ..models.entities import Account, Tour, TourView
 from ..models.enums import ListingType, Role, TourStatus
 from .dependencies import Actor, AppServicesDep
@@ -22,7 +23,7 @@ def seen_by(view: TourView, actor: Account) -> TourView:
 @router.get(
     "/tours",
     tags=["Tours"],
-    response_model=list[TourView],
+    response_model=list[TourRef],
     summary="Soonest first; filter by one of site_id, guide_id, status; from_date hides earlier tours",
 )
 def list_tours(
@@ -33,8 +34,7 @@ def list_tours(
     status: TourStatus | None = None,
     from_date: datetime | None = None,
 ):
-    tours = services.tours.list_tours(site_id, guide_id, status, from_date)
-    return [seen_by(services.tours.view(t), actor) for t in tours]
+    return services.tours.list_tours(site_id, guide_id, status, from_date)
 
 
 @router.get("/tours/{id}", tags=["Tours"], response_model=TourView, summary="Detail; counts as a view")

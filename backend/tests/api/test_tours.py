@@ -60,7 +60,7 @@ def test_aborting_a_running_tour_refunds_everyone(world: Api):
     w.client.post(f"/tours/{t}/start", headers=H)
     out = w.client.post(f"/tours/{t}/cancel", headers=H).json()
     assert (out["tour"]["status"], out["bookings_cancelled"]) == ("CANCELLED", 3)
-    got = {x["id"]: x for x in w.client.get("/bookings", headers=w.h(w.desk)).json()}
+    got = {x["id"]: w.client.get(f"/bookings/{x['id']}", headers=w.h(w.desk)).json() for x in b}
     assert [(got[x["id"]]["status"], got[x["id"]]["refund_amount"]) for x in b] == [
         ("CANCELLED", 100),
         ("CANCELLED", 100),
@@ -101,17 +101,20 @@ def test_editing_a_tour_protects_bookings(world: Api):
     )  # an edit never drops the seats
 
 
-def test_tour_listing_follows_every_seat(world: Api):
+def test_tour_listing_follows_every_seat_and_never_names_the_holders(world: Api):
     w = world
     t = w.make_tour(capacity=3)
 
-    def seats(who: str = w.visitors[5]):
-        items = w.client.get("/tours", headers=w.h(who)).json()
-        return [(i["id"], i["seats_left"], len(i["participants"])) for i in items]
+    def seats_left():
+        items = w.client.get("/tours", headers=w.h(w.visitors[5])).json()
+        assert all(
+            "participants" not in item for item in items
+        )  # a list says how many seats are left, not who holds them
+        return [(i["id"], i["seats_left"]) for i in items]
 
-    assert seats() == [(t, 3, 0)]
+    assert seats_left() == [(t, 3)]
     booking = w.book(w.visitors[0], t).json()["id"]
-    assert seats() == [(t, 2, 0)]
-    assert seats(w.guide) == [(t, 2, 1)]  # the guide may see who holds the seat
+    assert seats_left() == [(t, 2)]
+    assert len(w.client.get(f"/tours/{t}", headers=w.h(w.guide)).json()["participants"]) == 1  # the guide may see them
     w.client.post(f"/bookings/{booking}/cancel", headers=w.h(w.visitors[0]))
-    assert seats() == [(t, 3, 0)]
+    assert seats_left() == [(t, 3)]

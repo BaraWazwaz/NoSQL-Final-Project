@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from ..tracing import traced
 from ..models.entities import (
+    Booking,
     Account,
     GuestHouse,
     Guide,
@@ -23,8 +24,8 @@ from ..models.entities import (
     Visitor,
     VisitorRef,
 )
-from ..models.enums import BookableType
-from ..models.summaries import AccountRef, PlaceRef
+from ..models.enums import BookableType, TourStatus
+from ..models.summaries import AccountRef, BookingRef, PlaceRef, TourRef
 from ..repositories.abstract import Repositories
 
 
@@ -46,6 +47,38 @@ def site_ref(s: Site) -> SiteRef:
 
 def account_ref(a: Account) -> AccountRef:
     return AccountRef(id=a.id, name=a.name, role=a.role, pfp=getattr(a, "pfp", None))
+
+
+def seats_left(t: Tour) -> int:
+    """Seats still free; none once the tour has begun."""
+    return max(t.capacity - len(t.participants), 0) if t.status == TourStatus.SCHEDULED else 0
+
+
+def tour_ref(t: Tour) -> TourRef:
+    return TourRef(
+        id=t.id,
+        title=t.title,
+        photo=first(t.photos),
+        guide=t.guide,
+        starts_at=t.starts_at,
+        ends_at=t.ends_at,
+        price_per_person=t.price_per_person,
+        seats_left=seats_left(t),
+        status=t.status,
+    )
+
+
+def booking_ref(b: Booking) -> BookingRef:
+    return BookingRef(
+        id=b.id,
+        status=b.status,
+        visitor=b.visitor,
+        listing=b.listing,
+        window_start=b.window_start,
+        window_end=b.window_end,
+        total_invoice_ils=b.total_invoice_ils,
+        expires_at=b.expires_at,
+    )
 
 
 def place_ref(p: Site | GuestHouse) -> PlaceRef:

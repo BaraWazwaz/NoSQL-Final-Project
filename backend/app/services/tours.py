@@ -9,10 +9,11 @@ from ..errors import Conflict, Forbidden, Invalid
 from ..models.entities import Account, Guide, Tour, TourView
 from ..models.enums import TourStatus
 from ..models.inputs import TourIn
+from ..models.summaries import TourRef
 from .context import ServiceContext
 from .helpers import actor_has_role, get_tour_or_raise, new_entity_id
 from .bookings import BookingService
-from .references import References, guide_ref, site_ref
+from .references import seats_left, tour_ref, References, guide_ref, site_ref
 from ..models.enums import Role
 
 
@@ -33,7 +34,7 @@ class TourService:
     def view(self, t: Tour) -> TourView:
         return TourView(
             **t.model_dump(),
-            seats_left=max(t.capacity - len(t.participants), 0) if t.status == TourStatus.SCHEDULED else 0,
+            seats_left=seats_left(t),
         )
 
     def _sites(self, site_ids: list[str]):
@@ -127,9 +128,10 @@ class TourService:
 
     def list_tours(
         self, site_id: str | None, guide_id: str | None, status: TourStatus | None, starting_after: datetime | None
-    ) -> list[Tour]:
+    ) -> list[TourRef]:
         """Soonest first. One of site, guide and status at a time (the database keeps one index per combination)."""
         if sum(f is not None for f in (site_id, guide_id, status)) > 1:
             raise Invalid("Filter tours by one of site_id, guide_id and status at a time")
         self.bookings.expire_due()  # expired holds give their seats back first
-        return self.repositories.tours.list_tours(site_id, guide_id, status, starting_after)
+        tours = self.repositories.tours.list_tours(site_id, guide_id, status, starting_after)
+        return [tour_ref(t) for t in tours]

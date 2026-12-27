@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, status
 
+from ..models.summaries import BookingRef
 from ..models.entities import Booking
 from ..models.enums import BookingStatus
 from .dependencies import Actor, AppServicesDep
@@ -33,7 +34,7 @@ def reserve(
 @router.get(
     "/bookings",
     tags=["Bookings"],
-    response_model=list[Booking],
+    response_model=list[BookingRef],
     summary="Soonest first. Visitors: their own. Guides: one of their tours. Desk: all, or one of visitor_id, listing_id, status",
 )
 def list_bookings(

@@ -20,7 +20,8 @@ from ..models.inputs import BookingRequest
 from .analytics import AnalyticsService
 from .context import ServiceContext
 from .helpers import actor_has_role, get_tour_or_raise, new_entity_id, nights_of_stay
-from .references import References, listing_ref, visitor_ref
+from ..models.summaries import BookingRef
+from .references import booking_ref, References, listing_ref, visitor_ref
 
 ACTIVE = (BookingStatus.PENDING_PAYMENT, BookingStatus.PAID)
 KEY_TTL = 24 * 3600
@@ -124,7 +125,7 @@ class BookingService:
 
     def list_bookings(
         self, actor: Account, visitor_id: str | None, listing_id: str | None, status: BookingStatus | None
-    ):
+    ) -> list[BookingRef]:
         """Soonest first. Visitors see their own; guides the bookings of one of their tours (listing_id); the desk everything.
         One filter at a time once the role is applied (the database keeps one index per filter)."""
         self.expire_due()
@@ -138,7 +139,8 @@ class BookingService:
             raise Forbidden("This role has no bookings")
         if sum(f is not None for f in (visitor_id, listing_id, status)) > 1:
             raise Invalid("Filter bookings by one of visitor_id, listing_id and status at a time (visitors: none)")
-        return self.repositories.bookings.list_bookings(visitor_id, listing_id, status)
+        found = self.repositories.bookings.list_bookings(visitor_id, listing_id, status)
+        return [booking_ref(b) for b in found]
 
     # ------------------------------------------------------------- transitions
     def pay(self, id: str, actor: Account) -> Booking:

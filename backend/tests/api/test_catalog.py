@@ -50,12 +50,12 @@ def test_site_page_has_everything_and_is_cached(world: Api):
     w.client.patch(f"/accounts/{w.guide}", data={"expertise_site_ids": [w.site]}, headers=w.h(w.guide))
     t = w.make_tour()
     page = w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[0])).json()
-    assert [g["id"] for g in page["guides"]] == [w.guide] and [x["id"] for x in page["current_tours"]] == [t]
+    assert [g["id"] for g in page["guides"]] == [w.guide] and [x["id"] for x in page["upcoming_tours"]] == [t]
     assert page["reviews"] == [] and page["cached"] is False
     assert w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[0])).json()["cached"] is True
     w.make_tour()  # a write drops the cached catalogue
     again = w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[0])).json()
-    assert (again["cached"], len(again["current_tours"])) == (False, 2)
+    assert (again["cached"], len(again["upcoming_tours"])) == (False, 2)
 
 
 def test_guesthouse_detail_holds_rooms_nearby_and_rating(world: Api):

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from .common import LocalizedText, PhotoMeta
-from .enums import Role
+from .entities import GuideRef, ListingRef, VisitorRef
+from .enums import BookingStatus, Role, TourStatus
 
 
 class PlaceRef(BaseModel):
@@ -24,3 +27,30 @@ class AccountRef(BaseModel):
     name: LocalizedText
     role: Role
     pfp: PhotoMeta | None = None
+
+
+class TourRef(BaseModel):
+    """A tour in a list. Who holds the seats is not here: only `seats_left`."""
+
+    id: str
+    title: LocalizedText
+    photo: PhotoMeta | None = Field(default=None, description="First photo of the gallery")
+    guide: GuideRef
+    starts_at: datetime
+    ends_at: datetime
+    price_per_person: int
+    seats_left: int
+    status: TourStatus
+
+
+class BookingRef(BaseModel):
+    """A booking in a list: what it is, for whom, when, how much, and its state."""
+
+    id: str
+    status: BookingStatus
+    visitor: VisitorRef
+    listing: ListingRef
+    window_start: datetime
+    window_end: datetime
+    total_invoice_ils: int
+    expires_at: datetime | None = Field(default=None, description="Payment deadline while PENDING_PAYMENT")
