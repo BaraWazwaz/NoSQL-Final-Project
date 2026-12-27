@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from ..tracing import traced
 from ..models.entities import (
+    Account,
     GuestHouse,
     Guide,
     GuideRef,
@@ -23,7 +24,7 @@ from ..models.entities import (
     VisitorRef,
 )
 from ..models.enums import BookableType
-from ..models.summaries import PlaceRef
+from ..models.summaries import AccountRef, PlaceRef
 from ..repositories.abstract import Repositories
 
 
@@ -41,6 +42,10 @@ def guide_ref(g: Guide) -> GuideRef:
 
 def site_ref(s: Site) -> SiteRef:
     return SiteRef(id=s.id, name=s.name, photo=first(s.photos))
+
+
+def account_ref(a: Account) -> AccountRef:
+    return AccountRef(id=a.id, name=a.name, role=a.role, pfp=getattr(a, "pfp", None))
 
 
 def place_ref(p: Site | GuestHouse) -> PlaceRef:

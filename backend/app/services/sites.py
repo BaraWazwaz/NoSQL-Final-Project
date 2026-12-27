@@ -10,7 +10,7 @@ from ..models.inputs import PlaceIn
 from .context import SITE_PAGE, ServiceContext
 from .helpers import new_entity_id, SEARCH_CAP
 from ..models.summaries import PlaceRef
-from .references import References, nearby_ref, place_ref
+from .references import References, guide_ref, nearby_ref, place_ref
 
 SITE_PAGE_TTL = 60
 
@@ -127,9 +127,7 @@ class SiteService:
         count, average = self.repositories.reviews.rating_summary(ReviewTarget.SITE, id)
         return {
             "site": site.model_dump(mode="json"),
-            "guides": [
-                g.model_dump(mode="json", exclude={"email"}) for g in self.repositories.accounts.list_guides(id)
-            ],
+            "guides": [guide_ref(g).model_dump(mode="json") for g in self.repositories.accounts.list_guides(id)],
             "current_tours": [
                 t.model_dump(mode="json", exclude={"participants"})
                 for t in self.repositories.tours.list_tours(id, None, None, self.context.now())

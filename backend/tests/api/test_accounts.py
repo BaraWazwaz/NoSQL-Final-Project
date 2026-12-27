@@ -73,6 +73,8 @@ def test_profiles_by_account_type(world: Api):
         w.client.patch(f"/accounts/{w.guide}", data={"expertise_site_ids": ["nope"]}, headers=w.h(w.guide)).status_code
         == 422
     )
+    assert set(w.client.get("/guides", headers=w.h(w.visitors[0])).json()[0]) == {"id", "name", "pfp"}  # a Ref
+    assert set(w.client.get("/accounts", headers=w.h(w.desk)).json()[0]) == {"id", "name", "role", "pfp"}
     assert w.client.get(f"/guides/{w.visitors[0]}", headers=w.h(w.guide)).status_code == 404
     # a visitor has no expertise and a desk account has no profile at all
     assert (

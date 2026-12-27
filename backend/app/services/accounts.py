@@ -4,11 +4,12 @@ from typing import cast
 
 from ..tracing import traced
 from ..errors import Conflict, Forbidden, Invalid, NotFound
-from ..models.entities import Account, Guide, Visitor
+from ..models.entities import Account, Guide, GuideRef, Visitor
 from ..models.inputs import ProfilePatch
 from .context import ServiceContext
 from .helpers import actor_has_role, new_entity_id
-from .references import References, site_ref
+from ..models.summaries import AccountRef
+from .references import References, account_ref, guide_ref, site_ref
 from ..models.enums import Role
 
 
@@ -35,6 +36,12 @@ class AccountService:
         self.repositories.accounts.insert_or_replace(account)
         self.references.register("accounts", account)
         return account
+
+    def list_accounts(self, role: Role | None) -> list[AccountRef]:
+        return [account_ref(a) for a in self.repositories.accounts.list_by_role(role)]
+
+    def list_guides(self, site_id: str | None) -> list[GuideRef]:
+        return [guide_ref(g) for g in self.repositories.accounts.list_guides(site_id)]
 
     def get(self, id: str) -> Account:
         if (a := self.repositories.accounts.get(id)) is None:

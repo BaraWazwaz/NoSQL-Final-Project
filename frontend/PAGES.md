@@ -6,7 +6,7 @@ What to build so every backend call has a screen and every role can do its job. 
 
 * **Login is yours.** Keep the signed-in account's `id` and send it as the `X-Account-Id` header on every request (only visitor sign-up works without it). Read the role from `GET /accounts/me` and show only that role's pages. A `403 FORBIDDEN` or `401 UNAUTHORIZED` means the page is not for this account.
 * **Two languages, Arabic and English**, switchable at any time (Arabic is right to left). Every text from the API is `{ "ar", "en" }`: show the chosen one and fall back to the other if it is empty. Forms send `name_ar` / `name_en` (one is enough).
-* **Lists are plain arrays of small Ref bodies.** There is no paging: show what comes back. A Ref has just enough to draw a card (sites and guesthouses: `id, name, city, photo`); open the full page by `id`. Filters are few on purpose (see each page).
+* **Lists are plain arrays of small Ref bodies.** There is no paging: show what comes back. A Ref has just enough to draw a card (sites and guesthouses: `id, name, city, photo`; guides `id, name, pfp`; accounts `id, name, role, pfp`); open the full page by `id`. Filters are few on purpose (see each page).
 * **Errors** arrive as `{ "error": { "code", "message", "details" } }`. Show `message`; `INVALID` (422) names the bad field in `details`; `SERVICE_UNAVAILABLE` (503) means a database is down, offer "try again".
 * **Money** is whole ILS. **Dates** are ISO 8601 UTC: show them in the visitor's local time.
 * **Photos**: upload with `POST /photos` (form field `file`), then send the returned `url` in the form's `photo_urls` / `pfp_url`. Show an image with `<img src="<API address><url>">`: `GET /media/{filename}` needs no account id.

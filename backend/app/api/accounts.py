@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, status
 
-from ..models.entities import Account, Guide
+from ..models.summaries import AccountRef
+from ..models.entities import GuideRef, Account, Guide
 from ..models.enums import Role
 from .dependencies import Actor, Admin, AppServicesDep, Desk
 from .forms import GuideFormData, ProfileFormData, StaffFormData, VisitorFormData
@@ -73,11 +74,11 @@ def me(actor: Actor):
 @router.get(
     "/accounts",
     tags=["Admin: accounts"],
-    response_model=list[Account],
+    response_model=list[AccountRef],
     summary="Desk and admin: list accounts, optionally of one role",
 )
 def list_accounts(services: AppServicesDep, _: Desk, role: Role | None = None):
-    return services.context.repositories.accounts.list_by_role(role)
+    return services.accounts.list_accounts(role)
 
 
 @router.patch("/accounts/{id}", tags=["Accounts"], response_model=Account, summary="Edit your own profile")
@@ -88,12 +89,11 @@ def patch_account(id: str, body: ProfileFormData, services: AppServicesDep, acto
 @router.get(
     "/guides",
     tags=["Guides"],
-    response_model=list[Guide],
-    response_model_exclude={"__all__": {"email"}},
-    summary="Guides, optionally those who know one site",
+    response_model=list[GuideRef],
+    summary="Guides (id, name, photo), optionally those who know one site",
 )
 def list_guides(services: AppServicesDep, _: Actor, site_id: str | None = None):
-    return services.context.repositories.accounts.list_guides(site_id)
+    return services.accounts.list_guides(site_id)
 
 
 @router.get(
