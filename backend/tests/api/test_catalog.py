@@ -60,7 +60,7 @@ def test_site_page_has_everything_and_is_cached(world: Api):
 
 def test_guesthouse_detail_holds_rooms_nearby_and_rating(world: Api):
     w = world
-    g = w.client.get(f"/guesthouses/{w.house}", headers=w.h(w.visitors[0])).json()
+    g = w.client.get(f"/guesthouses/{w.house}/details", headers=w.h(w.visitors[0])).json()
     assert [r["id"] for r in g["rooms"]] == [w.room, w.room2] and len(g["rooms"][0]["available_dates"]) == 61
     assert g["nearby_sites"][0]["id"] == w.site and g["rating"] == {"count": 0, "average": None}
     assert (
@@ -240,3 +240,17 @@ def test_lists_search_and_recommendations_answer_with_place_refs_only(world: Api
 
         assert items, url
         assert all(set(item) == {"id", "name", "city", "photo"} for item in items), url
+
+
+def test_only_the_details_routes_count_a_view(world: Api):
+    w = world
+    H = w.h(w.visitors[0])
+    views = lambda: w.client.get(  # noqa: E731
+        f"/analytics/totals?listing_type=GUESTHOUSE&listing_id={w.house}", headers=w.h(w.analyst)
+    ).json()["VIEW"]
+
+    w.client.get(f"/guesthouses/{w.house}", headers=H)
+    assert views() == 0
+
+    w.client.get(f"/guesthouses/{w.house}/details", headers=H)
+    assert views() == 1

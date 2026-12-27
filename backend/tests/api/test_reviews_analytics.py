@@ -74,7 +74,7 @@ def test_analytics_dashboards(world: Api):
     t, b = attended_booking(w, w.visitors[0])
     w.client.get(f"/tours/{t}", headers=w.h(w.visitors[1]))
     w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[1]))
-    w.client.get(f"/guesthouses/{w.house}", headers=w.h(w.visitors[1]))
+    w.client.get(f"/guesthouses/{w.house}/details", headers=w.h(w.visitors[1]))
     review(w, w.visitors[0], b, "SITE", w.site, 5, "Wonderful beautiful place")
     review(w, w.visitors[0], b, "GUIDE", w.guide, 2, "Terrible and boring")
     q = lambda p: w.client.get(f"/analytics/{p}", headers=A)  # noqa: E731

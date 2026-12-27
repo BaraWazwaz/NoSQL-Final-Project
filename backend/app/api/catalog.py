@@ -117,10 +117,20 @@ def recommended_guesthouses(services: AppServicesDep, actor: Actor):
 @router.get(
     "/guesthouses/{id}",
     tags=["Guesthouses"],
-    response_model=GuestHouseView,
-    summary="Detail with rooms, contacts and rating; counts as a view",
+    response_model=GuestHouse,
+    summary="One guesthouse as stored (for forms); does not count as a view",
 )
 def get_guesthouse(id: str, services: AppServicesDep, _: Actor):
+    return services.guesthouses.get(id)
+
+
+@router.get(
+    "/guesthouses/{id}/details",
+    tags=["Guesthouses"],
+    response_model=GuestHouseView,
+    summary="Everything the guesthouse page shows: rooms, contacts, nearby places, rating; counts as a view",
+)
+def guesthouse_details(id: str, services: AppServicesDep, _: Actor):
     view = services.guesthouses.view(id)
     services.analytics.view(ListingType.GUESTHOUSE, id)
     return view
