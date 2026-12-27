@@ -143,7 +143,7 @@ Booking states: team's *Confirmed* is `PENDING_PAYMENT`, *Completed* is `PAID`, 
 * An admin who replaces a room's dates in the instant between a booking taking its nights and being saved frees those nights again.
 * No background timer: an unpaid booking stops holding its seats after 20 minutes by itself, and its status is switched to `EXPIRED` the next time bookings are read or created.
 * Analytics events are written after the booking or review is saved; if InfluxDB is down the call answers 503 although the booking exists.
-* The cache is cache-aside: a service asks the cache, on a miss reads the real database and stores the answer. Only site pages are cached (60 s). A write deletes the page key of the site it touches; a change to a site's guides or nearby places shows after the 60 s.
+* The cache is cache-aside: a service asks the cache, on a miss reads the real database and stores the answer. Two things are cached for 60 s: site pages, and the ids a semantic search finds (`/sites/search`, `/guesthouses/search`, and so "For you"; the same words in any case count as the same question). A write deletes the page key of the site it touches; a change to a site's guides or nearby places shows after the 60 s, and so does a new or edited place in a search.
 * Nothing is persisted with the mocks: a restart forgets everything and reseeds.
 
 ## Sample data and its sources
