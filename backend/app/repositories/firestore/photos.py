@@ -26,11 +26,25 @@ class FirestorePhotoRepository(abstract.PhotoRepository):
         self.client, self.collection = client, client.collection(self.name)
 
     @firestore_errors()
-    def store_photo(self, filename, content):
+    def store_photo(self, filename, content, owner_id):
         parts = [content[i : i + self.PART] for i in range(0, len(content), self.PART)] or [b""]
         for n in reversed(range(len(parts))):  # part 0 last: until it is there the photo does not exist
-            self.collection.document(f"{filename}.{n}").set({"content": parts[n], "parts": len(parts)}, **self.UPLOAD)
+            document = {"content": parts[n], "parts": len(parts)}
+            if n == 0:  # the uploader and the facts about the file live in the first part
+                document |= {"owner_id": owner_id, "size": len(content), "created_at": firestore.SERVER_TIMESTAMP}
+            self.collection.document(f"{filename}.{n}").set(document, **self.UPLOAD)
         return PhotoMeta(url=f"/media/{filename}")
+
+    @firestore_errors()
+    def photo_owner(self, filename):
+        first = self.collection.document(f"{filename}.0").get(field_paths=["owner_id"], **CALL)
+        return first.get("owner_id") if first.exists else None
+
+    @firestore_errors()
+    def delete_photo(self, filename):
+        first = self.collection.document(f"{filename}.0").get(field_paths=["parts"], **CALL)
+        for n in reversed(range(first.get("parts") if first.exists else 0)):  # part 0 last, as when storing
+            self.collection.document(f"{filename}.{n}").delete()
 
     @firestore_errors()
     def load_photo(self, filename):

@@ -171,6 +171,23 @@ def test_photo_upload(world: Api, tmp_path, monkeypatch):
     assert w.client.post("/photos", files={"file": ("a.png", png, "image/png")}).status_code == 401
 
 
+def test_only_the_uploader_or_the_staff_replace_or_delete_a_photo(world: Api, tmp_path, monkeypatch):
+    w = world
+    monkeypatch.chdir(tmp_path)
+    png, jpg = b"\x89PNG\r\n\x1a\n" + b"0" * 20, b"\xff\xd8" + b"1" * 20
+    url = w.client.post("/photos", files={"file": ("a.png", png, "image/png")}, headers=w.h(w.guide)).json()["url"]
+    new = lambda who, body=b"\x89PNG" + b"2" * 9, kind="image/png": w.client.put(  # noqa: E731
+        url, files={"file": ("a.png", body, kind)}, headers=w.h(who)
+    )
+    assert new(w.visitors[0]).status_code == 403 and w.client.delete(url, headers=w.h(w.visitors[0])).status_code == 403
+    assert new(w.guide2).status_code == 403
+    assert new(w.guide, jpg, "image/jpeg").status_code == 422  # same type only: the url ends in .png
+    assert new(w.desk).status_code == 200 and w.client.get(url).content == b"\x89PNG" + b"2" * 9
+    assert new(w.guide).status_code == 200  # still the guide's photo after the desk replaced it
+    assert w.client.delete(url, headers=w.h(w.guide)).status_code == 204
+    assert w.client.get(url).status_code == 404 and w.client.delete(url, headers=w.h(w.guide)).status_code == 404
+
+
 def test_nothing_internal_or_private_reaches_the_wrong_reader(world: Api):
     w = world
     t = w.make_tour()

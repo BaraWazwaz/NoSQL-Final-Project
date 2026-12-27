@@ -68,7 +68,7 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 | Khalid | accounts, sites, guesthouses, tours (Firestore) | `take_dates`, `release_dates`, `add_participant` and `remove_participant` are atomic checks. `add_reference` appends to `referenced_at`. Accounts are stored with their `role`; `account_adapter` rebuilds the right class |
 | Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is atomic |
 | Khalid | every Firestore collection | `update_atomically(id, edit)`: read, edit and write one document in one step. Services use it, never `get` + `insert_or_replace`, for documents that others change too |
-| Khalid | photos (Firestore) | `store_photo(filename, bytes)` returns a `PhotoMeta`, `load_photo(filename)` the bytes; the API serves them at `/media/{filename}` |
+| Khalid | photos (Firestore) | `store_photo(filename, bytes, owner_id)` returns a `PhotoMeta`, `load_photo(filename)` the bytes, `photo_owner(filename)` the uploader, `delete_photo(filename)`; the API serves them at `/media/{filename}` |
 | Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from a pretrained model |
 | Ameer | cache (Redis) | `get`, `set` with TTL, `delete` (one key), `claim` (SET NX EX). Already written: `redis_cache.py` |
 | Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times. Already written: `influx_analytics.py` (plain HTTP, no client package) |
@@ -122,7 +122,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 | Admin | create accounts (`POST /accounts/guides\|desk\|analysts\|admins`); sites and guesthouses: `POST`, `PUT`, `DELETE`; rooms `POST /guesthouses/{id}/rooms`, `PUT`/`DELETE .../rooms/{room_id}`; contacts `POST .../contacts`, `DELETE .../contacts/{position}` |
 | Admin health | `GET /health/firestore`, `/redis`, `/influxdb`, `/chromadb`: `{database, status: UP or DOWN, detail}`; a database that does not answer is `DOWN` with 200, not an error. Mocks answer `UP` ("in-memory mock") |
 | Analyst | `/analytics/top-listings` (`[{listing: {id, type, title, photo}, kind, count}]`), `/listings/{type}/{id}/totals`, `/listing-types/{type}/totals`, `/timeseries`, `/activity-by-month`, `/activity-by-weekday`, `/activity-by-season`, `/top-rated?target_type=` (`[{target: {id, type, title, photo}, review_count, average_rating}]`), `/lead-times` |
-| Photos | `POST /photos` (file field `file`, jpg/png/webp, 5 MB) returns `{url, ...}`; send the url in a form's `photo_urls`. `GET /media/{filename}` serves it without an account, so prefix it with the API's address in `<img src>`. The mock stores files in `backend/media/` (git-ignored) |
+| Photos | `POST /photos` (file field `file`, jpg/png/webp, 5 MB) returns `{url, ...}`; send the url in a form's `photo_urls`. `GET /media/{filename}` serves it without an account (everybody sees every photo); `PUT /media/{filename}` (same type, same url) and `DELETE /media/{filename}` are for the uploader, desk and admin only. The photo is kept in Firestore as documents `<filename>.0`, `.1`, ... of up to 1 MB in the `photos` collection; the first one also holds the uploader (`owner_id`), `size` and `created_at`. The `PhotoMeta` (url, caption, width, height) lives in the site, guesthouse, tour or account that uses it, not with the file. so prefix it with the API's address in `<img src>`. The mock stores files in `backend/media/` (git-ignored) |
 
 ### Booking flow
 

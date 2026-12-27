@@ -9,7 +9,7 @@ What to build so every backend call has a screen and every role can do its job. 
 * **Lists are plain arrays of small Ref bodies.** There is no paging: show what comes back. A Ref has just enough to draw a card (sites and guesthouses: `id, name, city, photo`; guides `id, name, pfp`; accounts `id, name, role, pfp`; tours `id, title, photo, guide, starts_at, ends_at, price_per_person, seats_left, status`; bookings `id, status, visitor, listing, window_start, window_end, total_invoice_ils, expires_at`). Anything else (refund, timestamps) comes from the one-booking call.; open the full page by `id`. Filters are few on purpose (see each page).
 * **Errors** arrive as `{ "error": { "code", "message", "details" } }`. Show `message`; `INVALID` (422) names the bad field in `details`; `SERVICE_UNAVAILABLE` (503) means a database is down, offer "try again".
 * **Money** is whole ILS. **Dates** are ISO 8601 UTC: show them in the visitor's local time.
-* **Photos**: upload with `POST /photos` (form field `file`), then send the returned `url` in the form's `photo_urls` / `pfp_url`. Show an image with `<img src="<API address><url>">`: `GET /media/{filename}` needs no account id.
+* **Photos**: upload with `POST /photos` (form field `file`), then send the returned `url` in the form's `photo_urls` / `pfp_url`. Show an image with `<img src="<API address><url>">`: `GET /media/{filename}` needs no account id. Only the uploader, desk and admin may replace (`PUT /media/{filename}`) or delete (`DELETE /media/{filename}`) a photo; replacing keeps the same url.
 * **Maps**: places have `location {lat, lng}`; link to `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`.
 * Pages that a role cannot open should not appear in its menu.
 

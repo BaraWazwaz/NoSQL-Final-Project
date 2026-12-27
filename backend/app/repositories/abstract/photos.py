@@ -11,8 +11,16 @@ class PhotoRepository(ABC):
     """The uploaded files; the API serves them at /media/{filename}. The mock keeps them in the gitignored `media/` folder."""
 
     @abstractmethod
-    def store_photo(self, filename: str, content: bytes) -> PhotoMeta:
-        """Store the file and return its metadata (`url` is what clients put in <img src>)."""
+    def store_photo(self, filename: str, content: bytes, owner_id: str) -> PhotoMeta:
+        """Store the file with the id of the account that uploaded it; return its metadata (`url` is what clients put in <img src>)."""
+
+    @abstractmethod
+    def photo_owner(self, filename: str) -> str | None:
+        """The id of the uploader, or None when there is no such file."""
+
+    @abstractmethod
+    def delete_photo(self, filename: str) -> None:
+        """Remove the file; nothing happens when there is none."""
 
     @abstractmethod
     def load_photo(self, filename: str) -> bytes | None:
