@@ -35,3 +35,29 @@ def test_a_database_that_does_not_answer_is_down_not_an_error(world: Api, monkey
 
     assert answer.status_code == 200
     assert answer.json() == {"database": "redis", "status": "DOWN", "detail": "Redis is unreachable"}
+
+
+def test_monitor_counts_cache_hits_and_shows_database_calls_for_a_few_seconds(world: Api, monkeypatch):
+    from app import monitor
+    from app.tracing import traced
+
+    w = world
+    before = dict(monitor.cache)
+    w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[0]))
+    w.client.get(f"/sites/{w.site}/details", headers=w.h(w.visitors[0]))
+
+    class FakeFirestoreThing:
+        __module__ = "app.repositories.firestore.fake"
+
+        def read(self):
+            return 1
+
+    traced(FakeFirestoreThing)().read()  # a class whose module says Firestore is noted
+    shown = w.client.get("/health/monitor", headers=w.h(w.admin)).json()
+
+    assert shown["cache"]["hits"] == before["hits"] + 1 and shown["cache"]["misses"] == before["misses"] + 1
+    assert shown["calls"]["firestore"][0]["what"] == "FakeFirestoreThing.read"
+    assert set(shown["calls"]) == set(DATABASES)
+    assert w.client.get("/health/monitor", headers=w.h(w.desk)).status_code == 403
+    monkeypatch.setattr(monitor, "SHOW_SECONDS", -1)
+    assert all(not found for found in w.client.get("/health/monitor", headers=w.h(w.admin)).json()["calls"].values())

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from .. import monitor
 from ..clock import Clock
 from ..config import Settings
 from ..repositories.abstract import Repositories
@@ -26,7 +27,9 @@ class ServiceContext:
         """Cache-aside read: return the cached value; on a miss compute it with `factory`, store it for `ttl` seconds and return it.
         Returns (value, True if it came from the cache). The cache never raises (CircuitBreakerCache), so a down cache means computing every time."""
         if (hit := self.repositories.cache.get(key)) is not None:
+            monitor.cache["hits"] += 1
             return hit, True
+        monitor.cache["misses"] += 1
         value = factory()
         self.repositories.cache.set(key, value, ttl)
         return value, False
