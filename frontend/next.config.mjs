@@ -11,7 +11,11 @@ const nextConfig = {
       },
     },
   },
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // Pages are drawn in the browser once the account and language are known, so this development check cannot see them.
+    instantInsights: { validationLevel: "manual-warning" },
+  },
 };
 
 export default nextConfig;
