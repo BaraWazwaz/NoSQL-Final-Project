@@ -1,6 +1,6 @@
 # Frontend Application (Next.js)
 
-This directory contains the **Next.js** web interface for the project, built with JavaScript and Tailwind CSS.
+This directory contains the **Next.js** web interface for the project, built with TypeScript and Tailwind CSS.
 
 ---
 
@@ -59,4 +59,4 @@ All scripts inside `frontend/scripts/` are designed to be executed directly from
 | **Reset** | `./scripts/reset.sh` | Deletes `.next` and builds again. |
 
 * **Local App URL:** `http://localhost:3000`
-* **Demo only:** `Ctrl` + `.` opens a small menu to switch between the sample accounts of each role. To remove it, delete `src/components/demo-role-switcher.js` and its two lines in `src/components/shell.js`.
+* **Demo only:** `Ctrl` + `.` opens a small menu to switch between the sample accounts of each role. To remove it, delete `src/components/demo-role-switcher.tsx` and its two lines in `src/components/shell.tsx`.
