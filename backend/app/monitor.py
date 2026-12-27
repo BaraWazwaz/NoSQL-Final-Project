@@ -5,12 +5,21 @@ from __future__ import annotations
 
 import time
 from collections import deque
+from contextvars import ContextVar
 
 SHOW_SECONDS = 10
 KEEP = 3
 DATABASES = ("firestore", "redis", "influxdb", "chromadb")
 calls: dict[str, deque] = {name: deque(maxlen=KEEP) for name in DATABASES}
 cache = {"hits": 0, "misses": 0}
+quiet: ContextVar[bool] = ContextVar(
+    "quiet", default=False
+)  # true while a /health request runs: the System page must not fill itself
+NOT_REQUESTS = {
+    "from_stored_document",
+    "to_stored_document",
+    "where",
+}  # building and converting, no call to the database
 
 
 def database_of(module: str) -> str | None:

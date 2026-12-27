@@ -54,7 +54,9 @@ def traced(cls):
             setattr(
                 cls,
                 name,
-                noted(database, f"{cls.__name__}.{name}", wrapped) if database and name != "ping" else wrapped,
+                noted(database, f"{cls.__name__}.{name}", wrapped)
+                if database and name != "ping" and name not in monitor.NOT_REQUESTS
+                else wrapped,
             )
     return cls
 
@@ -64,6 +66,8 @@ def noted(database: str, label: str, method):
 
     @functools.wraps(method)
     def run(*args, **kwargs):
+        if monitor.quiet.get():
+            return method(*args, **kwargs)
         started, ok = time.perf_counter(), True
         try:
             return method(*args, **kwargs)
