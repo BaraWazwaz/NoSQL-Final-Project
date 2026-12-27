@@ -10,6 +10,7 @@ import random
 
 from ..app_services import AppServices
 from ..models.enums import MetricKind
+from .images import store_images
 from .bookings import past_stays, save_tours
 from .people import save_guides, save_visitors
 from .places import index_places, link_nearby, save_guesthouses, save_sites
@@ -25,6 +26,7 @@ def seed(services: AppServices, rng_seed: int = 7) -> dict[str, int]:
     rng = random.Random(rng_seed)
     now = services.context.now()
 
+    store_images(repositories.photos)
     # places first: everything else embeds copies of them
     save_sites(repositories)
     save_guesthouses(repositories, now)

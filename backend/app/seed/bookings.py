@@ -10,7 +10,7 @@ from ..models.enums import BookingStatus, TourStatus
 from ..repositories.abstract import Repositories
 from ..services.references import guide_ref, listing_ref, site_ref, visitor_ref
 from . import sample_data
-from .places import photo
+from .images import gallery
 
 
 def at(now: datetime, days: int, hour: int = 9) -> datetime:
@@ -81,7 +81,7 @@ def save_tours(
                 capacity=cap,
                 price_per_person=price,
                 status=status,
-                photos=[photo("tours", id_)],
+                photos=gallery(f"tours/{id_}"),
             )
             people = rng.sample(list(visitors), rng.randint(3, min(6, cap, len(visitors))))
             for i, visitor_id in enumerate(people):

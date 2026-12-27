@@ -14,12 +14,13 @@ from ..services.helpers import nights_between
 from ..services.references import nearby_ref
 from ..services.sites import index_text
 from . import sample_data
+from .images import gallery
 
 LINES = {"Reception": "الاستقبال", "Bookings": "الحجوزات", "WhatsApp": "واتساب"}
 
 
 def photo(kind: str, id: str) -> PhotoMeta:
-    """A placeholder photo; the sample data has no real pictures."""
+    """A placeholder address for a profile picture (made-up host: the frontend shows initials instead)."""
     return PhotoMeta(url=f"https://images.example/{kind}/{id}.jpg", width=1600, height=900)
 
 
@@ -38,7 +39,7 @@ def save_sites(repositories: Repositories) -> None:
                 description=desc,
                 location=GeoPoint(lat=lat, lng=lng),
                 city=sample_data.CITIES[city],
-                photos=[photo("sites", id_)],
+                photos=gallery(f"sites/{id_}"),
             )
         )
 
@@ -55,7 +56,7 @@ def save_guesthouses(repositories: Repositories, now: datetime) -> None:
                 persons_per_room=k[2],
                 price_per_night=k[4],
                 available_dates=to_ranges(free),
-                photos=[photo("rooms", f"{id_}-{k[0]}")],
+                photos=gallery(f"rooms/{id_}-{k[0]}", rooms=True, count=2),
             )
             for k in kinds
             for n in range(1, k[3] + 1)
@@ -78,7 +79,7 @@ def save_guesthouses(repositories: Repositories, now: datetime) -> None:
                 services=services,
                 contacts=lines,
                 rooms=rooms,
-                photos=[photo("guesthouses", id_)],
+                photos=gallery(f"guesthouses/{id_}"),
             )
         )
 
