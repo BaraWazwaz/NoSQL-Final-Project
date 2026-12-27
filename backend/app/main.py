@@ -71,3 +71,6 @@ def create_app(container: AppServices | None = None, settings: Settings | None =
     for module in (accounts, catalog, tours, bookings, reviews, photos, analytics):
         app.include_router(module.router)
     return app
+
+
+app = create_app()
