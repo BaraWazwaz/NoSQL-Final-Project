@@ -53,10 +53,13 @@ class Api:
     def book(self, who: str, listing_id: str, key: str | None = None, **extra: Any):
         """Reserve a tour seat (or whatever `extra` says: listing_type, room_id, arrival, departure)."""
         self.n += 1
-        params = {"listing_type": "TOUR", "listing_id": listing_id, **extra}
-        return self.client.post(
-            "/bookings", params=params, headers=self.h(who, **{"Idempotency-Key": key or f"key-{self.n:04d}-{who}"})
-        )
+        headers = self.h(who, **{"Idempotency-Key": key or f"key-{self.n:04d}-{who}"})
+        if extra.get("listing_type") == "GUESTHOUSE":
+            params = {k: v for k, v in extra.items() if k in ("arrival", "departure")}
+            return self.client.post(
+                f"/guesthouses/{listing_id}/rooms/{extra['room_id']}/bookings", params=params, headers=headers
+            )
+        return self.client.post(f"/tours/{listing_id}/bookings", headers=headers)
 
     def stay(self, who: str, room: str | None = None, days_ahead: int = 5, nights: int = 2, key: str | None = None):
         arrival = self.clock.now() + timedelta(days=days_ahead)

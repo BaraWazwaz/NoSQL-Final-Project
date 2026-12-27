@@ -44,9 +44,9 @@ def test_guide_lists_the_bookings_of_their_own_tour_only(world: Api):
     w = world
     t = w.make_tour()
     w.book(w.visitors[0], t)
-    assert len(w.client.get(f"/bookings?listing_id={t}", headers=w.h(w.guide)).json()) == 1
-    assert w.client.get(f"/bookings?listing_id={t}", headers=w.h(w.guide2)).status_code == 403
-    assert w.client.get("/bookings", headers=w.h(w.guide)).status_code == 403
+    assert len(w.client.get(f"/tours/{t}/bookings", headers=w.h(w.guide)).json()) == 1
+    assert w.client.get(f"/tours/{t}/bookings", headers=w.h(w.guide2)).status_code == 403
+    assert w.client.get("/bookings", headers=w.h(w.guide)).status_code == 403  # the desk list is not for guides
 
 
 def test_aborting_a_running_tour_refunds_everyone(world: Api):

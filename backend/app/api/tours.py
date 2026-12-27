@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, status
+from typing import Annotated
 
-from ..models.summaries import TourRef
-from ..models.entities import Tour, TourDetails, VisitorRef
+from fastapi import APIRouter, Header, status
+
+from ..models.summaries import BookingRef, TourRef
+from ..models.entities import Booking, Tour, TourDetails, VisitorRef
 from ..models.enums import ListingType, TourStatus
 from .dependencies import Actor, AppServicesDep
 from .forms import TourFormData
@@ -97,3 +99,32 @@ def complete_tour(id: str, services: AppServicesDep, actor: Actor):
 def cancel_tour(id: str, services: AppServicesDep, actor: Actor):
     tour, count = services.tours.cancel(id, actor)
     return {"tour": tour, "bookings_cancelled": count}
+
+
+@router.post(
+    "/tours/{id}/bookings",
+    tags=["Bookings"],
+    response_model=Booking,
+    status_code=status.HTTP_201_CREATED,
+    summary="Visitor: reserve one seat on a tour for 20 minutes until paid",
+    description="Create one `Idempotency-Key` per booking attempt and send the same one again on every retry until a "
+    "response arrives; never a new one per send. A key already used answers 409 DUPLICATE_REQUEST. "
+    "No seat left: 409 CAPACITY_EXCEEDED.",
+)
+def reserve_seat(
+    id: str,
+    services: AppServicesDep,
+    actor: Actor,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=8, max_length=128)],
+):
+    return services.bookings.reserve_seat(id, actor, idempotency_key)
+
+
+@router.get(
+    "/tours/{id}/bookings",
+    tags=["Bookings"],
+    response_model=list[BookingRef],
+    summary="The bookings of one tour, soonest first: its guide, desk and admin",
+)
+def tour_bookings(id: str, services: AppServicesDep, actor: Actor):
+    return services.bookings.of_tour(id, actor)

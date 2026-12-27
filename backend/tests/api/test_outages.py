@@ -114,8 +114,7 @@ def test_bookings_still_work_while_the_cache_is_down():
         ).json()["id"]
         flaky.down = True
         r = client.post(
-            "/bookings",
-            params={"listing_type": "TOUR", "listing_id": tour},
+            f"/tours/{tour}/bookings",
             headers={**H, "Idempotency-Key": "key-0001-v1"},
         )
         assert r.status_code == 201

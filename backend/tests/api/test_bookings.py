@@ -45,7 +45,7 @@ def test_idempotency_key_makes_a_repeat_a_duplicate(world: Api):
     assert w.book(w.visitors[0], t, key="same-key-1").status_code == 201
     again = w.book(w.visitors[0], t, key="same-key-1")
     assert (again.status_code, again.json()["error"]["code"]) == (409, "DUPLICATE_REQUEST")
-    assert len(w.client.get("/bookings", headers=w.h(w.visitors[0])).json()) == 1
+    assert len(w.client.get("/bookings/mine", headers=w.h(w.visitors[0])).json()) == 1
     assert w.book(w.visitors[1], t, key="same-key-1").status_code == 201  # keys belong to the account
 
 
@@ -127,7 +127,6 @@ def test_guesthouse_request_is_checked(world: Api):
     )  # no night
     past = w.clock.now() - timedelta(days=1)
     assert ask(room_id=w.room, arrival=past.isoformat(), departure=arrival.isoformat()).status_code == 422
-    assert w.book(w.visitors[0], w.make_tour(), room_id=w.room).status_code == 422  # a tour has no rooms
 
 
 def test_guesthouse_arrival_is_reported_by_the_desk(world: Api):
@@ -148,11 +147,12 @@ def test_bookings_are_listed_soonest_first_and_visible_only_to_their_owner(world
     b2 = w.book(v, t2).json()
     w.pay(b2["id"], v)
     get = lambda who, q="": w.client.get(f"/bookings{q}", headers=w.h(who))  # noqa: E731
-    assert [b["listing"]["id"] for b in get(v).json()] == [t2, t1]
-    assert get(w.visitors[1]).json() == []  # other people's bookings are invisible
+    mine = lambda who: w.client.get("/bookings/mine", headers=w.h(who))  # noqa: E731
+    assert [b["listing"]["id"] for b in mine(v).json()] == [t2, t1]
+    assert mine(w.visitors[1]).json() == []  # other people's bookings are invisible
+    assert mine(w.desk).status_code == 403 and get(v).status_code == 403  # each list has its readers
     assert [b["id"] for b in get(w.desk, "?status=PAID").json()] == [b2["id"]]
     assert len(get(w.desk, f"?visitor_id={v}").json()) == 2
-    assert get(v, "?status=PAID").status_code == 422  # one filter at a time, and a visitor already has one
     assert get(w.desk, f"?visitor_id={v}&status=PAID").status_code == 422
 
 
@@ -162,7 +162,7 @@ def test_booking_lists_answer_with_refs_and_the_full_booking_has_the_rest(world:
     t = w.make_tour()
     booking = w.book(v, t).json()
 
-    listed = w.client.get("/bookings", headers=w.h(v)).json()[0]
+    listed = w.client.get("/bookings/mine", headers=w.h(v)).json()[0]
 
     assert set(listed) == {
         "id",

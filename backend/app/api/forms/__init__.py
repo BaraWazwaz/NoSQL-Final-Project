@@ -15,7 +15,7 @@ from .accounts import (
     VisitorForm,
     VisitorFormData,
 )
-from .bookings import BookingQuery
+from .bookings import StayQuery
 from .places import (
     ContactForm,
     ContactFormData,
@@ -31,7 +31,7 @@ from .tours import TourForm, TourFormData
 
 __all__ = [
     "AccountForm",
-    "BookingQuery",
+    "StayQuery",
     "ContactForm",
     "ContactFormData",
     "GuestHouseForm",

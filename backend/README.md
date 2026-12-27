@@ -115,9 +115,9 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 | Sites | `GET /sites?city=` (the start of a word of the city), `/sites/search?q=`, `/sites/{id}`, `/sites/{id}/details` (site, guides, upcoming tours, 5 newest reviews, rating) |
 | Guesthouses | `GET /guesthouses` (same filters), `/search?q=`, `/{id}` (the guesthouse as stored, for forms; no view counted), `/{id}/details` (rooms with free nights, contacts, nearby, rating; counts a view). There are no room routes for visitors: rooms are read inside the guesthouse |
 | Guides, tours | `GET /guides?site_id=`, `GET /tours?` `site_id=` or `status=` (not both), `from_date=` and `to_date=` bound the start; soonest first, `GET /tours/{id}/details` (seats taken and left and whether *you* hold one; never who else does; counts a view), `GET /tours/{id}/participants` and `GET /tours/{id}` (the stored tour; its guide, desk and admin only) |
-| My bookings | `GET /bookings?` one of `visitor_id=` (desk), `listing_id=`, `status=`; soonest first; visitors get their own, unfiltered |
+| My bookings | `GET /bookings/mine` (a visitor's own, soonest first). Desk: `GET /bookings` with one of `visitor_id=`, `listing_id=`, `status=`; a tour's bookings: `GET /tours/{id}/bookings` (its guide, desk) |
 | Reviews | `GET /reviews?target_id=` (newest first), `POST /reviews`, `PATCH`/`DELETE /reviews/{id}` |
-| Guide | `POST /tours`, `PUT /tours/{id}`, `GET /bookings?listing_id=<own tour>`, `POST /bookings/{id}/attend`, `POST /tours/{id}/start\|complete\|cancel`, `PATCH /accounts/{id}` |
+| Guide | `POST /tours`, `PUT /tours/{id}`, `GET /tours/{id}/bookings`, `POST /bookings/{id}/attend`, `POST /tours/{id}/start\|complete\|cancel`, `PATCH /accounts/{id}` |
 | Desk | all bookings (`visitor_id`, `status`), `POST /bookings/{id}/cancel`, `DELETE /reviews/{id}`, `POST /bookings/{id}/attend` for guesthouse arrivals |
 | Admin | create accounts (`POST /accounts/guides\|desk\|analysts\|admins`); sites and guesthouses: `POST`, `PUT`, `DELETE`; rooms `POST /guesthouses/{id}/rooms`, `PUT`/`DELETE .../rooms/{room_id}`; contacts `POST .../contacts`, `DELETE .../contacts/{position}` |
 | Admin health | `GET /health/firestore`, `/redis`, `/influxdb`, `/chromadb`: `{database, status: UP or DOWN, detail}`; a database that does not answer is `DOWN` with 200, not an error. Mocks answer `UP` ("in-memory mock") |
@@ -127,7 +127,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 ### Booking flow
 
 1. Create one `Idempotency-Key` (`crypto.randomUUID()`) per attempt and keep it.
-2. `POST /bookings` with all details as **query parameters**. Tour: `listing_type=TOUR&listing_id=`. Guesthouse: `listing_type=GUESTHOUSE&listing_id=&room_id=&arrival=&departure=` (date and hour; the nights from arrival up to the day before departure). The same key again: `409 DUPLICATE_REQUEST`. Seat or nights taken: `409 CAPACITY_EXCEEDED`.
+2. Tour: `POST /tours/{id}/bookings`. Guesthouse: `POST /guesthouses/{id}/rooms/{room_id}/bookings?arrival=&departure=` (date and hour; the nights from arrival up to the day before departure). The same key again: `409 DUPLICATE_REQUEST`. Seat or nights taken: `409 CAPACITY_EXCEEDED`.
 3. The booking is `PENDING_PAYMENT` and holds the seat or nights for 20 minutes (`expires_at`). Pay button: `POST /bookings/{id}/pay`. Too late: `409 BOOKING_EXPIRED`.
 4. Unbook: `POST /bookings/{id}/cancel`; `refund_amount`: paid and at least 48 h before the start, full; later, nothing; Desk and tour cancellations, full. Bookings are never edited.
 5. Tour day: the guide marks each present visitor (`/attend`, `ATTENDED`), starts the tour (`RUNNING`), concludes it (`COMPLETED`) or aborts it (`CANCELLED`, everybody refunded). A visitor can unbook only while the tour is `SCHEDULED`.

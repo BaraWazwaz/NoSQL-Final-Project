@@ -35,8 +35,8 @@ What to build so every backend call has a screen and every role can do its job. 
 | Tour page | Title, description, sites visited, guide (link), start and end, price, **seats left**, "you are booked" badge (`booked`), Book button, reviews. Other visitors are never named | `GET /tours/{id}/details`, `GET /reviews?target_id=<tour id>` |
 | Guide profile | Bio, photo, the sites they know, their tours and their reviews | `GET /guides/{id}`, `GET /tours` (keep the ones whose `guide.id` matches), `GET /reviews?target_id=<guide id>` |
 | Guides | Cards, optional "knows this site" filter | `GET /guides?site_id=` |
-| Book | See *Booking flow* below | `POST /bookings` |
-| My bookings | Own bookings, soonest first, each with its status and the buttons its status allows (Pay, Cancel). The list takes **no filter** for visitors; filter on the page if needed | `GET /bookings`, `GET /bookings/{id}` |
+| Book | See *Booking flow* below | `POST /tours/{id}/bookings` or `POST /guesthouses/{id}/rooms/{room_id}/bookings` |
+| My bookings | Own bookings, soonest first, each with its status and the buttons its status allows (Pay, Cancel). Filter on the page if needed | `GET /bookings/mine`, `GET /bookings/{id}` |
 | Pay | A Pay button on an unpaid booking. Payment is only simulated. Show the 20-minute countdown (`expires_at`) | `POST /bookings/{id}/pay` |
 | Cancel | Confirm dialog that says the refund first (`refund_amount` comes back after cancelling; full up to 48 hours before the start, none after) | `POST /bookings/{id}/cancel` |
 | Write a review | Only for an `ATTENDED` booking: rating 1 to 5 and text, once per booking per target (tour, guide, site or guesthouse). Edit and delete own reviews | `POST /reviews`, `PATCH /reviews/{id}`, `DELETE /reviews/{id}` |
@@ -44,7 +44,7 @@ What to build so every backend call has a screen and every role can do its job. 
 ### Booking flow
 
 1. Make one `Idempotency-Key` (`crypto.randomUUID()`) per attempt and keep it for retries.
-2. `POST /bookings` with the details in the **query string**: a tour is `listing_type=TOUR&listing_id=`; a guesthouse stay is `listing_type=GUESTHOUSE&listing_id=&room_id=&arrival=&departure=` (date and hour; the nights from arrival up to the day before departure). Add the header `Idempotency-Key`.
+2. A tour is `POST /tours/{id}/bookings`; a guesthouse stay is `POST /guesthouses/{id}/rooms/{room_id}/bookings?arrival=&departure=` (query string, date and hour; the nights from arrival up to the day before departure). Add the header `Idempotency-Key`.
 3. Answers to handle: `201` booking created (status `PENDING_PAYMENT`, go to Pay); `409 CAPACITY_EXCEEDED` (tour full or nights taken); `409 DUPLICATE_BOOKING` (already has a seat); `409 DUPLICATE_REQUEST` (same key again: the first request already went through, open My bookings).
 4. `Pay` within 20 minutes or the booking becomes `EXPIRED` and the seat is free again. One booking is one seat or one room: a group books several times.
 5. Status path: `PENDING_PAYMENT` to `PAID` to `ATTENDED`, or to `CANCELLED` / `EXPIRED`.
@@ -55,7 +55,7 @@ What to build so every backend call has a screen and every role can do its job. 
 |---|---|---|
 | My tours | `GET /tours`, then keep the cards whose `guide.id` is the signed-in guide (there is no guide filter on the server: the list is small) | `GET /tours` |
 | Create / edit tour | Title, description, sites (at least one), start, end, capacity, price per person, photos. Editing only while `SCHEDULED`, and not below the seats already booked | `GET /tours/{id}` (the stored tour for the form; guide, desk, admin), `POST /tours`, `PUT /tours/{id}` |
-| Run a tour | The list of booked visitors; tick the ones who showed up, then Start, later Complete. Cancel refunds everybody in full | `GET /tours/{id}/participants`, `GET /bookings?listing_id=<tour id>`, `POST /bookings/{id}/attend`, `POST /tours/{id}/start`, `/complete`, `/cancel` |
+| Run a tour | The list of booked visitors; tick the ones who showed up, then Start, later Complete. Cancel refunds everybody in full | `GET /tours/{id}/participants`, `GET /tours/{id}/bookings`, `POST /bookings/{id}/attend`, `POST /tours/{id}/start`, `/complete`, `/cancel` |
 | My profile | As above, plus expertise sites | `PATCH /accounts/{id}` |
 
 ## Desk (and admin)

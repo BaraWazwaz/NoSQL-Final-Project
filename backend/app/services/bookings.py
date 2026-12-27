@@ -38,6 +38,23 @@ class BookingService:
         )
 
     # ----------------------------------------------------------------- create
+    def reserve_seat(self, tour_id: str, actor: Account, idempotency_key: str) -> Booking:
+        """One seat on a tour."""
+        return self.create(BookingRequest(listing_type=BookableType.TOUR, listing_id=tour_id), actor, idempotency_key)
+
+    def reserve_room(
+        self, house_id: str, room_id: str, arrival: datetime, departure: datetime, actor: Account, idempotency_key: str
+    ) -> Booking:
+        """One room of a guesthouse for the nights from arrival to departure."""
+        data = BookingRequest(
+            listing_type=BookableType.GUESTHOUSE,
+            listing_id=house_id,
+            room_id=room_id,
+            arrival=arrival,
+            departure=departure,
+        )
+        return self.create(data, actor, idempotency_key)
+
     def create(self, data: BookingRequest, actor: Account, idempotency_key: str) -> Booking:
         if not isinstance(actor, Visitor):
             raise Forbidden("Only visitors can book")
@@ -123,24 +140,31 @@ class BookingService:
         tour = self.repositories.tours.get(b.listing.id) if b.listing.type == BookableType.TOUR else None
         return actor.role == Role.GUIDE and tour is not None and tour.guide.id == actor.id
 
-    def list_bookings(
+    def mine(self, actor: Account) -> list[BookingRef]:
+        """A visitor's own bookings, soonest first."""
+        self.expire_due()
+        if actor.role != Role.VISITOR:
+            raise Forbidden("Only visitors have bookings of their own")
+        return [booking_ref(b) for b in self.repositories.bookings.list_bookings(actor.id, None, None)]
+
+    def of_tour(self, tour_id: str, actor: Account) -> list[BookingRef]:
+        """The bookings of one tour, soonest first: for its guide and the desk (the run-a-tour list)."""
+        self.expire_due()
+        tour = get_tour_or_raise(self.repositories, tour_id)
+        if tour.guide.id != actor.id and not actor_has_role(actor, Role.DESK):
+            raise Forbidden("Only the tour's guide and the desk see its bookings")
+        return [booking_ref(b) for b in self.repositories.bookings.list_bookings(None, tour_id, None)]
+
+    def list_all(
         self, actor: Account, visitor_id: str | None, listing_id: str | None, status: BookingStatus | None
     ) -> list[BookingRef]:
-        """Soonest first. Visitors see their own; guides the bookings of one of their tours (listing_id); the desk everything.
-        One filter at a time once the role is applied (the database keeps one index per filter)."""
+        """The desk's list, soonest first. One filter at a time (the database keeps one index per filter)."""
         self.expire_due()
-        if actor.role == Role.VISITOR:
-            visitor_id = actor.id
-        elif actor.role == Role.GUIDE:
-            tour = self.repositories.tours.get(listing_id) if listing_id else None
-            if tour is None or tour.guide.id != actor.id:
-                raise Forbidden("Guides list the bookings of one of their own tours: pass its listing_id")
-        elif not actor_has_role(actor, Role.DESK):
-            raise Forbidden("This role has no bookings")
+        if not actor_has_role(actor, Role.DESK):
+            raise Forbidden("Only the desk lists every booking")
         if sum(f is not None for f in (visitor_id, listing_id, status)) > 1:
-            raise Invalid("Filter bookings by one of visitor_id, listing_id and status at a time (visitors: none)")
-        found = self.repositories.bookings.list_bookings(visitor_id, listing_id, status)
-        return [booking_ref(b) for b in found]
+            raise Invalid("Filter bookings by one of visitor_id, listing_id and status at a time")
+        return [booking_ref(b) for b in self.repositories.bookings.list_bookings(visitor_id, listing_id, status)]
 
     # ------------------------------------------------------------- transitions
     def pay(self, id: str, actor: Account) -> Booking:

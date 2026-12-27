@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Header, Query, status
 
 from ..models.summaries import PlaceRef
-from ..models.entities import GuestHouse, GuestHouseView, Site
+from ..models.entities import Booking, GuestHouse, GuestHouseView, Site
 from ..models.enums import ListingType
 from .dependencies import Actor, Admin, AppServicesDep
-from .forms import ContactFormData, GuestHouseFormData, RoomFormData, SiteFormData
+from .forms import StayQuery, ContactFormData, GuestHouseFormData, RoomFormData, SiteFormData
 
 router = APIRouter()
 
@@ -217,3 +217,24 @@ def add_contact(id: str, body: ContactFormData, services: AppServicesDep, _: Adm
 )
 def delete_contact(id: str, position: int, services: AppServicesDep, _: Admin):
     return services.guesthouses.delete_contact(id, position)
+
+
+@router.post(
+    "/guesthouses/{id}/rooms/{room_id}/bookings",
+    tags=["Bookings"],
+    response_model=Booking,
+    status_code=status.HTTP_201_CREATED,
+    summary="Visitor: reserve one room for the nights from arrival to departure for 20 minutes until paid",
+    description="Create one `Idempotency-Key` per booking attempt and send the same one again on every retry until a "
+    "response arrives; never a new one per send. A key already used answers 409 DUPLICATE_REQUEST. "
+    "A night already taken: 409 CAPACITY_EXCEEDED.",
+)
+def reserve_room(
+    id: str,
+    room_id: str,
+    query: Annotated[StayQuery, Query()],
+    services: AppServicesDep,
+    actor: Actor,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=8, max_length=128)],
+):
+    return services.bookings.reserve_room(id, room_id, query.arrival, query.departure, actor, idempotency_key)
