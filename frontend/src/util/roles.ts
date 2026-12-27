@@ -38,7 +38,7 @@ export const MENUS = {
     ...desk,
     { href: "/admin/sites", icon: "pin", label: ["Manage sites", "إدارة المواقع"] },
     { href: "/admin/guesthouses", icon: "bed", label: ["Manage guesthouses", "إدارة بيوت الضيافة"] },
-    { href: "/admin/health", icon: "pulse", label: ["System health", "حالة النظام"] },
+    { href: "/admin/health", icon: "pulse", label: ["System", "النظام"] },
   ],
 };
 

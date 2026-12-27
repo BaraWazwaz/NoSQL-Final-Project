@@ -169,6 +169,7 @@ function OneListing({ type, kind, kindName, range }: { type?: any; kind?: any; k
   const { t, pick, language } = useLanguage();
   const options = useApi({ TOUR: "/tours", SITE: "/sites", GUESTHOUSE: "/guesthouses" }[type]);
   const [chosen, setChosen] = useState("");
+  const [words, setWords] = useState("");
   const [bucket, setBucket] = useState("month");
   const id = chosen || options.data?.[0]?.id;
   const series = useApi(id ? `/analytics/timeseries${query({ listing_type: type, listing_id: id, kind, bucket, ...range })}` : null);
@@ -184,15 +185,15 @@ function OneListing({ type, kind, kindName, range }: { type?: any; kind?: any; k
   }
   return (
     <Section title={title}>
-      <div className="mb-5 grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="mb-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
+        <Field type="search" label={t("Find by name", "بحث بالاسم")} maxLength={80} value={words} onChange={(event) => setWords(event.target.value)} />
         <Field
           label={{ TOUR: t("Tour", "الجولة"), SITE: t("Site", "الموقع"), GUESTHOUSE: t("Guesthouse", "بيت الضيافة") }[type]}
           value={id || ""}
           onChange={(event) => setChosen(event.target.value)}
-          options={(options.data || []).map((item) => ({
-            value: item.id,
-            label: item.title ? withDate(pick(item.title), item.starts_at, language) : pick(item.name),
-          }))}
+          options={(options.data || [])
+            .map((item) => ({ value: item.id, label: item.title ? withDate(pick(item.title), item.starts_at, language) : pick(item.name) }))
+            .filter((option) => option.value === id || option.label.toLowerCase().includes(words.trim().toLowerCase()))}
         />
         <Field
           label={t("Group by", "التجميع حسب")}

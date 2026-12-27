@@ -62,10 +62,10 @@ What to build so every backend call has a screen and every role can do its job. 
 
 | Page | What it shows | Calls |
 |---|---|---|
-| All bookings | Soonest first, filter by visitor **or** listing **or** status (one at a time) | `GET /bookings?visitor_id=`, `?listing_id=`, `?status=` |
+| All bookings | Soonest first, filter by visitor **or** listing **or** status (one at a time), and by the dates they start between; kind and words are filtered in the browser | `GET /bookings?visitor_id=`, `?listing_id=`, `?status=`, `&from_date=&to_date=` |
 | Booking detail | Cancel (always a full refund), and Mark arrived for a guesthouse guest | `POST /bookings/{id}/cancel`, `POST /bookings/{id}/attend` |
 | Tours | Same list as visitors; cancel a tour | `GET /tours`, `POST /tours/{id}/cancel` |
-| Reviews | Newest first, filter by target; delete any review | `GET /reviews?target_id=`, `DELETE /reviews/{id}` |
+| Reviews | Newest first. Server filters: one of target (`target_id`), kind (`target_type`) or `sentiment`, plus `from_date`/`to_date`; rating and words are filtered in the browser. Show more, 20 at a time. Delete any review | `GET /reviews?target_type=`, `?target_id=`, `?sentiment=`, `&from_date=&to_date=`, `DELETE /reviews/{id}` |
 | Accounts | Everybody, optionally one role | `GET /accounts?role=` |
 
 ## Analyst (and admin)
@@ -90,7 +90,7 @@ One dashboard page; each chart is one call. `listing_type` is `TOUR`, `SITE` or 
 | Sites | List, create, edit, delete (a site used by a tour cannot be deleted). Fields: names, descriptions, `lat`, `lng`, `city`, nearby site and guesthouse ids, photos | `GET /sites`, `POST /sites`, `PUT /sites/{id}`, `DELETE /sites/{id}` |
 | Guesthouses | Same, plus services; rooms (persons, price per night, free dates `available_from` to `available_to`) and contact lines (phone, WhatsApp, email, ...) | `POST/PUT/DELETE /guesthouses`, `POST /guesthouses/{id}/rooms`, `PUT/DELETE .../rooms/{room_id}`, `POST .../contacts`, `DELETE .../contacts/{position}` |
 | Staff accounts | Create a guide (with expertise sites), desk, analyst or admin account | `POST /accounts/guides`, `/desk`, `/analysts`, `/admins` |
-| System health | One card per database with a green or red state and its `detail`; refresh button | `GET /health/firestore`, `/redis`, `/influxdb`, `/chromadb` |
+| System | One card per database with a green or red state and its `detail`, the last 3 calls made to it (each disappears after 10 seconds; asked for every second), and a card with the cache's hits, misses and circuit state | `GET /health/firestore`, `/redis`, `/influxdb`, `/chromadb`, `GET /health/monitor` |
 | Everything of Desk and Analyst | The admin menu includes both | |
 
 ## Edge cases worth a screen state
