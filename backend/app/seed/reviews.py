@@ -69,8 +69,21 @@ def write_reviews(
     return reviews, events
 
 
-def page_views(rng: random.Random, now: datetime, site_ids: list[str], tours: list[Tour]) -> list[AnalyticsEvent]:
-    """Made-up page views over the past year, more for some listings than for others."""
+# events per listing over the past year, and what share of the views the other kinds make up: enough points to see how the time-series database copes
+VIEWS_PER_LISTING = (300, 3000)
+SHARE = {
+    MetricKind.VIEW: 1,
+    MetricKind.BOOKING: 1 / 15,
+    MetricKind.ATTENDANCE: 1 / 20,
+    MetricKind.REVIEW_POSITIVE: 1 / 40,
+    MetricKind.REVIEW_NEGATIVE: 1 / 150,
+}
+
+
+def synthetic_activity(
+    rng: random.Random, now: datetime, site_ids: list[str], tours: list[Tour]
+) -> list[AnalyticsEvent]:
+    """Made-up events of every kind over the past year (tens of thousands of points), more for some listings than for others."""
     listings = (
         [(ListingType.SITE, s) for s in site_ids]
         + [(ListingType.TOUR, t.id) for t in tours]
@@ -78,15 +91,17 @@ def page_views(rng: random.Random, now: datetime, site_ids: list[str], tours: li
     )
     events = []
     for listing_type, listing_id in listings:
-        popularity = rng.randint(2, 12)
-        for _ in range(popularity * 6):
-            events.append(
-                AnalyticsEvent(
-                    listing_type=listing_type,
-                    listing_id=listing_id,
-                    kind=MetricKind.VIEW,
-                    timestamp=now - timedelta(days=rng.randint(0, 360), hours=rng.randint(0, 23)),
-                    value=rng.randint(1, popularity),
+        views = rng.randint(*VIEWS_PER_LISTING)
+        for kind, share in SHARE.items():
+            for _ in range(int(views * share)):
+                events.append(
+                    AnalyticsEvent(
+                        listing_type=listing_type,
+                        listing_id=listing_id,
+                        kind=kind,
+                        timestamp=now
+                        - timedelta(days=rng.randint(0, 360), hours=rng.randint(0, 23), minutes=rng.randint(0, 59)),
+                        lead_time_hours=rng.randint(1, 600) if kind == MetricKind.ATTENDANCE else None,
+                    )
                 )
-            )
     return events

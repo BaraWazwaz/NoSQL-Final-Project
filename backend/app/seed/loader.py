@@ -14,7 +14,7 @@ from .images import store_images
 from .bookings import past_stays, save_tours
 from .people import save_guides, save_visitors
 from .places import index_places, link_nearby, save_guesthouses, save_sites
-from .reviews import booking_events, page_views, write_reviews
+from .reviews import booking_events, synthetic_activity, write_reviews
 
 
 def seed(services: AppServices, rng_seed: int = 7) -> dict[str, int]:
@@ -40,10 +40,10 @@ def seed(services: AppServices, rng_seed: int = 7) -> dict[str, int]:
     for b in bookings:
         repositories.bookings.insert_or_replace(b)
 
-    # reviews and analytics, derived from the bookings, plus synthetic page views over the past year
+    # reviews and analytics, derived from the bookings, plus tens of thousands of synthetic events over the past year
     events = booking_events(services, bookings)
     reviews, review_events = write_reviews(services, rng, bookings, tours)
-    events += review_events + page_views(rng, now, list(sites), tours)
+    events += review_events + synthetic_activity(rng, now, list(sites), tours)
     if any(repositories.analytics.distribution(MetricKind.VIEW, "month", None, None, None).values()):
         events = []  # InfluxDB kept them from an earlier start while the mock documents were forgotten: do not count everything twice
     services.analytics.record(events)
