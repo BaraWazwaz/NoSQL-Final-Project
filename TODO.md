@@ -27,11 +27,9 @@ City search (`GET /sites?city=` and `/guesthouses?city=`) uses an array `city_pr
 
 Either wipe the `sites` and `guesthouses` collections and run `./scripts/seed.sh`, or re-save each document through the repository (`insert_or_replace`).
 
-## 3. Rewrite the rooms' `available_dates` in the existing guesthouses
+## 3. Rooms saved with one date per night
 
-A room now stores its free nights as ranges (`[{"start": ..., "end": ...}]`, inclusive) instead of one date per night. Guesthouses already in the live database still hold the old list of dates, so reading them fails validation.
-
-Wipe the `guesthouses` collection and run `./scripts/seed.sh` (the same wipe as step 2 covers both).
+Nothing to do: a room saved before free nights became ranges still loads (its dates are packed into ranges when read) and is rewritten as ranges the next time it is saved.
 
 ## Also
 

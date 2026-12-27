@@ -6,11 +6,11 @@ so a change can be pushed to all of them (services/references.py). Money is whol
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal, Union
+from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter, field_validator
 
-from .date_ranges import DateRange
+from .date_ranges import DateRange, to_ranges
 from .common import Entity, GeoPoint, LocalizedText, PhotoMeta
 from .enums import BookableType, BookingStatus, ContactMethod, ReviewTarget, Role, Sentiment, TourStatus
 
@@ -128,6 +128,14 @@ class Room(BaseModel):
     )
     price_per_night: int
     photos: list[PhotoMeta] = Field(default_factory=list)
+
+    @field_validator("available_dates", mode="before")
+    @classmethod
+    def read_one_date_per_night(cls, value: Any) -> Any:
+        """Rooms saved before ranges existed hold one date per night: pack them, so old documents still load."""
+        if isinstance(value, list) and value and not isinstance(value[0], (dict, DateRange)):
+            return to_ranges(datetime.fromisoformat(d) if isinstance(d, str) else d for d in value)
+        return value
 
 
 class GuestHouse(Entity, Referenced):

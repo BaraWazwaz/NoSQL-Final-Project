@@ -72,3 +72,19 @@ def test_free_nights_are_packed_into_ranges():
     ranges = to_ranges(reversed(nights))
     assert [(r.start.day, r.end.day) for r in ranges] == [(1, 3), (5, 5), (7, 8)]
     assert to_nights(ranges) == set(nights)
+
+
+def test_a_room_saved_with_one_date_per_night_still_loads():
+    from app.models.entities import Room
+
+    old = {
+        "id": "r",
+        "name": {"en": "R"},
+        "description": {"en": "d"},
+        "persons_per_room": 2,
+        "price_per_night": 1,
+        "available_dates": ["2027-05-27T00:00:00Z", "2027-05-28T00:00:00Z", "2027-06-01T00:00:00Z"],
+    }
+    ranges = Room(**old).available_dates
+
+    assert [(r.start.day, r.end.day) for r in ranges] == [(27, 28), (1, 1)]
