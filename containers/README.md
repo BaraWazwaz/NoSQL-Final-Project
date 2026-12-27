@@ -31,6 +31,17 @@ containers/
 
 ---
 
+## What is set up when the containers are created
+
+There is **no Dockerfile**: all three databases run from their stock images, and everything they need is passed as environment variables in `docker-compose.yaml`. A Dockerfile would only copy that configuration into an image of our own.
+
+| Service | Created on first start | Done by |
+| :-- | :-- | :-- |
+| Redis | password (`REDIS_PASSWORD`); keys appear when written | the compose `command` |
+| InfluxDB | user, organisation, bucket and API token (`INFLUXDB_*`) | the image's `DOCKER_INFLUXDB_INIT_*` variables |
+| ChromaDB | nothing; the `sites` and `guesthouses` collections (cosine distance) | the backend, at startup (`SearchRepository.prepare()`) and again on first use |
+| Firestore (cloud) | its composite indexes | `backend/scripts/indexes.sh`, see `TODO.md` |
+
 ## Prerequisites
 
 * **Docker** and **Docker Compose** (Docker Desktop on Windows/macOS, or Docker Engine + Compose plugin on Linux).

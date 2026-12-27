@@ -39,3 +39,11 @@ def test_sentiment_is_positive_for_praise_and_negative_for_complaints(search):
     assert search.sentiment("Wonderful, beautiful, I loved it") > 0.2
     assert search.sentiment("Terrible, crowded and boring") < -0.2
     assert -1 <= search.sentiment("Wonderful beautiful stunning amazing excellent perfect") <= 1
+
+
+def test_preparing_twice_changes_nothing(search):
+    search.prepare()
+    search.prepare()
+    index_sample_places(search)
+
+    assert search.search(SITE, "fortress", 5)[0] == "s1"

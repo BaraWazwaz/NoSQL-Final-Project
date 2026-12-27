@@ -12,6 +12,9 @@ from ...models.enums import SearchKind
 class SearchRepository(Pingable):
     """ChromaDB + embeddings: one collection for sites, one for guesthouses; the text is the bilingual name, description, city and services."""
 
+    def prepare(self) -> None:
+        """Called once at startup: create whatever the store needs before the first request. Nothing by default."""
+
     @abstractmethod
     def index(self, kind: SearchKind, id: str, text: dict[str, str]) -> None:
         """Upsert. `text` maps "ar"/"en" to text."""

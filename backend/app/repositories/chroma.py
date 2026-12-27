@@ -89,6 +89,11 @@ class ChromaSearchRepository(abstract.SearchRepository):
             log.warning("ChromaDB: %s", error)
             raise RepositoryUnavailable("ChromaDB is unreachable") from error
 
+    def prepare(self):
+        """Creates both collections (cosine distance) so that the first request does not have to."""
+        for kind in SearchKind:
+            self.collection(kind)
+
     def collection(self, kind: SearchKind) -> str:
         """The path of the collection of this kind (it is created on first use), e.g. `/<id>`."""
         found = self.post_json(

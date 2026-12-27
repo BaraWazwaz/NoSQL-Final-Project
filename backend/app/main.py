@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -12,9 +13,12 @@ from .api import accounts, analytics, bookings, catalog, health, photos, reviews
 from . import tracing
 from .api.errors import add_error_handlers
 from .config import Settings
+from .errors import RepositoryUnavailable
 from .app_services import AppServices, build_app_services
 from .repositories.factory import default_repositories
 from .seed.loader import seed
+
+log = logging.getLogger(__name__)
 
 
 def add_request_tracing(app: FastAPI) -> None:
@@ -37,6 +41,10 @@ def create_app(container: AppServices | None = None, settings: Settings | None =
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.services = container or build_app_services(default_repositories(settings), settings)
+        try:
+            app.state.services.context.repositories.search.prepare()
+        except RepositoryUnavailable as error:  # the API starts anyway; the collections are also made on first use
+            log.warning("Search store not prepared: %s", error)
         if settings.seed_on_start:
             seed(app.state.services)
         yield
