@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from typing import Generic, TypeVar
 
 from ...tracing import traced
@@ -35,6 +36,13 @@ class InMemoryCollection(Generic[T]):
 
     def insert_or_replace(self, entity: T, /) -> None:
         self.rows[entity.id] = entity.model_copy(deep=True)
+
+    def update_atomically(self, id: str, edit: Callable[[T | None], T | None]) -> T | None:
+        with lock:
+            changed = edit(self.get(id))
+            if changed is not None:
+                self.insert_or_replace(changed)
+            return changed
 
     def delete(self, id: str) -> None:
         self.rows.pop(id, None)

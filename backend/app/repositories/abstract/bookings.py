@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Collection
 from datetime import datetime
 
 from ...models.entities import Booking
 from ...models.enums import BookingStatus
+from .base import Editable
 
 
-class BookingRepository(ABC):
+class BookingRepository(Editable):
     """Firestore: `bookings`."""
 
     @abstractmethod

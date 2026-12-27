@@ -34,7 +34,7 @@ app/
 ├── repositories/
 │   ├── abstract/          # THE CONTRACT: one abstract repository per collection, plus cache, analytics, search, photos
 │   ├── mock/              # in-memory implementations: used by tests and when a connection is not set
-│   ├── firestore/         # Firestore: accounts, sites, guesthouses, tours, bookings, reviews
+│   ├── firestore/         # Firestore: accounts, sites, guesthouses, tours, bookings, reviews, photos
 │   ├── chroma.py          # ChromaDB over plain HTTP: semantic search, recommendations
 │   ├── sentiment.py       # review sentiment: a small pretrained model, used by chroma.py
 │   ├── redis_cache.py     # Redis: the cache
@@ -67,7 +67,8 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 |---|---|---|
 | Khalid | accounts, sites, guesthouses, tours (Firestore) | `take_dates`, `release_dates`, `add_participant` and `remove_participant` are atomic checks. `add_reference` appends to `referenced_at`. Accounts are stored with their `role`; `account_adapter` rebuilds the right class |
 | Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is atomic |
-| Khalid | photos (Firestore object storage) | `save(filename, bytes)` returns a `PhotoMeta` with a public url |
+| Khalid | every Firestore collection | `update_atomically(id, edit)`: read, edit and write one document in one step. Services use it, never `get` + `insert_or_replace`, for documents that others change too |
+| Khalid | photos (Firestore) | `store_photo(filename, bytes)` returns a `PhotoMeta`, `load_photo(filename)` the bytes; the API serves them at `/media/{filename}` |
 | Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from a pretrained model |
 | Ameer | cache (Redis) | `get`, `set` with TTL, `delete` (one key), `claim` (SET NX EX). Already written: `redis_cache.py` |
 | Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times. Already written: `influx_analytics.py` (plain HTTP, no client package) |
@@ -81,6 +82,9 @@ Set `FIRESTORE_PROJECT_ID` in `.env` and save the service account key as `backen
 The contract tests also run on Firestore when `FIRESTORE_EMULATOR_HOST` is set. Start the emulator with `npx firebase-tools emulators:start --only firestore --project demo-test` (Java 21+), then `FIRESTORE_EMULATOR_HOST=localhost:8080 ./scripts/test.sh tests/contract`.
 
 The atomic methods write only if the document has not changed since it was read, and try again if it has. Transactions were tried first: on the emulator, 20 visitors after 5 seats blocked each other and nobody got one.
+Edits go through the same check: use `update_atomically(id, edit)`, not `get` + `insert_or_replace`, for a document that others change too (tours, guesthouses, accounts, and every holder of a copy), or a seat or night booked at that moment is lost.
+
+Uploaded photos are in the `photos` collection, in parts of up to 1 MB (Firestore's limit per document is 1 MiB). Firebase Storage would be the usual place, but it needs a billing account (Blaze plan); to move there, write another `PhotoRepository` whose `store_photo` returns the storage url.
 
 Queries are simple: filtering and sorting happen inside Firestore, one filter at a time plus one sort (tours and bookings by start, reviews by `created_at`). Each such pair needs a composite index; `TODO.md` lists them. City search uses a `city_prefixes` array stored with every site and guesthouse. Lists are not paginated.
 
@@ -117,7 +121,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 | Desk | all bookings (`visitor_id`, `status`), `POST /bookings/{id}/cancel`, `DELETE /reviews/{id}`, `POST /bookings/{id}/attend` for guesthouse arrivals |
 | Admin | create accounts (`POST /accounts/guides\|desk\|analysts\|admins`); sites and guesthouses: `POST`, `PUT`, `DELETE`; rooms `POST /guesthouses/{id}/rooms`, `PUT`/`DELETE .../rooms/{room_id}`; contacts `POST .../contacts`, `DELETE .../contacts/{position}` |
 | Analyst | `/analytics/top-listings`, `/totals`, `/timeseries`, `/distribution?by=month\|weekday\|season`, `/top-rated`, `/lead-times` |
-| Photos | `POST /photos` (file field `file`, jpg/png/webp, 5 MB) returns `{url, ...}`; send the url in a form's `photo_urls`. The mock stores files in `backend/media/` (git-ignored) and serves them at `/media/` |
+| Photos | `POST /photos` (file field `file`, jpg/png/webp, 5 MB) returns `{url, ...}`; send the url in a form's `photo_urls`. `GET /media/{filename}` serves it without an account, so prefix it with the API's address in `<img src>`. The mock stores files in `backend/media/` (git-ignored) |
 
 ### Booking flow
 
@@ -134,7 +138,8 @@ Booking states: team's *Confirmed* is `PENDING_PAYMENT`, *Completed* is `PAID`, 
 
 * Sentiment: the search repository scores a review from -1 to +1; analysts and admins get the number, everybody else only the label (`POSITIVE` above 0.2, `NEGATIVE` below -0.2, else `NEUTRAL`).
 * Without `CHROMA_HOST` the search is word overlap and the sentiment a small word list: stand-ins for Chroma.
-* Editing a source document rewrites its copies by reading and saving whole holders, so an edit racing with a booking on the same tour can lose that seat; the real repositories should update the copy fields only.
+* Two edits of the same place, guide or tour at the same moment can leave a copy with the older name until the next edit.
+* An admin who replaces a room's dates in the instant between a booking taking its nights and being saved frees those nights again.
 * No background timer: an unpaid booking stops holding its seats after 20 minutes by itself, and its status is switched to `EXPIRED` the next time bookings are read or created.
 * Analytics events are written after the booking or review is saved; if InfluxDB is down the call answers 503 although the booking exists.
 * The cache is cache-aside: a service asks the cache, on a miss reads the real database and stores the answer. Only site pages are cached (60 s). A write deletes the page key of the site it touches; a change to a site's guides or nearby places shows after the 60 s.

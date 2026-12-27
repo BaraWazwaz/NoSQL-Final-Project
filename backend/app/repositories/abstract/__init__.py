@@ -11,7 +11,7 @@ Teammates: derive the class you own, implement every method, and put your instan
 
 from .accounts import AccountRepository
 from .analytics import AnalyticsEvent, AnalyticsRepository, LeadTimeStats, SeriesPoint, TopEntry
-from .base import Referable
+from .base import Editable, Referable
 from .bookings import BookingRepository
 from .bundle import Repositories
 from .cache import CacheRepository
@@ -31,6 +31,7 @@ __all__ = [
     "LeadTimeStats",
     "PhotoRepository",
     "RatingRow",
+    "Editable",
     "Referable",
     "Repositories",
     "ReviewRepository",

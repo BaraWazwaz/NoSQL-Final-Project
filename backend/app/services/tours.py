@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection
+from typing import cast
 from datetime import datetime
 
 from ..tracing import traced
@@ -71,35 +72,45 @@ class TourService:
     def update(self, id: str, data: TourIn, actor: Account) -> Tour:
         t = self._own(id, actor)
         self._check(data)
-        if t.status != TourStatus.SCHEDULED:
-            raise Conflict(f"A {t.status} tour cannot be edited")
-        if t.participants and (data.starts_at != t.starts_at or data.ends_at != t.ends_at):
-            raise Conflict("Cannot move a tour that already has bookings; cancel it and create another")
-        if data.capacity < len(t.participants):
-            raise Conflict(f"Capacity cannot go below the {len(t.participants)} seats already taken")
-        updated = Tour(
-            id=id,
-            **data.model_dump(exclude={"site_ids"}),
-            guide=t.guide,
-            sites=self._sites(data.site_ids),
-            participants=t.participants,
-            status=t.status,
-            referenced_at=t.referenced_at,
-        )
-        self.repositories.tours.insert_or_replace(updated)
+        sites = self._sites(data.site_ids)
+
+        def change(stored: Tour) -> Tour:
+            if stored.status != TourStatus.SCHEDULED:
+                raise Conflict(f"A {stored.status} tour cannot be edited")
+            if stored.participants and (data.starts_at != stored.starts_at or data.ends_at != stored.ends_at):
+                raise Conflict("Cannot move a tour that already has bookings; cancel it and create another")
+            if data.capacity < len(stored.participants):
+                raise Conflict(f"Capacity cannot go below the {len(stored.participants)} seats already taken")
+            return Tour(
+                id=id,
+                **data.model_dump(exclude={"site_ids"}),
+                guide=stored.guide,
+                sites=sites,
+                participants=stored.participants,
+                status=stored.status,
+                referenced_at=stored.referenced_at,
+            )
+
+        updated = cast(Tour, self.repositories.tours.update_atomically(id, change))
         self.references.register("tours", updated)
         self.references.propagate("tours", updated)
         self.context.forget_cached_site_pages(*(s.id for s in t.sites), *(s.id for s in updated.sites))
         return updated
 
-    def _move(self, id: str, actor: Account, allowed: Collection[TourStatus], to: TourStatus) -> Tour:
-        t = self._own(id, actor)
-        if t.status not in allowed:
-            raise Conflict(f"A {t.status} tour cannot become {to}")
-        t.status = to
-        self.repositories.tours.insert_or_replace(t)
+    def _move(
+        self, id: str, actor: Account, allowed: Collection[TourStatus], to: TourStatus, *, desk_ok: bool = False
+    ) -> Tour:
+        t = self._own(id, actor, desk_ok=desk_ok)
+
+        def change(stored: Tour) -> Tour:
+            if stored.status not in allowed:
+                raise Conflict(f"A {stored.status} tour cannot become {to}")
+            stored.status = to
+            return stored
+
+        moved = cast(Tour, self.repositories.tours.update_atomically(id, change))
         self.context.forget_cached_site_pages(*(s.id for s in t.sites))
-        return t
+        return moved
 
     def start(self, id: str, actor: Account) -> Tour:
         """After registering the present visitors (POST /bookings/{id}/attend)."""
@@ -110,13 +121,8 @@ class TourService:
 
     def cancel(self, id: str, actor: Account) -> tuple[Tour, int]:
         """The guide (or the desk) aborts a SCHEDULED or RUNNING tour: every booking is refunded in full."""
-        t = self._own(id, actor, desk_ok=True)
-        if t.status not in (TourStatus.SCHEDULED, TourStatus.RUNNING):
-            raise Conflict(f"A {t.status} tour cannot be cancelled")
-        t.status = TourStatus.CANCELLED
-        self.repositories.tours.insert_or_replace(t)
+        self._move(id, actor, (TourStatus.SCHEDULED, TourStatus.RUNNING), TourStatus.CANCELLED, desk_ok=True)
         count = self.bookings.cancel_all_for_tour(id)
-        self.context.forget_cached_site_pages(*(s.id for s in t.sites))
         return get_tour_or_raise(self.repositories, id), count
 
     def list_tours(

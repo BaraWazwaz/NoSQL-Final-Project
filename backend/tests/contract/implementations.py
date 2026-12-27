@@ -8,6 +8,7 @@ Redis and InfluxDB skip their tests when they do not answer (tests/adapters/redi
 from __future__ import annotations
 
 import os
+import tempfile
 from collections.abc import Callable
 from uuid import uuid4
 
@@ -31,6 +32,7 @@ BOOKINGS = [implementation(mock.MockBookingRepository, "mock")]
 REVIEWS = [implementation(mock.MockReviewRepository, "mock")]
 ANALYTICS = [implementation(mock.MockAnalyticsRepository, "mock"), implementation(empty_influx_analytics, "influxdb")]
 SEARCH = [implementation(mock.MockSearchRepository, "mock")]
+PHOTOS = [implementation(lambda: mock.MockPhotoRepository(tempfile.mkdtemp()), "mock")]
 CACHE = [implementation(mock.MockCacheRepository, "mock"), implementation(empty_redis_cache, "redis")]
 
 if os.getenv("FIRESTORE_EMULATOR_HOST"):
@@ -49,6 +51,7 @@ if os.getenv("FIRESTORE_EMULATOR_HOST"):
     TOURS.append(implementation(empty(firestore.FirestoreTourRepository), "firestore"))
     BOOKINGS.append(implementation(empty(firestore.FirestoreBookingRepository), "firestore"))
     REVIEWS.append(implementation(empty(firestore.FirestoreReviewRepository), "firestore"))
+    PHOTOS.append(implementation(empty(firestore.FirestorePhotoRepository), "firestore"))
 
 if os.getenv("CHROMA_TEST_PORT"):
     from app.repositories.chroma import ChromaSearchRepository

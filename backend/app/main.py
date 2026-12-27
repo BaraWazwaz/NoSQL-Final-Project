@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -8,7 +7,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from fastapi.staticfiles import StaticFiles
 
 from .api import accounts, analytics, bookings, catalog, photos, reviews, tours
 from . import tracing
@@ -17,9 +15,6 @@ from .config import Settings
 from .app_services import AppServices, build_app_services
 from .repositories.factory import default_repositories
 from .seed.loader import seed
-
-
-MEDIA = "media"
 
 
 def add_request_tracing(app: FastAPI) -> None:
@@ -75,11 +70,4 @@ def create_app(container: AppServices | None = None, settings: Settings | None =
         add_request_tracing(app)
     for module in (accounts, catalog, tours, bookings, reviews, photos, analytics):
         app.include_router(module.router)
-    os.makedirs(MEDIA, exist_ok=True)
-    app.mount(
-        "/media", StaticFiles(directory=MEDIA), name="media"
-    )  # mock photo storage; a real PhotoRepository serves its own urls
     return app
-
-
-app = create_app()

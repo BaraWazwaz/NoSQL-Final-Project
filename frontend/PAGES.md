@@ -9,7 +9,7 @@ What to build so every backend call has a screen and every role can do its job. 
 * **Lists are plain arrays.** There is no paging: show what comes back. Filters are few on purpose (see each page).
 * **Errors** arrive as `{ "error": { "code", "message", "details" } }`. Show `message`; `INVALID` (422) names the bad field in `details`; `SERVICE_UNAVAILABLE` (503) means a database is down, offer "try again".
 * **Money** is whole ILS. **Dates** are ISO 8601 UTC: show them in the visitor's local time.
-* **Photos**: upload with `POST /photos` (form field `file`), then send the returned `url` in the form's `photo_urls` / `pfp_url`.
+* **Photos**: upload with `POST /photos` (form field `file`), then send the returned `url` in the form's `photo_urls` / `pfp_url`. Show an image with `<img src="<API address><url>">`: `GET /media/{filename}` needs no account id.
 * **Maps**: places have `location {lat, lng}`; link to `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`.
 * Pages that a role cannot open should not appear in its menu.
 

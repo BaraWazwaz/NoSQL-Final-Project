@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from pydantic import BaseModel
 
 from ...models.entities import Review
 from ...models.enums import ReviewTarget
+from .base import Editable
 
 
 class RatingRow(BaseModel):
@@ -15,7 +16,7 @@ class RatingRow(BaseModel):
     average: float
 
 
-class ReviewRepository(ABC):
+class ReviewRepository(Editable):
     """Firestore: `reviews`."""
 
     @abstractmethod

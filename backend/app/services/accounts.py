@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import cast
+
 from ..tracing import traced
 from ..errors import Conflict, Forbidden, Invalid, NotFound
 from ..models.entities import Account, Guide, Visitor
@@ -53,8 +55,12 @@ class AccountService:
             changes["expertise"] = self._expertise(patch.expertise_site_ids)
         if unknown := [k for k in changes if k not in type(account).model_fields]:
             raise Invalid(f"A {account.role} account has no field: {', '.join(unknown)}")
-        updated = account.model_copy(update=changes)
-        self.repositories.accounts.insert_or_replace(updated)
+        updated = cast(
+            Account,
+            self.repositories.accounts.update_atomically(
+                id, lambda stored: stored.model_copy(update=changes) if stored else None
+            ),
+        )
         if isinstance(updated, (Visitor, Guide)):
             self.references.propagate("accounts", updated)
             self.references.register("accounts", updated)

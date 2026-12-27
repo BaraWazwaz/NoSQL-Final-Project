@@ -1,5 +1,7 @@
 """TourRepository: listing with filters, and seats that must never be overbooked."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from app.errors import CapacityExceeded, DuplicateBooking, NotFound
@@ -50,3 +52,23 @@ def test_seats_are_one_per_visitor_never_more_than_the_capacity_and_given_back(t
 
     with pytest.raises(NotFound):
         tours.add_participant("unknown-tour", visitor("a"))
+
+
+def test_edits_do_not_lose_seats_taken_meanwhile(tours):
+    tours.insert_or_replace(tour("t1", capacity=10))
+
+    def rename(n):
+        tours.update_atomically("t1", lambda t: t.model_copy(update={"title": text(f"Name {n}")}))
+
+    with ThreadPoolExecutor(20) as pool:
+        jobs = [pool.submit(tours.add_participant, "t1", visitor(f"v{n}")) for n in range(10)]
+        jobs += [pool.submit(rename, n) for n in range(10)]
+        for job in jobs:
+            job.result()
+
+    stored = tours.get("t1")
+    assert len(stored.participants) == 10
+    assert stored.title.en.startswith("Name")
+    assert tours.update_atomically("t1", lambda t: None) is None  # None: nothing is stored
+    assert tours.get("t1") == stored
+    assert tours.update_atomically("nope", lambda t: None) is None

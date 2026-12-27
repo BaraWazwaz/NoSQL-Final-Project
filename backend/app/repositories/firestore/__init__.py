@@ -8,6 +8,7 @@ One collection per repository, one document per entity: `to_document(entity)` wi
 from .accounts import FirestoreAccountRepository
 from .bookings import FirestoreBookingRepository
 from .bundle import firestore_repositories
+from .photos import FirestorePhotoRepository
 from .places import FirestoreGuestHouseRepository, FirestoreSiteRepository
 from .reviews import FirestoreReviewRepository
 from .tours import FirestoreTourRepository
@@ -16,6 +17,7 @@ __all__ = [
     "FirestoreAccountRepository",
     "FirestoreBookingRepository",
     "FirestoreGuestHouseRepository",
+    "FirestorePhotoRepository",
     "FirestoreReviewRepository",
     "FirestoreSiteRepository",
     "FirestoreTourRepository",

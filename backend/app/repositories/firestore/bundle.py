@@ -7,6 +7,7 @@ from google.cloud import firestore
 
 from .accounts import FirestoreAccountRepository
 from .bookings import FirestoreBookingRepository
+from .photos import FirestorePhotoRepository
 from .places import FirestoreGuestHouseRepository, FirestoreSiteRepository
 from .reviews import FirestoreReviewRepository
 from .tours import FirestoreTourRepository
@@ -24,5 +25,6 @@ def firestore_repositories(project: str) -> dict[str, Any]:
             FirestoreTourRepository,
             FirestoreBookingRepository,
             FirestoreReviewRepository,
+            FirestorePhotoRepository,
         )
     }
