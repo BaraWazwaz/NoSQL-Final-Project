@@ -37,7 +37,7 @@ Set `TRACE_REQUESTS=true` in `backend/.env` to print the journey of every reques
 
 ## Sample data
 
-Arabic and English, with ten drawn pictures (stored as photos and used in the galleries) and about 80,000 analytics events, so InfluxDB has something to chew on. The server loads it on start only on the mocks. `./scripts/seed.sh` always fills InfluxDB and ChromaDB and asks whether Firestore (cloud, shared) gets the documents too (`-y` yes, `-n` no, no question asked); without Firestore the documents only live in memory for that run. A Firestore that already holds the sample sites is not written again, and an InfluxDB that already holds events is not given them twice. Sources are listed [at the end](#sample-data-and-its-sources).
+Arabic and English, with ten drawn pictures (stored as photos and used in the galleries) and about 80,000 analytics events, so InfluxDB has something to chew on. The server loads it on start only on the mocks. `./scripts/seed.sh` always fills InfluxDB and ChromaDB and asks whether Firestore (cloud, shared) gets the documents too (`-y` yes, `-n` no, no question asked); without Firestore the documents only live in memory for that run. A Firestore that already holds the sample sites is not written again, and an InfluxDB that already holds events is not given them twice. Where the data comes from and how it was made is in [`DATA.md`](../DATA.md).
 
 ## Layout
 
@@ -97,6 +97,10 @@ When a database is unreachable raise `RepositoryUnavailable("<name>")`: the API 
 ### Monitoring
 
 `@traced` classes note every call to a real database in `app/monitor.py` (memory only). `GET /health/monitor` (admin) returns the cache's hits and misses and the last call to each database; the frontend shows them on the admin System page next to the `/health/...` checks.
+
+### Cache
+
+The cache is cache-aside: a service asks the cache first, and on a miss reads the real database and stores the answer. Two things are cached, for 60 seconds each: site pages, and the ids a semantic search finds (`/sites/search`, `/guesthouses/search`, and so "For you"; the same words in any case are the same question). A write deletes the page of the site it touches; a change to a site's guides or nearby places, or a new place in a search, shows after the 60 seconds.
 
 ### Firestore
 
@@ -158,31 +162,27 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 
 Booking states: team's *Confirmed* is `PENDING_PAYMENT`, *Completed* is `PAID`, *Participated* is `ATTENDED`, *Cancelled* is `CANCELLED`, plus `EXPIRED`. *Requested* exists only in the client.
 
-## Known limitations
-
-* Sentiment: the search repository scores a review from -1 to +1; analysts and admins get the number, everybody else only the label (`POSITIVE` above 0.2, `NEGATIVE` below -0.2, else `NEUTRAL`).
-* Without `CHROMA_HOST` the search is word overlap and the sentiment a small word list: stand-ins for Chroma.
-* Two edits of the same place, guide or tour at the same moment can leave a copy with the older name until the next edit.
-* An admin who replaces a room's dates in the instant between a booking taking its nights and being saved frees those nights again.
-* No background timer: an unpaid booking stops holding its seats after 20 minutes by itself, and its status is switched to `EXPIRED` the next time bookings are read or created.
-* Analytics events are written after the booking or review is saved; if InfluxDB is down the call answers 503 although the booking exists.
-* The cache is cache-aside: a service asks the cache, on a miss reads the real database and stores the answer. Two things are cached for 60 s: site pages, and the ids a semantic search finds (`/sites/search`, `/guesthouses/search`, and so "For you"; the same words in any case count as the same question). A write deletes the page key of the site it touches; a change to a site's guides or nearby places shows after the 60 s, and so does a new or edited place in a search.
-* Nothing is persisted with the mocks: a restart forgets everything and reseeds.
-
-## Sample data and its sources
-
-One dataset (`app/seed/sample_data.py`) is loaded through the repositories into the mock and the real databases alike. Only the three staff accounts (admin, desk, analyst) are mock-only: `app/seed/default_staff_accounts.py`.
-
-* **Sites** are real. Their status was checked against the UNESCO page for the State of Palestine, <https://whc.unesco.org/en/statesparties/ps>: World Heritage properties *Birthplace of Jesus: Church of the Nativity and the Pilgrimage Route* (2012), *Palestine: Land of Olives and Vines, Battir* (2014), *Hebron/Al-Khalil Old Town* (2017, which contains the Ibrahimi Mosque), *Ancient Jericho/Tell es-Sultan* (2023) and *Sebastia* (2026); Tentative List entries *Hisham's Palace/Khirbet al-Mafjar*, *Jabal al-Fureidis/Herodium* and *The Historic City of Nablus*. Sebastia is also described by the Ministry of Tourism and Antiquities at <https://www.travelpalestine.ps/en/Site/59>. `SOURCES` in the data file says which entry rests on which listing.
-* The Old City of Jerusalem is on the UNESCO list under Jordan's nomination, not Palestine's. The Palestinian Museum (Birzeit) and the Burqin church have no list entry: their descriptions come from general knowledge and should be checked before a demo.
-* Descriptions are written in our own words, and coordinates are approximate.
-* **Fictional on purpose:** guesthouses (names, prices, phone numbers and emails), guides, visitors, tours, bookings, reviews and the page-view history. There is no official source for them, and inventing real businesses with contact details would be wrong. All of them use `example` addresses and `555` numbers.
-
 ## Testing
 
+Run everything from `backend/`:
+
 ```bash
-./scripts/test.sh                    # all tests; the ones that need Redis, InfluxDB, ChromaDB or Firestore are skipped when it is not running
-./scripts/test.sh tests/contract     # every repository implementation against the mock
+./scripts/test.sh                      # all tests
+./scripts/test.sh tests/api            # only one folder
+./scripts/test.sh -k booking           # only tests with "booking" in their name
 ```
 
-`tests/api` drives the routes on the mocks, `tests/adapters` talks to Redis and InfluxDB, `tests/contract` runs each repository contract on every implementation. Set `FIRESTORE_EMULATOR_HOST` to include Firestore (see [Firestore](#firestore)) and `CHROMA_TEST_PORT` for ChromaDB. The test that needs the real sentiment model needs those models downloaded.
+No database is needed: most tests run on the in-memory repositories. A test that needs Redis, InfluxDB, ChromaDB or Firestore is **skipped**, not failed, when that database is not available, so a green run with skips is normal.
+
+| Folder | What it checks | Needs |
+|---|---|---|
+| `tests/api` | The routes end to end (who may call what, booking rules, filters, errors, monitoring) | nothing |
+| `tests/contract` | Every repository implementation behaves like the mock, one test per rule | nothing for the mock; see below for the real ones |
+| `tests/adapters` | The Redis and InfluxDB adapters, and what happens when Firestore fails | Redis, InfluxDB running (`containers/scripts/setup.sh`) |
+
+To include the real databases in the contract tests:
+
+* **Firestore:** start the emulator (`npx firebase-tools emulators:start --only firestore --project demo-test`, needs Java 21+), then `FIRESTORE_EMULATOR_HOST=localhost:8080 ./scripts/test.sh tests/contract`. The tests never touch the real Firebase project.
+* **ChromaDB:** set `CHROMA_TEST_PORT` to the port of a running Chroma.
+
+The one test of review sentiment that needs the real model downloads it on first run, so it is slow and needs internet.
