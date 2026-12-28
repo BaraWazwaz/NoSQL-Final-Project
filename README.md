@@ -19,7 +19,7 @@ Each database has one job:
 | **InfluxDB** | analytics events over time (views, bookings, attendance, reviews) |
 | **ChromaDB** | semantic search and recommendations (review sentiment uses a separate local model) |
 
-Other documents: [`AI_USAGE.md`](AI_USAGE.md) (how AI was used), [`LICENSE`](LICENSE).
+Other documents: [`SYSTEM_DESIGN.md`](SYSTEM_DESIGN.md) (the design principles and where they are used), [`DATA.md`](DATA.md) (where the sample data comes from), [`AI_USAGE.md`](AI_USAGE.md) (how AI was used), [`LICENSE`](LICENSE).
 
 ## Getting started
 
