@@ -1,4 +1,4 @@
-"""API tests run the real services on the mock repositories. A teammate's repositories are checked by tests/contract."""
+"""API tests run the real services on the mock repositories. The real repositories are checked by tests/contract."""
 
 from __future__ import annotations
 

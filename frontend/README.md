@@ -1,6 +1,6 @@
 # Frontend Application (Next.js)
 
-This directory contains the **Next.js** web interface for the project, built with TypeScript and Tailwind CSS.
+The **Next.js** web interface of the project, written in TypeScript with Tailwind CSS. It talks to the backend API (see [`../backend/README.md`](../backend/README.md)). Arabic and English, switchable at any time (Arabic is right to left).
 
 ---
 
@@ -8,12 +8,14 @@ This directory contains the **Next.js** web interface for the project, built wit
 
 ```text
 frontend/
-├── app/                 # Application routes
-├── src/                 # Application components and utilities
-├── public/              # Static assets
+├── app/                 # routes, one folder per page (visitor, guide, desk, analytics, admin, profile, sign-in)
+├── src/
+│   ├── components/      # shared components (providers, shell and menus, forms, lists, charts)
+│   ├── util/            # api client, hooks, formatting, roles, storage
+│   └── types.ts         # shared types
+├── tsconfig.json        # TypeScript configuration (keep the `@/` alias to `src/`)
 ├── next.config.mjs      # Next.js configuration
-├── package.json         # Node dependencies and npm scripts
-└── README.md            # Frontend setup and usage documentation
+├── package.json         # dependencies and npm scripts
 ```
 
 ---
@@ -39,7 +41,7 @@ frontend/
    ```
 
 3. **Configure environment variables:**
-   Copy `.env.example` to `.env.local` and set the backend API URL:
+   Copy `.env.example` to `.env.local` and set the backend API URL (the default is `http://127.0.0.1:8000`):
    ```env
    NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
    ```
@@ -58,5 +60,6 @@ All scripts inside `frontend/scripts/` are designed to be executed directly from
 | **Dev** | `./scripts/dev.sh` | Runs the TypeScript source in development mode; it updates when a file changes (`npm run dev`). |
 | **Reset** | `./scripts/reset.sh` | Deletes `.next` and compiles again. |
 
+* **Checks:** `npm run typecheck` (TypeScript) and `npm run lint` (ESLint); `build.sh` also type-checks.
 * **Local App URL:** `http://localhost:3000`
 * **Demo only:** `Ctrl` + `.` opens a small menu to switch between the sample accounts of each role. To remove it, delete `src/components/demo-role-switcher.tsx` and its two lines in `src/components/shell.tsx`.

@@ -40,7 +40,7 @@ There is **no Dockerfile**: all three databases run from their stock images, and
 | Redis | password (`REDIS_PASSWORD`); keys appear when written | the compose `command` |
 | InfluxDB | user, organisation, bucket and API token (`INFLUXDB_*`) | the image's `DOCKER_INFLUXDB_INIT_*` variables |
 | ChromaDB | nothing; the `sites` and `guesthouses` collections (cosine distance) | the backend, at startup (`SearchRepository.prepare()`) and again on first use |
-| Firestore (cloud) | its composite indexes | `backend/scripts/indexes.sh`, see `TODO.md` |
+| Firestore (cloud) | its composite indexes | `backend/scripts/indexes.sh` |
 
 ## Prerequisites
 

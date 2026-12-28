@@ -1,7 +1,7 @@
 # Backend API (FastAPI)
 
 The API between the Next.js frontend and four databases: **Firestore** (everything else), **Redis** (cache), **InfluxDB** (analytics), **ChromaDB** (semantic search and review sentiment).
-It runs on **in-memory mock repositories** until the real ones are plugged in, so nobody waits for anybody: Ameer and Khalid replace them one at a time. [Firestore](#firestore) and [ChromaDB](#chromadb) are ready.
+Each database is used while its connection is set in `.env`; the others run on **in-memory mock repositories**, so the API starts and the tests run with no database at all.
 
 ## Quick start
 
@@ -20,7 +20,24 @@ Each real repository is used while its connection is set in `backend/.env`: Redi
 
 Set `TRACE_REQUESTS=true` in `backend/.env` to print the journey of every request: the route, each service method and each repository method it goes through, and how long they took (`app/tracing.py`; classes are marked with `@traced`).
 
-Sample data (Arabic and English, with drawn pictures stored as photos for the galleries) loads on every start while `SEED_ON_START=true`, but never when `FIRESTORE_PROJECT_ID` is set: Firestore is cloud and shared. `./scripts/seed.sh` loads it into the real databases and asks whether Firestore gets it too (`-y` yes, `-n` no, no question asked); without Firestore the documents only live in memory (if the data is already there it only renews the search index).
+## Configuration
+
+`setup.sh` copies `.env.example` to `.env` (git-ignored); the scripts load it. Remove a connection line to use the in-memory version of that database.
+
+| Variable | Meaning |
+|---|---|
+| `FIRESTORE_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS` | the Firebase project and its service account key (`./firebase-service-account.json`, git-ignored) |
+| `REDIS_URL` | the cache and idempotency keys |
+| `INFLUXDB_URL`, `INFLUXDB_TOKEN`, `INFLUXDB_ORG`, `INFLUXDB_BUCKET` | the analytics |
+| `CHROMA_HOST`, `CHROMA_PORT` | semantic search; on first start it downloads two models |
+| `SEED_ON_START` | load the sample data on every start (the mocks forget everything on restart). Never done when `FIRESTORE_PROJECT_ID` is set |
+| `PENDING_PAYMENT_TTL_MINUTES`, `FULL_REFUND_HOURS_BEFORE_START`, `CACHE_RETRY_SECONDS` | business rules and the cache circuit |
+| `TRACE_REQUESTS` | print the journey of every request |
+| `CORS_ORIGINS` | the frontend's address |
+
+## Sample data
+
+Arabic and English, with ten drawn pictures (stored as photos and used in the galleries) and about 80,000 analytics events, so InfluxDB has something to chew on. The server loads it on start only on the mocks. `./scripts/seed.sh` always fills InfluxDB and ChromaDB and asks whether Firestore (cloud, shared) gets the documents too (`-y` yes, `-n` no, no question asked); without Firestore the documents only live in memory for that run. A Firestore that already holds the sample sites is not written again, and an InfluxDB that already holds events is not given them twice. Sources are listed [at the end](#sample-data-and-its-sources).
 
 ## Layout
 
@@ -57,23 +74,29 @@ Documents embed small copies of each other (`SiteRef`, `VisitorRef`, `GuideRef`,
 * A **Review** has `commentor`, `sentiment` (label) and `sentiment_score`, which only analysts and admins receive.
 * `city` is plain text (`Bethlehem / بيت لحم`, so a filter in either language finds it). Photos are `PhotoMeta` (url, caption, width, height); `POST /photos` stores a file and returns one.
 
-## For Ameer and Khalid: replace a mock
+## Repositories
 
-1. Subclass the abstract repository you own in `app/repositories/abstract/` (the docstrings say what each method must do, including the atomic ones).
-2. Add your class to the matching list in `tests/contract/implementations.py` and run `./scripts/test.sh tests/contract`. The mock is the reference behaviour.
-3. In `default_repositories()` in `app/repositories/factory.py` replace the field, for example `repos.cache = RedisCacheRepository(...)`.
+Services only know the abstract repositories in `app/repositories/abstract/`; the docstrings there are the contract, including which methods are atomic. The in-memory implementation is the reference behaviour. To add or replace an implementation:
 
-| Owner | Repositories | Notes |
-|---|---|---|
-| Khalid | accounts, sites, guesthouses, tours (Firestore) | `take_dates`, `release_dates`, `add_participant` and `remove_participant` are atomic checks. `add_reference` appends to `referenced_at`. Accounts are stored with their `role`; `account_adapter` rebuilds the right class |
-| Khalid | bookings, reviews (Firestore) | `BookingRepository.transition` is atomic |
-| Khalid | every Firestore collection | `update_atomically(id, edit)`: read, edit and write one document in one step. Services use it, never `get` + `insert_or_replace`, for documents that others change too |
-| Khalid | photos (Firestore) | `store_photo(filename, bytes, owner_id)` returns a `PhotoMeta`, `load_photo(filename)` the bytes, `photo_owner(filename)` the uploader, `delete_photo(filename)`; the API serves them at `/media/{filename}` |
-| Khalid | search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from a pretrained model |
-| Ameer | cache (Redis) | `get`, `set` with TTL, `delete` (one key), `claim` (SET NX EX). Already written: `redis_cache.py` |
-| Ameer | analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times. Already written: `influx_analytics.py` (plain HTTP, no client package) |
+1. Subclass the abstract repository.
+2. Add your class to the matching list in `tests/contract/implementations.py` and run `./scripts/test.sh tests/contract`.
+3. Choose it in `default_repositories()` in `app/repositories/factory.py`, for example `repos.cache = RedisCacheRepository(...)`.
+
+| Repositories | Contract notes |
+|---|---|
+| accounts, sites, guesthouses, tours (Firestore) | `take_dates`, `release_dates`, `add_participant` and `remove_participant` are atomic checks. `add_reference` appends to `referenced_at`. Accounts are stored with their `role`; `account_adapter` rebuilds the right class |
+| bookings, reviews (Firestore) | `BookingRepository.transition` is atomic |
+| every Firestore collection | `update_atomically(id, edit)`: read, edit and write one document in one step. Services use it, never `get` + `insert_or_replace`, for documents that others change too |
+| photos (Firestore) | `store_photo(filename, bytes, owner_id)` returns a `PhotoMeta`, `load_photo(filename)` the bytes, `photo_owner(filename)` the uploader, `delete_photo(filename)`; the API serves them at `/media/{filename}` |
+| search (Chroma) | collections for sites and guesthouses; `sentiment(text)` returns -1 to +1 from a pretrained model |
+| cache (Redis) | `get`, `set` with TTL, `delete` (one key), `claim` (SET NX EX): `redis_cache.py` |
+| analytics (InfluxDB) | events are signed deltas; totals, series, top, distribution, lead times: `influx_analytics.py` (plain HTTP, no client package) |
 
 When a database is unreachable raise `RepositoryUnavailable("<name>")`: the API answers `503`. The cache is the exception: it sits behind `CircuitBreakerCache`. After 3 failures in a row the circuit opens and no cache request is sent for `CACHE_RETRY_SECONDS` (10); then one request probes it. Just let the exception out of your cache class. While the cache is down the idempotency check is skipped.
+
+### Monitoring
+
+`@traced` classes note every call to a real database in `app/monitor.py` (memory only). `GET /health/monitor` (admin) returns the cache's hits and misses and the last call to each database; the frontend shows them on the admin System page next to the `/health/...` checks.
 
 ### Firestore
 
@@ -86,7 +109,7 @@ Edits go through the same check: use `update_atomically(id, edit)`, not `get` + 
 
 Uploaded photos are in the `photos` collection, in parts of up to 1 MB (Firestore's limit per document is 1 MiB). Firebase Storage would be the usual place, but it needs a billing account (Blaze plan); to move there, write another `PhotoRepository` whose `store_photo` returns the storage url.
 
-Queries are simple: filtering and sorting happen inside Firestore, one filter at a time plus one sort (tours and bookings by start, reviews by `created_at`). Each such pair needs a composite index; `TODO.md` lists them. City search uses a `city_prefixes` array stored with every site and guesthouse. Lists are not paginated.
+Queries are simple: filtering and sorting happen inside Firestore, one filter at a time plus one sort (tours and bookings by start, reviews by `created_at`). Each such pair needs a composite index; `firestore.indexes.json` lists them (deploy with `scripts/indexes.sh`). City search uses a `city_prefixes` array stored with every site and guesthouse. Lists are not paginated.
 
 ### ChromaDB
 
@@ -98,9 +121,9 @@ Review sentiment comes from `multilingual-sentiment-analysis`, a small DistilBER
 
 To run the search contract test on a real server: `CHROMA_TEST_PORT=8001 ./scripts/test.sh tests/contract`.
 
-## For Yaman: the API
+## API reference
 
-Login is yours. Send the signed-in account's id as `X-Account-Id` on every request (only `POST /accounts/visitors` works without it). Roles: `VISITOR`, `GUIDE`, `DESK`, `ANALYST`, `ADMIN` (ADMIN has every DESK and ANALYST power).
+Login is done by the frontend. Send the signed-in account's id as `X-Account-Id` on every request (only `POST /accounts/visitors` works without it). Roles: `VISITOR`, `GUIDE`, `DESK`, `ANALYST`, `ADMIN` (ADMIN has every DESK and ANALYST power).
 With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, `acc-analyst`, guides `acc-guide-omar|layla|yousef|hiba`, visitors `acc-visitor-sara|john|mariam|lukas|dina|amir|elena|yara`.
 
 * **Bodies are form fields** (not JSON), so /docs shows one box per field. Bilingual text is two fields (`name_ar`, `name_en`; one is enough), lists are repeated fields (`site_ids=a&site_ids=b`). Formats are checked: emails, phone numbers, URLs, coordinates, lengths. A bad field answers `422 INVALID` naming it.
@@ -135,7 +158,7 @@ With the mock repositories these exist from the start: `acc-admin`, `acc-desk`, 
 
 Booking states: team's *Confirmed* is `PENDING_PAYMENT`, *Completed* is `PAID`, *Participated* is `ATTENDED`, *Cancelled* is `CANCELLED`, plus `EXPIRED`. *Requested* exists only in the client.
 
-## Shortcuts to know
+## Known limitations
 
 * Sentiment: the search repository scores a review from -1 to +1; analysts and admins get the number, everybody else only the label (`POSITIVE` above 0.2, `NEGATIVE` below -0.2, else `NEUTRAL`).
 * Without `CHROMA_HOST` the search is word overlap and the sentiment a small word list: stand-ins for Chroma.
@@ -154,3 +177,12 @@ One dataset (`app/seed/sample_data.py`) is loaded through the repositories into 
 * The Old City of Jerusalem is on the UNESCO list under Jordan's nomination, not Palestine's. The Palestinian Museum (Birzeit) and the Burqin church have no list entry: their descriptions come from general knowledge and should be checked before a demo.
 * Descriptions are written in our own words, and coordinates are approximate.
 * **Fictional on purpose:** guesthouses (names, prices, phone numbers and emails), guides, visitors, tours, bookings, reviews and the page-view history. There is no official source for them, and inventing real businesses with contact details would be wrong. All of them use `example` addresses and `555` numbers.
+
+## Testing
+
+```bash
+./scripts/test.sh                    # all tests; the ones that need Redis, InfluxDB, ChromaDB or Firestore are skipped when it is not running
+./scripts/test.sh tests/contract     # every repository implementation against the mock
+```
+
+`tests/api` drives the routes on the mocks, `tests/adapters` talks to Redis and InfluxDB, `tests/contract` runs each repository contract on every implementation. Set `FIRESTORE_EMULATOR_HOST` to include Firestore (see [Firestore](#firestore)) and `CHROMA_TEST_PORT` for ChromaDB. The test that needs the real sentiment model needs those models downloaded.
