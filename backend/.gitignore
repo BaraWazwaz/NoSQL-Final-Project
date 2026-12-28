@@ -1,2 +1,6 @@
-
 __pycache__
+.venv
+.pytest_cache
+openapi.json
+firebase-service-account*.json
+media/

@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
-COMPOSE_FILE="$(cd "$(dirname "$0")/.." && pwd)/docker-compose.yaml"
-docker compose -f "$COMPOSE_FILE" up -d --build
+# Prepare the containers: create containers/.env when it is missing and download the images. Starts nothing.
+cd "$(dirname "$0")/.." || exit 1
+[ -s .env ] || cp .env.example .env
+docker compose pull

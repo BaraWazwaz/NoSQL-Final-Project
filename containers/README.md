@@ -14,13 +14,7 @@ containers/
 ├── .env                 # Local environment variables and credentials (ignored by Git)
 ├── .env.example         # Template showing required environment variables
 ├── README.md            # Documentation for database setup and management
-└── scripts/             # Helper bash scripts for managing container lifecycles
-    ├── setup.sh
-    ├── start.sh
-    ├── stop.sh
-    ├── status.sh
-    ├── logs.sh
-    └── reset.sh
+└── scripts/             # setup, build, start, stop, reset, status, logs, test
 ```
 
 ---
@@ -37,6 +31,17 @@ containers/
 
 ---
 
+## What is set up when the containers are created
+
+There is **no Dockerfile**: all three databases run from their stock images, and everything they need is passed as environment variables in `docker-compose.yaml`. A Dockerfile would only copy that configuration into an image of our own.
+
+| Service | Created on first start | Done by |
+| :-- | :-- | :-- |
+| Redis | password (`REDIS_PASSWORD`); keys appear when written | the compose `command` |
+| InfluxDB | user, organisation, bucket and API token (`INFLUXDB_*`) | the image's `DOCKER_INFLUXDB_INIT_*` variables |
+| ChromaDB | nothing; the `sites` and `guesthouses` collections (cosine distance) | the backend, at startup (`SearchRepository.prepare()`) and again on first use |
+| Firestore (cloud) | its composite indexes | `backend/scripts/indexes.sh`, see `TODO.md` |
+
 ## Prerequisites
 
 * **Docker** and **Docker Compose** (Docker Desktop on Windows/macOS, or Docker Engine + Compose plugin on Linux).
@@ -46,33 +51,28 @@ containers/
 
 ## Initial Setup
 
-1. **Create your environment file:**
-    Copy `.env.example` to `.env` inside this directory (`containers/.env`) and update the credentials if needed:
-    ```bash
-    cp containers/.env.example containers/.env
-    ```
-    *(Ensure `INFLUXDB_PASSWORD` is at least 8 characters long, or InfluxDB's automated initialization will fail).*
+Run these from the project root (the scripts work from any directory):
 
-2. **Initialize and start the containers:**
-    Run the setup script from the project root (or from inside `containers/`):
-    ```bash
-    ./containers/scripts/setup.sh
-    ```
+```bash
+./containers/scripts/setup.sh   # creates containers/.env from .env.example, downloads the images
+./containers/scripts/build.sh   # creates the containers that do not exist yet; the ones that exist keep their data
+./containers/scripts/start.sh   # starts them and waits until they are healthy
+```
+
+*(Edit `containers/.env` before `build.sh` if you want other credentials. `INFLUXDB_PASSWORD` must be at least 8 characters, or InfluxDB's automated initialization will fail. The backend's `.env.example` uses the same values.)*
 
 ---
 
 ## Management Scripts
 
-All scripts inside `containers/scripts/` resolve paths automatically and can be executed from any working directory.
-
-| Script     | Command (from project root)              | Description                                                                                             |
-| :--------- | :--------------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| **Setup**  | `./containers/scripts/setup.sh`          | Pulls images, creates containers, initializes volumes, and starts services in detached mode.            |
-| **Start**  | `./containers/scripts/start.sh`          | Starts existing stopped containers without recreating them.                                             |
-| **Stop**   | `./containers/scripts/stop.sh`           | Gracefully stops running containers while preserving all stored data.                                   |
-| **Status** | `./containers/scripts/status.sh`         | Displays running status, health, and mapped ports for all database containers.                          |
-| **Logs**   | `./containers/scripts/logs.sh [service]` | Streams live container logs. Pass a service name (`redis`, `influxdb`, `chromadb`) to filter output.    |
-| **Reset**  | `./containers/scripts/reset.sh`          | **Destructive:** Stops containers, removes them, and deletes all persistent volumes after confirmation. |
+| Script | What it does |
+| :--- | :--- |
+| `setup.sh` | Creates `.env` when it is missing and downloads the images. Starts nothing. |
+| `build.sh` | Creates the missing containers, stopped. Existing containers and their data are not touched. |
+| `start.sh` | Starts the built containers and waits until they are healthy. Refuses to run when nothing is built. |
+| `stop.sh` | Stops them. Their data stays. |
+| `reset.sh` | **Destructive:** deletes the containers and all their data after asking (`-y` does not ask), then builds them again, empty. |
+| `status.sh` | Which containers exist, run and are healthy. |
 
 ---
 
@@ -86,4 +86,4 @@ All scripts inside `containers/scripts/` resolve paths automatically and can be 
     chmod +x containers/scripts/*.sh
     ```
 * **Port Already in Use:**
-    If ports `6379`, `8086`, or `8001` are occupied by another local service, override `REDIS_PORT`, `INFLUXDB_PORT`, or `CHROMA_PORT` inside `containers/.env` and re-run `./containers/scripts/setup.sh`.
+    If ports `6379`, `8086`, or `8001` are occupied by another local service, override `REDIS_PORT`, `INFLUXDB_PORT`, or `CHROMA_PORT` inside `containers/.env` and run `./containers/scripts/reset.sh`.

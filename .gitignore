@@ -1,2 +1,4 @@
 .env*
 !.env.example
+backend/no-sql-project-firebase.json
+.run/

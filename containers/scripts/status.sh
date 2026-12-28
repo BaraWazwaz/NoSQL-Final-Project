@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
-COMPOSE_FILE="$(cd "$(dirname "$0")/.." && pwd)/docker-compose.yaml"
-docker compose -f "$COMPOSE_FILE" ps
+# Which containers exist, and whether they run and are healthy.
+cd "$(dirname "$0")/.." || exit 1
+docker compose ps --all

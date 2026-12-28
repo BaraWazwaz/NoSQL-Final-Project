@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-COMPOSE_FILE="$(cd "$(dirname "$0")/.." && pwd)/docker-compose.yaml"
-read -p "This will wipe all Redis, InfluxDB, and ChromaDB data. Continue? (y/N): " confirm
-if [[ "$confirm" =~ ^[Yy]$ ]]; then
-  docker compose -f "$COMPOSE_FILE" down -v
+# Delete the containers and all their data (Redis, InfluxDB, ChromaDB) and build them again, empty. Asks first; `-y` does not.
+cd "$(dirname "$0")/.." || exit 1
+if [ "$1" != "-y" ]; then
+  read -r -p "This deletes all Redis, InfluxDB and ChromaDB data. Continue? (y/N): " answer
+  [[ "$answer" =~ ^[Yy]$ ]] || exit 0
 fi
+docker compose down --volumes
+./scripts/build.sh
