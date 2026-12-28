@@ -1,31 +1,34 @@
-# AI usage disclosure
+# AI usage
 
-Written for the professor. It says what the students decided and what the AI (Claude, by Anthropic, used through Claude Code) did in this repository. Who contributed what is in the root [README](README.md#contributions).
+How AI was used in this project. Who contributed what is in the root [README](README.md#contributions).
 
-## What the students did
+**Tool:** Claude (Anthropic), through Claude Code, used as a coding assistant. The team decides, the assistant drafts, the team reviews. Nothing was accepted without being read, run and, where it was wrong, sent back.
 
-* Chose the project, the four databases and their jobs (Redis cache, InfluxDB analytics, ChromaDB semantic search and sentiment, Firestore everything else).
-* Set the requirements and answered the design questions: the account types and what each may do, the booking, payment, expiry and refund rules, who may review, what analytics to keep, and that login is trivial and done in the frontend.
-* Wrote and edited by hand the entity schema (which fields each entity has and how they reference each other) that the models follow.
-* Chose how each database is connected (which database backs which repository, the Firebase project and its key, the settings in `backend/.env`).
-* Reviewed every round of the code and told the AI what to change: simpler queries (no Python filtering), no pagination, minimal filters, word-start city search, naming, folder layout, scripts, tests, comments, which lists need which filters, what the admin monitoring page shows.
-* Wrote the original frontend (Yaman) and the Redis, InfluxDB, Firestore and ChromaDB adapters (Ameer, Khalid).
+## Decided and done by the team
 
-## What the AI did
+* The project idea, the four databases and the job of each (Redis cache, InfluxDB analytics, ChromaDB semantic search and sentiment, Firestore everything else).
+* The requirements: account types and their permissions, the booking, payment, expiry and refund rules, who may review, which analytics are kept, and that login stays trivial and lives in the frontend.
+* The entity schema, written and edited by hand, which the models follow.
+* How each database is connected: the Firebase project and its key, the settings in `backend/.env`, the containers.
+* The review rounds. Each round of code was read and sent back with changes: simpler queries (no filtering in Python), no pagination, minimal filters, word-start city search, naming, folder layout, scripts, tests, comments, which lists get which filters, what the admin System page shows.
+* The adapters for Redis, InfluxDB, Firestore and ChromaDB (Ameer, Khalid) and the first frontend (Yaman).
 
-* Wrote the code in `backend/`: the API, services, the repository contracts and the in-memory repositories, seed data, tests and scripts, following the decisions above.
-* Proposed the first structure (one abstract repository per collection, mock repositories for tests, the endpoint list). The students reviewed it, changed it and approved it; the layout today is the result of those reviews.
-* Cleaned and merged the teammates' branches: removed dependencies, put the connections on plain HTTP where possible, unified the configuration, and wrote the root `scripts/`.
-* Changed the frontend after it was written: migrated it from JavaScript to TypeScript, gave the landing page its two search buttons, added the admin System page, and added filters and "show more" to the desk and analyst lists.
-* Generated the ten illustrations used by the sample data (drawn with a script; they are not photographs).
-* Wrote the READMEs.
-* Wrote the sample data (sites, guesthouses, people, bookings). Real sites follow public sources; the people, guesthouses and bookings are invented.
-* Created the Firestore indexes in the Firebase console, in the students' browser, at their request.
+## Where the assistant helped
 
-## What was not checked
+| Area | Assistant's part |
+|---|---|
+| Backend code | Drafted the API, services, repository contracts, in-memory repositories, tests and scripts from the team's decisions; the team reviewed and changed it. |
+| Merging | Merged the branches of the team members and unified configuration and scripts. |
+| Frontend | Migrated it to TypeScript; added the two search buttons, the System page and the list filters. |
+| Sample data | Drafted the dataset and drew the ten illustrations; sources and method are in [DATA.md](DATA.md). |
+| Documentation | Drafted the READMEs from the code. |
+| Firestore | Created the composite indexes in the Firebase console, at the team's request. |
 
-* The real embedding and sentiment models and the Docker scripts were not run by the AI; the one test that needs the real sentiment model was never run by it.
-* The AI ran the frontend's type check, lint and production build, but did not use the pages in a browser.
-* The AI worked in a sandbox with test copies of the databases. Its only writes to the live Firebase project were the Firestore indexes above.
+## Checking
 
-The students are responsible for the submitted work and can explain it.
+* Automated tests on the in-memory repositories, plus Redis, InfluxDB, ChromaDB and the Firestore emulator when they run (see the [backend README](backend/README.md#testing)).
+* The frontend's type check, lint and production build pass. Pages were not exercised in a browser by the assistant.
+* The real embedding and sentiment models, and the Docker scripts, were run by the team only.
+* The assistant's only writes to the live Firebase project were the indexes above.
+
+The team is responsible for the submitted work and can explain it.
