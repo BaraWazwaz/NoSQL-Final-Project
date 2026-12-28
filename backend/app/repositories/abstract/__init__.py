@@ -1,7 +1,7 @@
 """The contracts. One abstract repository per collection, plus cache, analytics, search and photo storage.
 
-Teammates: derive the class you own, implement every method, and put your instance into `Repositories`
-(see factory.py). `mock/` is the reference behaviour; `tests/contract/` checks yours against it.
+An implementation derives the class, implements every method, and is put into `Repositories` (see factory.py).
+`mock/` is the reference behaviour; `tests/contract/` checks every implementation against it.
 
 * Entities in, entities out (pydantic models from app/models). Datetimes are timezone-aware UTC.
 * Lists are not paginated: a method returns everything that matches, in the order its docstring says (otherwise by id).

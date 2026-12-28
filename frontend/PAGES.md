@@ -1,10 +1,10 @@
 # Pages the frontend needs
 
-What to build so every backend call has a screen and every role can do its job. Details of each call (fields, errors, rules) are in `backend/README.md`; try them in `/docs` (http://localhost:8000/docs, press **Authorize** and type an account id).
+The pages of the app, per role, and the backend calls behind each one. Details of each call (fields, errors, rules) are in `backend/README.md`; try them in `/docs` (http://localhost:8000/docs, press **Authorize** and type an account id).
 
 ## Rules for every page
 
-* **Login is yours.** Keep the signed-in account's `id` and send it as the `X-Account-Id` header on every request (only visitor sign-up works without it). Read the role from `GET /accounts/me` and show only that role's pages. A `403 FORBIDDEN` or `401 UNAUTHORIZED` means the page is not for this account.
+* **Login is done in the frontend.** The app keeps the signed-in account's `id` and send it as the `X-Account-Id` header on every request (only visitor sign-up works without it). Read the role from `GET /accounts/me` and show only that role's pages. A `403 FORBIDDEN` or `401 UNAUTHORIZED` means the page is not for this account.
 * **Two languages, Arabic and English**, switchable at any time (Arabic is right to left). Every text from the API is `{ "ar", "en" }`: show the chosen one and fall back to the other if it is empty. Forms send `name_ar` / `name_en` (one is enough).
 * **Lists are plain arrays of small Ref bodies.** There is no paging: show what comes back. A Ref has just enough to draw a card (sites and guesthouses: `id, name, city, photo`; guides `id, name, pfp`; accounts `id, name, role, pfp`; tours `id, title, photo, guide, starts_at, ends_at, price_per_person, seats_left, status`; bookings `id, status, visitor, listing, window_start, window_end, total_invoice_ils, expires_at`). Anything else (refund, timestamps) comes from the one-booking call.; open the full page by `id`. Filters are few on purpose (see each page).
 * **Errors** arrive as `{ "error": { "code", "message", "details" } }`. Show `message`; `INVALID` (422) names the bad field in `details`; `SERVICE_UNAVAILABLE` (503) means a database is down, offer "try again".
@@ -26,7 +26,7 @@ What to build so every backend call has a screen and every role can do its job. 
 
 | Page | What it shows | Calls |
 |---|---|---|
-| Home / For you | Sites and guesthouses closest to the visitor's interests. Empty when there are no interests: send them to My profile | `GET /sites/recommended`, `GET /guesthouses/recommended` |
+| Home / For you | A search box with two buttons, **Search sites** and **Search guesthouses** (each opens that list with the words as its search). Sites and guesthouses closest to the visitor's interests. Empty when there are no interests: send them to My profile | `GET /sites/recommended`, `GET /guesthouses/recommended` |
 | Sites | Cards of every site, a **city** box (matches the start of any word, Arabic or English) and a search box (meaning-based, returns the 20 best) | `GET /sites?city=`, `GET /sites/search?q=` |
 | Site page | Name, photos, description, map, nearby sites and guesthouses, the guides who know it, upcoming tours (Book buttons), the newest reviews and the average rating. One call fills all of it and counts one view | `GET /sites/{id}/details` |
 | Guesthouses | Same as Sites, for guesthouses | `GET /guesthouses?city=`, `GET /guesthouses/search?q=` |

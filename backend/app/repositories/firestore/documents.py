@@ -53,7 +53,7 @@ def firestore_errors():
         link = re.search(r"https://console\.firebase\.google\.com\S+", str(error))
         log.error("Firestore: %s", error)
         raise RepositoryUnavailable(
-            "Firestore needs an index for this query: deploy backend/firestore.indexes.json (see TODO.md)"
+            "Firestore needs an index for this query: deploy backend/firestore.indexes.json (see FIRESTORE_SETUP.md)"
             + (f", or open {link.group(0)}" if link else "")
         ) from error
 
@@ -145,7 +145,7 @@ class FirestoreCollection(Generic[T]):
         limit: int | None = None,
     ) -> list[T]:
         """Every document that passes the filters (equal, array contains, or a range on the `order_by` field), sorted by the
-        database; by id when `order_by` is not given. A filter together with `order_by` needs a composite index (see TODO.md)."""
+        database; by id when `order_by` is not given. A filter together with `order_by` needs a composite index (see FIRESTORE_SETUP.md)."""
         query = self.where(*filters)
         if order_by:
             query = query.order_by(order_by, direction="DESCENDING" if descending else "ASCENDING")
